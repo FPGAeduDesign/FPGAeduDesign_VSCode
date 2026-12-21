@@ -60,6 +60,7 @@ jobs:
             Where-Object { $_ -match '✓|✗|\[!\]|error|No hay paquete|throw|Exception' } | Select-Object -Last 25 |
             ForEach-Object { Write-Output "::notice title=Windows::$_" }
       - name: Tools answer
+        if: always()
         shell: pwsh
         run: |
           $env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"; $fail = 0

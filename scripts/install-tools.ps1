@@ -22,7 +22,7 @@ if (-not (Test-Path $bash)) {
 
 function Msys([string]$command) {
     $env:MSYSTEM = 'UCRT64'; $env:CHERE_INVOKING = '1'
-    & $bash -lc $command | Out-Host
+    & $bash -lc $command 2>&1 | ForEach-Object { Write-Host $_ }
     return $LASTEXITCODE
 }
 

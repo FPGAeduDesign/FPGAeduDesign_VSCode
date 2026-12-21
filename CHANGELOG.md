@@ -1,3 +1,10 @@
+# Sin publicar
+
+- **Ejemplo por defecto de la placa: barrido de LEDs** (Tang Nano 9K), en VHDL, Verilog y SystemVerilog. Diseño estructural: `led_sweep_top` solo conecta `reset_gen`, `tick_gen` (0,15 s por paso), la FSM `sweep_fsm` (`FILL_LEFT` → `ALL_OFF` → `FILL_RIGHT`) y `led_pattern` (polaridad de la placa). Con 4 LEDs: `1000 1100 1110 1111 0000 0001 0011 0111 1111` y se repite; en la 9K, con sus 6 LEDs. El testbench verifica dos vueltas completas. Sirve para validar todo el flujo abierto, de RTL a la placa. Autor: Roly S. Gutierrez Benito.
+- *Crear proyecto de ejemplo* usa el ejemplo de la placa: el barrido si su perfil define los LEDs; la demo FSM en las demás, hasta que se añadan.
+- Los ejemplos `examples/hdl/barrido-leds-*` y el test de integración comprueban en CI, con la cadena de referencia, la jerarquía, la FSM, la simulación y el bitstream de los tres lenguajes.
+- CI de instalación: la variante `--system` informa con avisos de lo que falta en cada distribución, en vez de marcarse como fallo.
+
 # v0.15.0 · Herramientas que se instalan solas, flujo completo y ventanas · 2026-12-21
 
 - **Ventanas**: el código queda a la izquierda, RTL y FSM arriba a la derecha y las Ondas en un grupo inferior a todo el ancho, que se crea al abrirlas por primera vez. Las vistas que el usuario mueve se quedan donde las dejó. Nuevos comandos *Disposición: Diseño* y *Disposición: Simulación*, también en la barra de las secciones Diseño y Simulación.

@@ -805,7 +805,7 @@ export class HdlWorkbench implements vscode.Disposable {
         try {
             const actions: (vscode.QuickPickItem & { action: 'empty' | 'example' | 'open' })[] = [
                 { label: '$(new-file) Crear proyecto vacío', description: 'Configuración y pines', action: 'empty' },
-                { label: '$(beaker) Crear proyecto de ejemplo', description: 'RTL, FSM y testbench', action: 'example' },
+                { label: '$(beaker) Crear proyecto de ejemplo', description: 'Ejemplo de la placa (Tang Nano 9K: barrido de LEDs estructural con FSM) para validar todo el flujo', action: 'example' },
                 { label: '$(folder-opened) Abrir proyecto existente', description: '.fpgaedudesign.json', action: 'open' }
             ];
             const choice = await vscode.window.showQuickPick(actions, { title: 'Añadir proyecto HDL', placeHolder: 'Elige cómo empezar' });

@@ -1,7 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { boards, constraints, HdlProject, Language } from './model';
+import { Board, boards, constraints, HdlProject, Language } from './model';
 import { PROJECT_SUFFIX } from '../utils/project-files';
+import { SWEEP_MODULES, sweepConstraints, sweepReadme, sweepSources } from './sweep-template';
 
 export function projectNameError(parent: string, name: string): string | undefined {
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(name)) { return 'Empieza el nombre con una letra o un número. Usa hasta 64 letras, números, guiones o guiones bajos.'; }
@@ -12,21 +13,24 @@ export function projectNameError(parent: string, name: string): string | undefin
 
 export function createProject(
     parent: string, name: string, language: Language, boardId: string,
-    template: 'empty' | 'example' = 'example', toolchain?: HdlProject['toolchain']
+    template: 'empty' | 'example' | 'demo' | 'sweep' = 'demo', toolchain?: HdlProject['toolchain']
 ): string {
     const nameError = projectNameError(parent, name);
     if (nameError) { throw new Error(nameError); }
     if (!['vhdl', 'verilog', 'systemverilog'].includes(language)) { throw new Error('Lenguaje no admitido.'); }
     const board = boards.find(item => item.id === boardId);
     if (!board) { throw new Error('Placa no admitida.'); }
-    if (!['empty', 'example'].includes(template)) { throw new Error('Plantilla de proyecto no admitida.'); }
+    if (!['empty', 'example', 'demo', 'sweep'].includes(template)) { throw new Error('Plantilla de proyecto no admitida.'); }
+    // 'example' is the board's default example: the LED sweep when the board lists its LEDs, the FSM demo otherwise.
+    const kind = template === 'example' ? (board.leds?.length ? 'sweep' : 'demo') : template;
+    if (kind === 'sweep' && !board.leds?.length) { throw new Error('Esta placa aún no tiene el ejemplo de barrido de LEDs.'); }
+    if (kind === 'sweep') { return writeProject(parent, name, board, language, sweepProject(board, language, name, toolchain)); }
     const directory = path.join(parent, name);
-    const example = template === 'example';
+    const example = kind === 'demo';
     const tick = Math.max(1, Math.floor(board.frequency * 1000000 / 4));
     const ext = language === 'vhdl' ? 'vhd' : language === 'systemverilog' ? 'sv' : 'v';
     const sources = example ? (language === 'vhdl' ? vhdl(tick) : verilog(tick, language === 'systemverilog')) : {};
     const pinFile = constraints(board);
-    const projectFile = `${name}${PROJECT_SUFFIX}`;
     const project = {
         name, language, board: boardId, top: example ? 'demo_top' : '',
         includedFiles: example ? [`controller.${ext}`, `demo_top.${ext}`] : [], constraintsFile: pinFile.name,
@@ -42,7 +46,12 @@ export function createProject(
     if (example) {
         files.push(['LEEME.md', `# ${name}\n\nLenguaje: ${language}. Placa: ${board.label}.\n\nEn **Diseño** pulsa **Analizar RTL**. En **Simulación** ejecuta \`demo_tb\` y revisa Waves.\n\nEl Top \`demo_top\` instancia \`u_controller\`. La FSM recorre IDLE, ACTIVE y PAUSE. El banco de pruebas usa TICK_CYCLES=2 y verifica 24 flancos. En hardware el tick equivale a 0,25 s con el reloj del perfil.\n\n${board.externalClock ? '**Este perfil UPduino necesita un reloj externo en el pin 34.**\n\n' : ''}Las restricciones siguen el perfil de la placa seleccionada.\n`]);
     }
-    files.push([projectFile, JSON.stringify(project, null, 4) + '\n']);
+    return writeProject(parent, name, board, language, { project, files });
+}
+
+function writeProject(parent: string, name: string, _board: Board, _language: Language, content: { project: Record<string, unknown>; files: [string, string][] }): string {
+    const directory = path.join(parent, name), projectFile = `${name}${PROJECT_SUFFIX}`;
+    const files = [...content.files, [projectFile, JSON.stringify(content.project, null, 4) + '\n'] as [string, string]];
     fs.mkdirSync(directory);
     const created: string[] = [];
     try {
@@ -217,4 +226,22 @@ module demo_tb;
 endmodule
 `
     };
+}
+
+/** The board's default example: a structural LED sweep with an FSM (see sweep-template.ts). */
+function sweepProject(board: Board, language: Language, name: string, toolchain?: HdlProject['toolchain']): { project: Record<string, unknown>; files: [string, string][] } {
+    const ext = language === 'vhdl' ? 'vhd' : language === 'systemverilog' ? 'sv' : 'v';
+    const project = {
+        name, language, board: board.id, top: 'led_sweep_top',
+        includedFiles: SWEEP_MODULES.map(module => `${module}.${ext}`), constraintsFile: 'pins.cst',
+        programMode: 'ram', testBenches: [`led_sweep_tb.${ext}`],
+        ghdlOptions: ['--std=08'], vhdlFrontend: 'auto',
+        simulation: { top: 'led_sweep_tb', stopTime: '2us' }, toolchain
+    };
+    return { project, files: [
+        ...Object.entries(sweepSources(board, language)),
+        ['pins.cst', sweepConstraints(board)],
+        ['LEEME.md', sweepReadme(name, board, language)],
+        ['.gitignore', '.fpgaedu_hdl/\n*.fs\n*_pnr.json\n']
+    ] };
 }

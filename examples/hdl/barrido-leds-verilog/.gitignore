@@ -1,0 +1,3 @@
+.fpgaedu_hdl/
+*.fs
+*_pnr.json

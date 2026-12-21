@@ -36,6 +36,24 @@ test('real HDL flow: elaborate, extract FSM, render hierarchy, simulate and gene
                 assert.ok(fs.statSync(path.join(project.basePath, project.name + '.fs')).size > 1000);
             });
         }
+        for (const language of ['vhdl', 'verilog', 'systemverilog']) {
+            await t.test(language + ': default Tang Nano 9K example (structural LED sweep with FSM) down to the bitstream', async () => {
+                const project = loadProject(createProject(root, 'sweep-' + language, language, 'tangnano9k', 'example'));
+                assert.equal(project.top, 'led_sweep_top');
+                const result = await analyze(project, tools, log);
+                assert.equal(result.modules.length, 5, result.modules.map(module => module.name).join());
+                assert.equal(result.fsms.length, 1); assert.equal(result.fsms[0].states.length, 3);
+                for (const module of result.modules) { assert.match(await schematic(result, module.name), /<svg/); }
+                const sim = await simulate(project, tools, log);
+                assert.match(sim.output, /PASS: 26 pasos del barrido verificados/);
+                ToolchainStage.initialize(bin, { logToBoth: log, logToRaw: log, logToSummary: () => {}, writeToBoth: log }, {});
+                let previous;
+                for (const Stage of getBuildStages(project)) {
+                    const stage = new Stage(project); assert.equal(await stage.runProg(previous), 0, 'See tools.log'); previous = stage;
+                }
+                assert.ok(fs.statSync(path.join(project.basePath, project.name + '.fs')).size > 1000);
+            });
+        }
         await t.test('VHDL auto falls back to GHDL --synth when the plugin is absent', async () => {
             const project = loadProject(path.join(root, 'vhdl/vhdl.fpgaedudesign.json'));
             project.ghdlPlugin = 'fpgaedu_nonexistent_plugin';

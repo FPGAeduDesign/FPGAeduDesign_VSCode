@@ -1,0 +1,26 @@
+{
+    "name": "barrido-leds-verilog",
+    "language": "verilog",
+    "board": "tangnano9k",
+    "top": "led_sweep_top",
+    "includedFiles": [
+        "reset_gen.v",
+        "tick_gen.v",
+        "sweep_fsm.v",
+        "led_pattern.v",
+        "led_sweep_top.v"
+    ],
+    "constraintsFile": "pins.cst",
+    "programMode": "ram",
+    "testBenches": [
+        "led_sweep_tb.v"
+    ],
+    "ghdlOptions": [
+        "--std=08"
+    ],
+    "vhdlFrontend": "auto",
+    "simulation": {
+        "top": "led_sweep_tb",
+        "stopTime": "2us"
+    }
+}

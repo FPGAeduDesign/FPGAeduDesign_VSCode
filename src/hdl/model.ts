@@ -8,11 +8,13 @@ export type Language = 'vhdl' | 'verilog' | 'systemverilog';
 export interface Board {
     id: string; label: string; family: 'gowin' | 'ice40' | 'ecp5'; frequency: number;
     clock: string; led: string; clockStandard?: string; ledStandard?: string; externalClock?: boolean;
+    /** All user LEDs, LSB first, for the board's default example (LED sweep). */
+    leds?: string[]; ledsActiveLow?: boolean;
 }
 
-// Clock and LED pins match Lushay's own board templates, not custom board guesses.
+// Clock and LED pins come from each board's schematic; `leds` enables the LED sweep example.
 export const boards: Board[] = [
-    { id: 'tangnano9k', label: 'Tang Nano 9K', family: 'gowin', frequency: 27, clock: '52', led: '10', clockStandard: 'LVCMOS33', ledStandard: 'LVCMOS18' },
+    { id: 'tangnano9k', label: 'Tang Nano 9K', family: 'gowin', frequency: 27, clock: '52', led: '10', clockStandard: 'LVCMOS33', ledStandard: 'LVCMOS18', leds: ['10', '11', '13', '14', '15', '16'], ledsActiveLow: true },
     { id: 'tangnano20k', label: 'Tang Nano 20K', family: 'gowin', frequency: 27, clock: '4', led: '20', clockStandard: 'LVCMOS33', ledStandard: 'LVCMOS18' },
     { id: 'tangnano4k', label: 'Tang Nano 4K', family: 'gowin', frequency: 27, clock: '45', led: '10', clockStandard: 'LVCMOS33', ledStandard: 'LVCMOS33' },
     { id: 'tangnano1k', label: 'Tang Nano 1K', family: 'gowin', frequency: 27, clock: '47', led: '9', clockStandard: 'LVCMOS33', ledStandard: 'LVCMOS33' },
@@ -92,7 +94,7 @@ export function loadProject(projectPath: string): HdlProject {
 export function constraints(board: Board): { name: string; contents: string } {
     const notice = board.externalClock ? '# UPduino: requiere un reloj EXTERNO en el pin 34; no se instancia el oscilador interno.\n' : '';
     if (board.family === 'gowin') {
-        return { name: 'pins.cst', contents: `${notice}// Pines del perfil original ${board.label} de Lushay.\nIO_LOC "clk" ${board.clock};\nIO_LOC "led" ${board.led};\n${board.clockStandard ? `IO_PORT "clk" IO_TYPE=${board.clockStandard};\n` : ''}${board.ledStandard ? `IO_PORT "led" IO_TYPE=${board.ledStandard};\n` : ''}` };
+        return { name: 'pins.cst', contents: `${notice}// Pines de ${board.label}.\nIO_LOC "clk" ${board.clock};\nIO_LOC "led" ${board.led};\n${board.clockStandard ? `IO_PORT "clk" IO_TYPE=${board.clockStandard};\n` : ''}${board.ledStandard ? `IO_PORT "led" IO_TYPE=${board.ledStandard};\n` : ''}` };
     }
     if (board.family === 'ice40') { return { name: 'pins.pcf', contents: `${notice}set_io clk ${board.clock}\nset_io led ${board.led}\n` }; }
     return { name: 'pins.lpf', contents: `LOCATE COMP "clk" SITE "${board.clock}";\nLOCATE COMP "led" SITE "${board.led}";\nIOBUF PORT "clk" IO_TYPE=LVCMOS33;\nIOBUF PORT "led" IO_TYPE=LVCMOS33;\nFREQUENCY PORT "clk" ${board.frequency} MHZ;\n` };

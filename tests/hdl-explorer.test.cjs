@@ -64,7 +64,7 @@ test('native project menu creates and opens projects outside the workspace, leav
         await add();
         const sample=path.join(env.dir,'sample','sample.fpgaedudesign.json');
         assert.equal(x.wb.projectPath,sample);
-        assert.ok(fs.existsSync(path.join(env.dir,'sample','demo_top.sv')));
+        assert.ok(fs.existsSync(path.join(env.dir,'sample','led_sweep_top.sv')),'the Tang Nano 9K example is the LED sweep');
         assert.equal(x.wb.tools().iverilog,path.join(binDir,'iverilog'));
         assert.equal(x.wb.loader().file,path.join(binDir,'openFPGALoader'));
         const other=createProject(env.dir,'other','vhdl','tangnano9k','empty');

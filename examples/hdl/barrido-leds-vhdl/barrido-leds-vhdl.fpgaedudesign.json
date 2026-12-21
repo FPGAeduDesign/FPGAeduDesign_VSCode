@@ -1,0 +1,26 @@
+{
+    "name": "barrido-leds-vhdl",
+    "language": "vhdl",
+    "board": "tangnano9k",
+    "top": "led_sweep_top",
+    "includedFiles": [
+        "reset_gen.vhd",
+        "tick_gen.vhd",
+        "sweep_fsm.vhd",
+        "led_pattern.vhd",
+        "led_sweep_top.vhd"
+    ],
+    "constraintsFile": "pins.cst",
+    "programMode": "ram",
+    "testBenches": [
+        "led_sweep_tb.vhd"
+    ],
+    "ghdlOptions": [
+        "--std=08"
+    ],
+    "vhdlFrontend": "auto",
+    "simulation": {
+        "top": "led_sweep_tb",
+        "stopTime": "2us"
+    }
+}

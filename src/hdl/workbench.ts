@@ -881,7 +881,7 @@ export class HdlWorkbench implements vscode.Disposable {
             execution = new vscode.ProcessExecution('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(scripts, 'install-tools.ps1'), '-NoSettings'], { cwd: scripts });
             detail = 'Se instalará MSYS2 (si falta) con sus paquetes de Yosys, GHDL, Icarus, Apicula y openFPGALoader, y nextpnr para Gowin desde OSS CAD Suite (≈ 600 MB). Windows puede pedir confirmación.';
         } else if (process.platform === 'linux') {
-            execution = new vscode.ProcessExecution('bash', [path.join(scripts, 'install-tools.sh'), '--yes'], { cwd: scripts });
+            execution = new vscode.ProcessExecution('bash', [path.join(scripts, 'install-tools.sh')], { cwd: scripts });
             detail = 'Se instalará OSS CAD Suite en ~/oss-cad-suite (≈ 500 MB, con todas las herramientas) y una regla USB para programar la placa sin sudo: la terminal pedirá tu contraseña.';
         } else {
             void vscode.window.showWarningMessage('La instalación automática está disponible en Windows y Linux. En macOS instala OSS CAD Suite y configura su carpeta bin en Herramientas.', 'Abrir OSS CAD Suite')

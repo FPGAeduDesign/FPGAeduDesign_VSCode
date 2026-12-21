@@ -227,3 +227,17 @@ test('a low Waves pane starts with one toolbar row; Depuración expands it and t
         assert.equal(d.querySelector('#waves').classList.contains('wave-simple'), false);
     } finally { x.dom.window.close(); }
 });
+
+test('repeated signal names show the scope that tells them apart', () => {
+    const x = setup(), { d } = x;
+    try {
+        x.send({ type: 'simulation', mode: 'testbench', trace: { timescale: '1 ns', end: 40, signals: [
+            { name: 'tb.clk', width: 1, changes: [[0,'0']] }, { name: 'tb.dut.clk', width: 1, changes: [[0,'0']] },
+            { name: 'tb.dut.led', width: 1, changes: [[0,'0']] }
+        ] } });
+        const names = [...d.querySelectorAll('#waveDiagram .wave-name')].map(node => node.firstChild.textContent);
+        assert.ok(names.includes('clk'), names.join());
+        assert.ok(names.includes('dut · clk'), names.join());
+        assert.ok(names.includes('led'), names.join());
+    } finally { x.dom.window.close(); }
+});

@@ -5,6 +5,24 @@
     const svgEl = (tag, attrs, text, parent) => { const n = document.createElementNS(NS, tag); for (const [key, value] of Object.entries(attrs)) n.setAttribute(key, value); if (text !== undefined) n.textContent = text; parent?.append(n); return n; };
     const scopeOf = signal => signal.scope ?? signal.name.slice(0, Math.max(0, signal.name.lastIndexOf('.')));
     const leafOf = signal => signal.reference ?? signal.name.slice(signal.name.lastIndexOf('.') + 1);
+    /** Row labels: a repeated leaf name gets the shortest scope suffix that tells it apart (clk, dut · clk). */
+    const rowLabels = rows => {
+        const labels = new Map(), groups = new Map();
+        for (const s of rows) { if (s.parent) { continue; } const leaf = leafOf(s); groups.set(leaf, [...(groups.get(leaf) || []), s]); }
+        for (const [leaf, same] of groups) {
+            if (same.length < 2) { continue; }
+            const depth = s => scopeOf(s) ? scopeOf(s).split('.').length : 0, shallow = Math.min(...same.map(depth));
+            const bare = same.filter(s => depth(s) === shallow).length === 1;
+            for (const s of same) {
+                if (bare && depth(s) === shallow) { continue; }
+                const parts = scopeOf(s).split('.').filter(Boolean);
+                let n = 1;
+                while (n < parts.length && same.some(o => o !== s && scopeOf(o).split('.').slice(-n).join('.') === parts.slice(-n).join('.'))) { n++; }
+                if (parts.length) { labels.set(s.name, parts.slice(-n).join('.') + ' · ' + leaf); }
+            }
+        }
+        return labels;
+    };
     const factor = trace => { const m = trace?.timescale?.match(/^(\d+(?:\.\d+)?)\s*(fs|ps|ns|us|ms|s)$/); return m ? Number(m[1]) * ({fs:1e-6,ps:1e-3,ns:1,us:1e3,ms:1e6,s:1e9})[m[2]] : 1; };
     function afterTime(changes, time) {
         let start = 0, end = changes.length;
@@ -574,6 +592,7 @@
             svgEl('line',{x1:g.label,x2:g.label+g.plot,y1:51,y2:51,class:'wave-ruler'},undefined,svg);
             for(let index=begin;index<=last&&index<begin+200;index++){const ns=index*minor,x=g.label+(ns-g.start)/g.span*g.plot,major=index%5===0;svgEl('line',{x1:x,x2:x,y1:major?48:51,y2:56,class:'wave-ruler'},undefined,svg);if(v.guides&&major)svgEl('line',{x1:x,x2:x,y1:56,y2:height,class:'wave-grid'},undefined,svg);if(major)svgEl('text',{x,y:44,'text-anchor':x>g.label+g.plot-45?'end':x<g.label+40?'start':'middle',class:'wave-time'},time(ns),svg);}
             const pending = this.mode === 'interactive' && this.accepted !== this.revision;
+            const labels = rowLabels(rows);
             rows.forEach((s,row) => {
                 const source = s.parent || s;
                 const y = g.top + row * g.row, editable = this.editable(source);
@@ -592,7 +611,8 @@
                 }
                 const max = Math.max(5, Math.floor((g.label - left - 8) / (g.font * .61)));
                 const suffix = s.parent ? short.slice(short.lastIndexOf('[')) : '';
-                const label = short.length <= max ? short : suffix.length + 1 >= max ? suffix : short.slice(0, max - suffix.length - 1) + '…' + suffix;
+                const named = labels.get(s.name);
+                const label = named && named.length <= max ? named : short.length <= max ? short : suffix.length + 1 >= max ? suffix : short.slice(0, max - suffix.length - 1) + '…' + suffix;
                 const text = svgEl('text', { x:left, y:y+g.font, class:'wave-name' }, label, svg);
                 const hint = s.width > 1 ? ' · Doble clic en el nombre para ver bits' + (!this.simple && editable ? ' o en la onda para editar' : '') : '';
                 svgEl('title', {}, s.name + hint, text);

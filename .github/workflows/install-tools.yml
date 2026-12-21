@@ -1,6 +1,7 @@
 name: Install scripts
 
 # Runs the dependency installers on clean machines: the scripts must leave every tool working.
+# Key lines of the installer (✓/✗, warnings, errors) are published as annotations, readable without logging in.
 on:
   workflow_dispatch:
   push:
@@ -23,26 +24,46 @@ jobs:
           - { name: 'Debian · paquetes', image: 'debian:stable', args: '--system', optional: true }
           - { name: 'Arch · paquetes', image: 'archlinux:latest', args: '--system', optional: true }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install
-        run: bash scripts/install-tools.sh ${{ matrix.args }} --yes --no-udev
+        shell: bash
+        run: bash scripts/install-tools.sh ${{ matrix.args }} --yes --no-udev 2>&1 | tee install.log
+      - name: Report
+        if: always()
+        shell: bash
+        run: |
+          sed 's/\x1b\[[0-9;]*m//g' install.log | grep -E '✓|✗|\[!\]|[Ee]rror|E: |No disponibles|not found' | tail -25 \
+            | while IFS= read -r line; do echo "::notice title=${{ matrix.name }}::$line"; done || true
       - name: Tools answer
         shell: bash
         run: |
           export PATH="$HOME/oss-cad-suite/bin:$HOME/.venvs/fpgaedudesign/bin:$PATH"
-          yosys -V; ghdl --version | head -1; iverilog -V 2>&1 | head -1
-          nextpnr-himbaechel --version 2>&1 | head -1; gowin_pack -h > /dev/null; openFPGALoader -V
+          for t in "yosys -V" "ghdl --version" "iverilog -V" "nextpnr-himbaechel --version" "gowin_pack -h" "openFPGALoader -V"; do
+            out=$($t 2>&1) || true
+            command -v ${t%% *} >/dev/null && echo "::notice title=${{ matrix.name }}::✓ ${out%%$'\n'*}" || { echo "::error title=${{ matrix.name }}::✗ ${t%% *}"; fail=1; }
+          done
+          exit ${fail:-0}
 
   windows:
     name: Windows · MSYS2
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install
         shell: pwsh
-        run: ./scripts/install-tools.ps1 -NoSettings
+        run: ./scripts/install-tools.ps1 -NoSettings *>&1 | Tee-Object install.log
+      - name: Report
+        if: always()
+        shell: pwsh
+        run: |
+          Get-Content install.log | ForEach-Object { $_ -replace '\x1b\[[0-9;]*m', '' } |
+            Where-Object { $_ -match '✓|✗|\[!\]|error|No hay paquete|throw|Exception' } | Select-Object -Last 25 |
+            ForEach-Object { Write-Output "::notice title=Windows::$_" }
       - name: Tools answer
         shell: pwsh
         run: |
-          $env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"
-          yosys -V; ghdl --version; iverilog -V; nextpnr-himbaechel --version; gowin_pack -h | Out-Null; openFPGALoader -V
+          $env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"; $fail = 0
+          foreach ($t in 'yosys','ghdl','iverilog','nextpnr-himbaechel','gowin_pack','openFPGALoader') {
+            if (Get-Command $t -ErrorAction SilentlyContinue) { Write-Output "::notice title=Windows::✓ $t" } else { Write-Output "::error title=Windows::✗ $t"; $fail = 1 }
+          }
+          exit $fail

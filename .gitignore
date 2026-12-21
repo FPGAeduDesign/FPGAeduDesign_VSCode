@@ -5,3 +5,4 @@ node_modules
 *.vsix
 .DS_Store
 .todo
+tests/e2e/.out/

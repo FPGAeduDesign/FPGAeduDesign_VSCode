@@ -794,7 +794,8 @@
     "package:vsix": "vsce package",
     "test:hdl": "npm run compile && node --test tests/hdl-integration.test.cjs",
     "test:interactive": "npm run compile && node --test tests/interactive-real.test.cjs",
-    "validate:manifest": "node scripts/validate-manifest.cjs"
+    "validate:manifest": "node scripts/validate-manifest.cjs",
+    "test:e2e": "npm run compile && node tests/e2e/run.cjs"
   },
   "devDependencies": {
     "@types/cli-spinner": "^0.2.1",

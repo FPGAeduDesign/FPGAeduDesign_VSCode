@@ -207,7 +207,8 @@
         plot.querySelectorAll('[data-rtl-pin-bits]').forEach(item => {
             item.classList.toggle('rtl-route-pin', Boolean(overlaps(item.dataset.rtlPinBits)));
         });
-        $('rtlRoute').textContent = route.dataset.rtlLabel || 'Señal seleccionada';
+        $('rtlRoute').textContent = (route.dataset.rtlLabel || 'Señal seleccionada') + (route.dataset.rtlFlow ? ' — ' + route.dataset.rtlFlow : '') + ' · Ctrl+clic: ver HDL';
+        $('rtlRoute').title = 'Ctrl/Cmd+clic en el cable: ver dónde se asigna en el HDL';
         $('rtlRoute').hidden = false;
     }
     function locateRoute(route) {

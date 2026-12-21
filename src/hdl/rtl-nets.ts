@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/naming-convention -- SVG/XML require these exact external attribute names. */
 import { createSignalNamer } from './rtl-names';
+import { cellCaption } from './cell-labels';
 interface Segment { attrs: Record<string, string>; }
 const translation = (value: string) => {
     const match = /translate\(\s*([\d.e+-]+)[ ,]+([\d.e+-]+)\s*\)/i.exec(value || '');
@@ -50,7 +51,7 @@ export function annotateRtlNets(tree: any[], module: any, traverse: any): void {
     for (const [key, lines] of segments) {
         const label = lines[0].attrs['data-rtl-label'];
         const group: any[] = ['g', {
-            'data-ui-only':'', 'data-rtl-net':key, 'data-rtl-label':label,
+            'data-ui-only':'', 'data-rtl-net':key, 'data-rtl-label':label, 'data-rtl-flow':signalFlow(module, key.split(',').map(Number)),
             class:'rtl-net-hit', role:'button', tabindex:'0', 'aria-label':'Seguir ' + label + '. Ctrl+Enter: ver HDL'
         }, ['title', {}, label + ' · Ctrl/Cmd+clic: ver HDL']];
         for (const { attrs } of lines) {
@@ -61,4 +62,28 @@ export function annotateRtlNets(tree: any[], module: any, traverse: any): void {
         }
         tree.push(group);
     }
+}
+
+/**
+ * Where a wire comes from and where it goes, as a student reads it: "u_fsm.lit → u_leds.lit",
+ * "entrada clk → Registro, tick_gen.clk". Module inputs are sources and module outputs destinations.
+ */
+export function signalFlow(module: any, bits: number[]): string {
+    const wanted = new Set(bits), overlaps = (values: unknown[]) => Array.isArray(values) && values.some(bit => typeof bit === 'number' && wanted.has(bit));
+    const from: string[] = [], to: string[] = [];
+    for (const [name, port] of Object.entries<any>(module.ports || {})) {
+        if (!overlaps(port.bits)) { continue; }
+        if (port.direction === 'input') { from.push('entrada ' + name); } else if (port.direction === 'output') { to.push('salida ' + name); } else { from.push('inout ' + name); to.push('inout ' + name); }
+    }
+    for (const [name, cell] of Object.entries<any>(module.cells || {})) {
+        for (const [pin, values] of Object.entries<unknown[]>(cell.connections || {})) {
+            if (!overlaps(values)) { continue; }
+            const caption = cellCaption(name, cell), where = name.startsWith('$') ? caption : caption + '.' + pin;
+            const list = cell.port_directions?.[pin] === 'output' ? from : to;
+            if (!list.includes(where)) { list.push(where); }
+        }
+    }
+    const shown = (list: string[]) => list.length > 4 ? list.slice(0, 4).join(', ') + ' y ' + (list.length - 4) + ' más' : list.join(', ');
+    if (!from.length && !to.length) { return ''; }
+    return (from.length ? shown(from) : 'constante') + ' → ' + (to.length ? shown(to) : 'sin destino');
 }

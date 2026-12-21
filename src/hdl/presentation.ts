@@ -2,6 +2,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { HdlProject } from './model';
 import type { Analysis } from './engine';
+import { CELL_TYPE_LABELS } from './cell-labels';
+export { CELL_TYPE_LABELS };
 import { declaredUnits, findDeclaredUnit, locationAt, sourceMask, DeclaredUnit } from './source-index';
 import { interfaceCell, schematicModule, RtlView } from './schematic-view';
 
@@ -79,7 +81,13 @@ export function netReference(project: HdlProject, analysis: Analysis, module: st
     if (found.location) { return found; }
     const drivers = Object.entries<any>(selected.cells || {}).filter(([,cell]) => Object.entries<unknown[]>(cell.connections || {})
         .some(([pin, values]) => ['output','inout'].includes(cell.port_directions?.[pin]) && overlaps(values)));
-    found = collect(drivers.map(([name]) => reference(name)).filter(ref => ref.kind === 'exact' || ref.kind === 'declaration'));
+    found = collect(drivers.map(([name, cell]) => {
+        const ref = reference(name);
+        // A wire from an instance opens at that instance's port association (lit => lit, .lit(lit)), not at its first line.
+        const pin = analysis.modules.some(item => item.name === cell.type) ? Object.entries<unknown[]>(cell.connections || {}).find(([key, values]) => ['output', 'inout'].includes(cell.port_directions?.[key]) && overlaps(values))?.[0] : undefined;
+        const association = pin && ref.location ? associationIn(ref.location, pin, project.language === 'vhdl') : undefined;
+        return association ? { ...ref, location: association, alternatives: [association, ref.location!] } : ref;
+    }).filter(ref => ref.kind === 'exact' || ref.kind === 'declaration'));
     if (found.location) { return found; }
     found = collect(Object.values<any>(selected.netnames || {}).filter(net => overlaps(net.bits)).flatMap(net => lookup(net.attributes?.src).map(location => ({ kind:'declaration' as const, location }))));
     if (found.location) { return found; }
@@ -130,18 +138,6 @@ function referenceFor(project: HdlProject, analysis: Analysis, module: string, n
     const fallback = unit?.source || moduleSource(project, module, analysis);
     return { location: fallback, kind: fallback ? 'module' : 'none' };
 }
-/** Student-facing names for Yosys cell types. */
-export const CELL_TYPE_LABELS: Record<string, string> = {
-    $and: 'AND', $or: 'OR', $xor: 'XOR', $not: 'NOT', $nand: 'NAND', $nor: 'NOR', $xnor: 'XNOR',
-    $logic_and: 'AND lógico', $logic_or: 'OR lógico', $logic_not: 'NOT lógico',
-    $reduce_and: 'AND de todos los bits', $reduce_or: 'OR de todos los bits', $reduce_xor: 'Paridad (XOR)', $reduce_xnor: 'Paridad (XNOR)', $reduce_bool: '¿Distinto de 0?',
-    $add: 'Sumador', $sub: 'Restador', $mul: 'Multiplicador', $div: 'Divisor', $mod: 'Módulo', $neg: 'Negación', $pos: 'Buffer',
-    $eq: 'Comparador =', $ne: 'Comparador ≠', $eqx: 'Comparador =', $nex: 'Comparador ≠', $lt: 'Comparador <', $le: 'Comparador ≤', $gt: 'Comparador >', $ge: 'Comparador ≥',
-    $shl: 'Desplazamiento ←', $sshl: 'Desplazamiento ←', $shr: 'Desplazamiento →', $sshr: 'Desplazamiento → (con signo)', $shift: 'Desplazamiento', $shiftx: 'Selección de bits',
-    $mux: 'MUX', $pmux: 'MUX', $bmux: 'MUX', $demux: 'DEMUX', $tribuf: 'Buffer triestado',
-    $dff: 'Registro', $dffe: 'Registro', $adff: 'Registro', $adffe: 'Registro', $sdff: 'Registro', $sdffe: 'Registro', $sdffce: 'Registro', $aldff: 'Registro', $aldffe: 'Registro', $dffsr: 'Registro', $dffsre: 'Registro',
-    $dlatch: 'Latch', $adlatch: 'Latch', $sr: 'Latch SR', $mem: 'Memoria', $mem_v2: 'Memoria', $memrd: 'Lectura de memoria', $memrd_v2: 'Lectura de memoria', $memwr: 'Escritura de memoria', $memwr_v2: 'Escritura de memoria'
-};
 
 /** Synthesis-made names (GHDL n52_o, Yosys $auto$…) say nothing to a student. */
 export function isInternalNet(name: string): boolean {
@@ -162,6 +158,19 @@ function drivenSignal(module: any, cell: any): string | undefined {
         if (overlap && (!best || overlap > best.overlap || (overlap === best.overlap && (best.port && !port || best.port === port && name.length < best.name.length)))) { best = { name, overlap, port }; }
     }
     return best?.name;
+}
+
+/** The line of an instance where `pin` is connected: "pin => net" (VHDL) or ".pin(net)" (Verilog). */
+function associationIn(instance: SourceLocation, pin: string, vhdl: boolean): SourceLocation | undefined {
+    let text: string; try { text = fs.readFileSync(instance.file, 'utf8'); } catch { return undefined; }
+    const lines = text.split(/\r?\n/), escaped = pin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = vhdl ? new RegExp('\\b(' + escaped + ')\\s*=>\\s*[^,)]*', 'i') : new RegExp('\\.(' + escaped + ')\\s*\\([^)]*\\)');
+    for (let line = instance.line; line < Math.min(lines.length, instance.line + 40); line++) {
+        const code = lines[line].replace(vhdl ? /--.*$/ : /\/\/.*$/, ''), match = pattern.exec(code);
+        if (match) { const column = match.index + (vhdl ? 0 : 1); return { file: instance.file, line, column, endLine: line, endColumn: match.index + match[0].length }; }
+        if (line > instance.line && /;/.test(code)) { break; }
+    }
+    return undefined;
 }
 
 const REGISTER_TYPES = /^\$(?:a|s|al)?dff|^\$sdffc?e|^\$dffsre?$/;

@@ -4,7 +4,13 @@ interface NamedSignal { name: string; bits: Bit[]; offset?: number; upto?: numbe
 /** Reuse declared names without inventing a bus for unrelated or permuted bits. */
 export function createSignalNamer(module: any): (bits: Bit[]) => string | undefined {
     const exact = new Map<string, string>(), byBit = new Map<Bit, NamedSignal[]>();
-    const entries = [...Object.entries<any>(module.ports || {}), ...Object.entries<any>(module.netnames || {})];
+    // GHDL names an instance output "<instance>_<port>" (u_fsm_lit) and registers "n102_q": the design's own name wins.
+    const pinNames = new Set(Object.entries<any>(module.cells || {}).flatMap(([cell, value]) => Object.keys(value.connections || {}).map(pin => cell + '_' + pin)));
+    const synthetic = (name: string) => pinNames.has(name) || /^n\d+_[oq]$/.test(name);
+    const named = [...Object.entries<any>(module.ports || {}), ...Object.entries<any>(module.netnames || {})];
+    // Inside a module the design's signal (count) names a wire before the port it also drives (lit).
+    const ports = new Set(Object.keys(module.ports || {}));
+    const entries = [...named.filter(([name]) => !synthetic(name) && !ports.has(name)), ...named.filter(([name]) => !synthetic(name) && ports.has(name)), ...named.filter(([name]) => synthetic(name))];
     for (const [name, net] of entries) {
         if (name.startsWith('$') || net.hide_name === 1 || net.attributes?.fpgaedu_generated || !Array.isArray(net.bits)) { continue; }
         const signal: NamedSignal = { ...net, name }, key = JSON.stringify(signal.bits);

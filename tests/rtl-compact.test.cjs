@@ -217,7 +217,7 @@ test('wire selection follows bus bits and endpoints, clears on background or Esc
         assert.ok(!host.querySelector('[data-rtl-net="3"]').classList.contains('rtl-route-selected'));
         assert.ok(host.querySelector('#cell_and').classList.contains('rtl-route-endpoint'));
         assert.ok(!host.querySelector('#cell_or').classList.contains('rtl-route-endpoint'));
-        assert.equal(d.querySelector('#rtlRoute').textContent,'data[0] · 1 bit');
+        assert.equal(d.querySelector('#rtlRoute').textContent,'data[0] · 1 bit — entrada data → and.A · Ctrl+clic: ver HDL');
         assert.equal(w.getComputedStyle(d.querySelector('#rtlRoute')).clipPath,'inset(50%)');
         assert.equal(messages.length,before);
         host.querySelector('.rtl-net-hit[data-rtl-net="2"] line').dispatchEvent(new w.MouseEvent('click',{bubbles:true,ctrlKey:true}));
@@ -275,4 +275,23 @@ test('net origins distinguish declarations, per-bit drivers, multiple origins an
         assert.equal(netReference(project,analysis,'top',[4]).kind,'declaration');
         assert.equal(netReference(project,analysis,'top',[4]).location.file,file);
     } finally { fs.rmSync(directory,{recursive:true,force:true}); }
+});
+
+test('a wire says where it comes from and where it goes, under the name the student wrote (never u_fsm_lit or n102_q)', () => {
+    const { signalFlow } = require('../out/hdl/rtl-nets');
+    const { createSignalNamer } = require('../out/hdl/rtl-names');
+    const top = {
+        ports: { clk: { direction: 'input', bits: [2] }, led: { direction: 'output', bits: [9] } },
+        cells: {
+            u_fsm: { type: 'sweep_fsm', port_directions: { clk: 'input', lit: 'output' }, connections: { clk: [2], lit: [5, 6] } },
+            u_leds: { type: 'led_pattern', port_directions: { lit: 'input', led: 'output' }, connections: { lit: [5, 6], led: [9] } }
+        },
+        netnames: { u_fsm_lit: { bits: [5, 6] }, lit: { bits: [5, 6] }, clk: { bits: [2] }, led: { bits: [9] } }
+    };
+    assert.equal(createSignalNamer(top)([5, 6]), 'lit');
+    assert.equal(signalFlow(top, [5, 6]), 'u_fsm.lit → u_leds.lit');
+    assert.equal(signalFlow(top, [2]), 'entrada clk → u_fsm.clk');
+    const fsm = { ports: { lit: { direction: 'output', bits: [7] } }, cells: { $dff: { type: '$adff', port_directions: { Q: 'output' }, connections: { Q: [7] } } }, netnames: { n102_q: { bits: [7] }, lit: { bits: [7] }, count: { bits: [7] } } };
+    assert.equal(createSignalNamer(fsm)([7]), 'count');
+    assert.equal(signalFlow(fsm, [7]), 'Registro → salida lit');
 });

@@ -42,15 +42,18 @@ if (-not (Test-Path $nextpnr)) {
     $nextpnr = Join-Path $oss 'bin\nextpnr-himbaechel.exe'
     if (-not (Test-Path $nextpnr)) {
         Say 'nextpnr de MSYS2 no soporta Gowin: descargando OSS CAD Suite para Windows (≈ 600 MB)'
-        $release = Invoke-RestMethod 'https://api.github.com/repos/YosysHQ/oss-cad-suite-build/releases/latest' -Headers @{ 'User-Agent' = 'fpgaedudesign-installer' }
-        $asset = $release.assets | Where-Object { $_.name -match '^oss-cad-suite-windows-x64-\d+\.exe$' } | Select-Object -First 1
-        if (-not $asset) { throw 'No se encontró OSS CAD Suite para Windows en la última versión.' }
-        $exe = Join-Path $env:TEMP $asset.name
-        $ProgressPreference = 'SilentlyContinue'
-        Invoke-WebRequest $asset.browser_download_url -OutFile $exe
+        # curl.exe y tar.exe vienen con Windows 10/11. La redirección de releases/latest evita el límite de la API de GitHub.
+        $curl = Join-Path $env:SystemRoot 'System32\curl.exe'; $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+        $latest = & $curl -fsSLI -o NUL -w '%{url_effective}' 'https://github.com/YosysHQ/oss-cad-suite-build/releases/latest'
+        $tag = ($latest -split '/tag/')[-1]
+        if (-not $tag -or $tag -eq $latest) { throw 'No se pudo consultar la última versión de OSS CAD Suite. Revisa tu conexión.' }
+        $name = "oss-cad-suite-windows-x64-$($tag -replace '-', '').tgz"
+        $archive = Join-Path $env:TEMP $name
+        & $curl -fL --progress-bar -o $archive "https://github.com/YosysHQ/oss-cad-suite-build/releases/download/$tag/$name"
+        if ($LASTEXITCODE) { throw "No se pudo descargar $name." }
         Say "Descomprimiendo en $oss"
-        Start-Process -FilePath $exe -ArgumentList '-y', "-o$($env:USERPROFILE)" -Wait -NoNewWindow
-        Remove-Item $exe -Force
+        & $tar -xzf $archive -C $env:USERPROFILE
+        Remove-Item $archive -Force
     }
     if (Test-Path $nextpnr) { Write-Host "  ✓ nextpnr-himbaechel  $nextpnr" -ForegroundColor Green }
     else { Write-Host '  ✗ nextpnr-himbaechel  no se pudo instalar' -ForegroundColor Red }

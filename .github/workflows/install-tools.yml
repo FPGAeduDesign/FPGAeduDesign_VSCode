@@ -32,8 +32,8 @@ jobs:
         if: always()
         shell: bash
         run: |
-          sed 's/\x1b\[[0-9;]*m//g' install.log | grep -E '✓|✗|\[!\]|[Ee]rror|E: |No disponibles|not found' | tail -25 \
-            | while IFS= read -r line; do echo "::notice title=${{ matrix.name }}::$line"; done || true
+          # GitHub keeps at most 10 annotations per step: one annotation carries the last 40 lines.
+          tail -40 install.log | sed 's/\x1b\[[0-9;]*m//g' | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g' | sed 's/^/::notice title=${{ matrix.name }} · instalador::/'
       - name: Tools answer
         shell: bash
         run: |
@@ -56,9 +56,8 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          Get-Content install.log | ForEach-Object { $_ -replace '\x1b\[[0-9;]*m', '' } |
-            Where-Object { $_ -match '✓|✗|\[!\]|error|No hay paquete|throw|Exception' } | Select-Object -Last 25 |
-            ForEach-Object { Write-Output "::notice title=Windows::$_" }
+          $lines = Get-Content install.log | Select-Object -Last 40 | ForEach-Object { ($_ -replace '\x1b\[[0-9;]*m', '') -replace '%', '%25' }
+          Write-Output ("::notice title=Windows · instalador::" + ($lines -join '%0A'))
       - name: Tools answer
         if: always()
         shell: pwsh

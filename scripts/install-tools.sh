@@ -68,9 +68,11 @@ install_oss() {
     local arch dest="$HOME/oss-cad-suite" url
     case "$(uname -m)" in x86_64) arch=x64 ;; aarch64|arm64) arch=arm64 ;; *) warn "Arquitectura $(uname -m) no soportada por OSS CAD Suite."; exit 1 ;; esac
     say "Buscando la última versión de OSS CAD Suite (linux-$arch)"
-    url=$(curl -fsSL https://api.github.com/repos/YosysHQ/oss-cad-suite-build/releases/latest \
-        | grep -o "https://[^\"]*oss-cad-suite-linux-$arch-[0-9]*\.tgz" | head -1)
-    [ -n "$url" ] || { warn "No se encontró la descarga. Revisa tu conexión."; exit 1; }
+    # La redirección de releases/latest da la fecha de la versión sin pasar por la API (que limita a 60 consultas/hora).
+    local tag
+    tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/YosysHQ/oss-cad-suite-build/releases/latest | sed 's#.*/tag/##')
+    [ -n "$tag" ] || { warn "No se pudo consultar la última versión. Revisa tu conexión."; exit 1; }
+    url="https://github.com/YosysHQ/oss-cad-suite-build/releases/download/$tag/oss-cad-suite-linux-$arch-${tag//-/}.tgz"
     echo "$url"
     if [ -d "$dest" ]; then
         ask "Ya existe $dest. ¿Reemplazarlo por la versión nueva?" || { echo "Se mantiene la instalación actual."; return 0; }

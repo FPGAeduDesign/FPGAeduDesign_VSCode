@@ -41,4 +41,8 @@ for tool in yosys ghdl iverilog vvp nextpnr-himbaechel gowin_pack openFPGALoader
     if p=$(command -v "$tool"); then printf '  \033[32m✓\033[0m %-20s %s\n' "$tool" "$(cygpath -w "$p")"
     else printf '  \033[31m✗\033[0m %-20s no encontrado\n' "$tool"; fail=1; fi
 done
+if ! command -v nextpnr-himbaechel >/dev/null; then
+    warn "nextpnr instalado: $(cd /ucrt64/bin && ls nextpnr* 2>/dev/null | tr '\n' ' ')"
+    warn "versión: $(pacman -Q ${P}nextpnr 2>/dev/null)"
+fi
 exit $fail

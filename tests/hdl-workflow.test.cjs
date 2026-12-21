@@ -205,3 +205,20 @@ test('the interactive presets only replace the selected input and respect the cl
         assert.equal(inputs.q,undefined);
     } finally { x.dom.window.close(); }
 });
+
+test('a low Waves pane starts with one toolbar row; Depuración expands it and the edges share the debug row', () => {
+    const x = setup(), { w, d } = x;
+    try {
+        assert.ok(d.querySelector('.wave-main-bar #resultContext'), 'context lives inside the main bar');
+        assert.ok(d.querySelector('.wave-debug-only #edgeNavigation') || d.querySelector('.result-toolbar #edgeNavigation'), 'edges share the debug row');
+        w.innerWidth = 900; w.innerHeight = 260;
+        w.dispatchEvent(new w.Event('resize'));
+        assert.ok(d.querySelector('#waves').classList.contains('wave-simple'));
+        assert.equal(d.querySelector('#waveDebug').hidden, false);
+        d.querySelector('#waveDebug').click();
+        assert.equal(d.querySelector('#waves').classList.contains('wave-simple'), false);
+        w.innerHeight = 700;
+        w.dispatchEvent(new w.Event('resize'));
+        assert.equal(d.querySelector('#waves').classList.contains('wave-simple'), false);
+    } finally { x.dom.window.close(); }
+});

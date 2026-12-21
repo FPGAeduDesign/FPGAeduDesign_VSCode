@@ -29,7 +29,7 @@ const viewColumn = (view: string): vscode.ViewColumn => view === 'waves' ? vscod
 type LayoutKind = 'design' | 'simulation';
 const editorLayouts: Record<LayoutKind, object> = {
     design: { orientation: 0, groups: [{ size: 0.5 }, { size: 0.5 }] },
-    simulation: { orientation: 1, groups: [{ size: 0.62, groups: [{ size: 0.5 }, { size: 0.5 }] }, { size: 0.38 }] }
+    simulation: { orientation: 1, groups: [{ size: 0.55, groups: [{ size: 0.5 }, { size: 0.5 }] }, { size: 0.45 }] }
 };
 const viewIcons: Record<string, string> = { project: 'project', schematic: 'circuit-board', fsm: 'type-hierarchy', waves: 'pulse', tools: 'settings-gear' };
 type SimulationConfig = Pick<SimulationUi, 'mode' | 'target' | 'stepNs' | 'steps'>;

@@ -256,3 +256,9 @@ button.result-icon>.codicon{display:none!important}
 .dedicated-view header .brand img{width:16px;height:16px}
 .dedicated-view header h1{font-size:var(--ui-size,12px);font-weight:600;line-height:20px}
 .dedicated-view header .badge{font-size:calc(var(--ui-size,12px)*.86);color:var(--muted);padding:0 4px;line-height:18px}
+
+/* Compact wave toolbar (v0.15): context and tools share one row; edges join the debug row. */
+.wave-main-bar .result-context{flex:1 1 auto;min-width:0;padding:0 6px 0 0;flex-wrap:nowrap;gap:6px}
+.wave-main-bar .result-context #resultModeLabel{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wave-main-bar .result-context #waveFormat{margin-left:0;white-space:nowrap}
+.result-toolbar .edge-navigation{display:flex;padding:0 0 0 6px;margin-left:4px;border:0;border-left:1px solid var(--border)}

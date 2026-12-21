@@ -9,8 +9,8 @@
         icon(id,icon,label){const button=$(id);if(!button)return;button.classList.add('result-icon','codicon','codicon-'+icon);button.replaceChildren();button.setAttribute('aria-label',label);button.title=label;return button;}
         menu(host,icon,label){const details=document.createElement('details');details.className='result-menu';const summary=document.createElement('summary');summary.className='codicon codicon-'+icon;summary.title=label;summary.setAttribute('aria-label',label);summary.setAttribute('role','button');details.append(summary);const content=document.createElement('div');content.className='result-menu-content';const title=document.createElement('strong');title.textContent=label;content.append(title);details.append(content);host.append(details);this.menus.push(details);details.addEventListener('toggle',()=>{summary.setAttribute('aria-expanded',String(details.open));if(!details.open)return;for(const other of this.menus)if(other!==details)other.open=false;const r=summary.getBoundingClientRect();content.style.left=Math.max(8,Math.min(innerWidth-264,r.right-250))+'px';content.style.top=(r.bottom+5)+'px';content.style.maxHeight=Math.max(140,innerHeight-r.bottom-20)+'px';});return content;}
         waves(){
-            const root=$('waves'),summary=document.createElement('div');summary.className='result-context';summary.id='resultContext';const label=document.createElement('span');label.id='resultModeLabel';label.textContent='Configuración en la barra lateral';summary.append(label);summary.append($('waveFormat'));const setup=document.createElement('button');setup.className='result-link';setup.textContent='Configuración';setup.title='Abrir la configuración de simulación en la barra lateral';setup.onclick=()=>this.send('simulationSetup');summary.append(setup);root.prepend(summary);
-            const bar=document.createElement('div');bar.className='result-toolbar';bar.setAttribute('aria-label','Herramientas del diagrama de tiempos');summary.after(bar);
+            const root=$('waves'),summary=document.createElement('div');summary.className='result-context';summary.id='resultContext';const label=document.createElement('span');label.id='resultModeLabel';label.textContent='Configuración en la barra lateral';summary.append(label);summary.append($('waveFormat'));const setup=document.createElement('button');setup.id='waveSetup';setup.className='result-icon codicon codicon-settings-gear';setup.title='Configuración de la simulación (barra lateral)';setup.setAttribute('aria-label',setup.title);setup.onclick=()=>this.send('simulationSetup');summary.append(setup);
+            const bar=document.createElement('div');bar.className='result-toolbar wave-main-bar';bar.setAttribute('aria-label','Herramientas del diagrama de tiempos');root.prepend(bar);bar.append(summary);
             for (const [id, icon, label] of [
                 ['toggleSignals','list-tree','Señales'], ['waveZoomIn','zoom-in','Acercar'],
                 ['waveZoomOut','zoom-out','Alejar'], ['waveFit','screen-full','Ajustar al resultado']
@@ -39,7 +39,7 @@
             ]) { tools.append(this.icon(id, icon, label)); }
             for(const[id,icon,label]of [['traceUp','arrow-up','Subir señal'],['traceDown','arrow-down','Bajar señal'],['removeSignal','close','Quitar señal del visor']])this.icon(id,icon,label);
             $('toggleSignals').onclick=()=>this.send('focusSignals');
-            const edges=document.createElement('div');edges.id='edgeNavigation';edges.className='edge-navigation';edges.setAttribute('aria-label','Flancos del reloj para el cursor activo');edges.append($('clock').closest('label'));const caption=document.createElement('span');caption.className='edge-caption';caption.textContent='Flancos';const cursor=document.createElement('output');cursor.id='edgeCursor';cursor.className='edge-cursor';edges.append(caption,cursor);for(const[id,icon,label]of [['edgeRise','arrow-up','Activar flancos de subida'],['edgeFall','arrow-down','Activar flancos de bajada'],['edgeBack','chevron-left','Flanco anterior'],['edge','chevron-right','Siguiente flanco']])edges.append(this.icon(id,icon,label));tools.after(edges);edges.classList.add('wave-debug-only');
+            const edges=document.createElement('div');edges.id='edgeNavigation';edges.className='edge-navigation';edges.setAttribute('aria-label','Flancos del reloj para el cursor activo');edges.append($('clock').closest('label'));const caption=document.createElement('span');caption.className='edge-caption';caption.textContent='Flancos';const cursor=document.createElement('output');cursor.id='edgeCursor';cursor.className='edge-cursor';edges.append(caption,cursor);for(const[id,icon,label]of [['edgeRise','arrow-up','Activar flancos de subida'],['edgeFall','arrow-down','Activar flancos de bajada'],['edgeBack','chevron-left','Flanco anterior'],['edge','chevron-right','Siguiente flanco']])edges.append(this.icon(id,icon,label));tools.append(edges);edges.classList.add('wave-debug-only');
             this.icon('fitCursors','arrow-both','Ajustar la vista entre los cursores A y B');$('deltaTime').title='Diferencia de tiempo absoluta entre A y B';
             tools.append(this.icon('waveBusBits', 'symbol-array', 'Desglosar el bus seleccionado'));
             const format=this.menu(tools,'symbol-numeric','Formato de señales');format.append($('waveRadixScope').closest('label'),$('waveRadix').closest('label'));
@@ -47,7 +47,7 @@
             const more=this.menu(tools,'ellipsis','Más opciones');more.append($('restart'),$('waveGuides'),$('exportWave'));$('exportWave').classList.remove('icon-button');$('exportWave').textContent='Guardar archivo de ondas';$('restart').classList.remove('icon-button');$('restart').textContent='Cursor activo al inicio';
             const wrap = document.createElement('div');
             wrap.className = 'wave-measure-tools';
-            edges.after(wrap);
+            tools.after(wrap);
             const measured = root.querySelector('.measure-strip');
             const readout = root.querySelector('.wave-context');
             readout.classList.add('result-readout', 'wave-debug-only');
@@ -59,8 +59,9 @@
             $('deltaTime').classList.add('wave-debug-only');
             $('fitCursors').classList.add('wave-debug-only');
             this.debugPreference = this.viewer.driver.vscode?.getState?.()?.waveDebug !== false;
-            const layout = () => this.resizeWaves(root.clientWidth || document.documentElement.clientWidth || innerWidth);
+            const layout = () => this.resizeWaves(root.clientWidth || document.documentElement.clientWidth || innerWidth, innerHeight);
             debug.onclick = () => {
+                if (this.short) { this.shortOverride = !this.shortOverride; layout(); return; }
                 this.debugPreference = !this.debugPreference;
                 const api = this.viewer.driver.vscode;
                 api?.setState?.({ ...(api.getState?.() || {}), waveDebug: this.debugPreference });
@@ -70,9 +71,11 @@
             window.addEventListener('resize', layout);
             layout();
         }
-        resizeWaves(width) {
+        /** Low panes (e.g. the bottom editor group) start with one toolbar row; Depuración still expands it. */
+        resizeWaves(width, height = Infinity) {
             const narrow = width < 540;
-            const full = !narrow && this.debugPreference;
+            this.short = height < 320;
+            const full = !narrow && (this.short ? Boolean(this.shortOverride) : this.debugPreference);
             $('waveDebug').hidden = narrow;
             $('waveDebug').setAttribute('aria-pressed', String(full));
             $('waves').classList.toggle('wave-simple', !full);

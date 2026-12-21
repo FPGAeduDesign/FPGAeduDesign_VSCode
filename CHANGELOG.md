@@ -3,6 +3,7 @@
 - **Ventanas**: el código queda a la izquierda, RTL y FSM arriba a la derecha y las Ondas en un grupo inferior a todo el ancho, que se crea al abrirlas por primera vez. Las vistas que el usuario mueve se quedan donde las dejó. Nuevos comandos *Disposición: Diseño* y *Disposición: Simulación*, también en la barra de las secciones Diseño y Simulación.
 - **Proyecto y Herramientas** dejan de abrir pestañas. *Abrir* lleva al árbol Proyectos de la barra lateral; *Herramientas* usa menús nativos (buscar en PATH, elegir carpeta bin, ruta de una herramienta, verificar) y el resultado de la verificación aparece en Output y como notificación, con acceso directo a configurar lo que falte.
 - **Cabecera compacta**: en RTL, FSM y Ondas, la cabecera queda en una sola línea (logo pequeño, vista y lenguaje) y deja más espacio al contenido.
+- **Barra compacta de Ondas**: el contexto (testbench o módulo, formato y ⚙ configuración) comparte fila con zoom y escala; reloj y flancos van en la fila de depuración. Si el grupo es bajo (< 320 px) arranca con una sola fila y *Depuración* despliega el resto. El grupo inferior ocupa el 45 % de la altura.
 - **Ondas en ventana aparte**: botón en la pestaña de Ondas y en la sección Simulación para llevarlas a otra ventana (por ejemplo, a un segundo monitor).
 - **Proyectos** usan `<nombre>.fpgaedudesign.json`, también los ejemplos. El esquema JSON pasa a ser `fpgaedudesign.schema.json`.
 - **Ajustes** pasan de `lushay.*` y `fpgaedu.ui.internalTabs` a `fpgaedudesign.*`.

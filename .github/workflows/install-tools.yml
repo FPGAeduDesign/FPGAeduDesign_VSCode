@@ -72,15 +72,21 @@ jobs:
         shell: pwsh
         working-directory: examples/hdl/demo-verilog
         run: |
-          $env:PATH = "C:\msys64\ucrt64\bin;$env:USERPROFILE\oss-cad-suite\bin;$env:PATH"
-          $nextpnr = (Get-Command nextpnr-himbaechel).Source
+          # Same environment the extension builds: MSYS2 in PATH; nextpnr from OSS CAD Suite gets its bin and lib first (environmentFor).
+          $base = "C:\msys64\ucrt64\bin;C:\msys64\ucrt64\lib;$env:PATH"
+          $env:PATH = $base
+          $nextpnr = "$env:USERPROFILE\oss-cad-suite\bin\nextpnr-himbaechel.exe"
+          $env:PATH = "$env:USERPROFILE\oss-cad-suite\bin;$env:USERPROFILE\oss-cad-suite\lib;$base"
           $v = & $nextpnr --version 2>&1; Write-Output "::notice title=Windows · nextpnr::exit $LASTEXITCODE · $($v -join ' ')"
+          $env:PATH = $base
           yosys -q -p "read_verilog controller.v demo_top.v; synth_gowin -top demo_top -json synth.json"
           if ($LASTEXITCODE) { Write-Output '::error title=Windows::yosys falló'; exit 1 }
+          $env:PATH = "$env:USERPROFILE\oss-cad-suite\bin;$env:USERPROFILE\oss-cad-suite\lib;$base"
           & $nextpnr --json synth.json --write pnr.json --freq 27 --device GW1NR-LV9QN88PC6/I5 --vopt family=GW1N-9C --vopt cst=pins.cst *> pnr.log
           $code = $LASTEXITCODE
           Write-Output ("::notice title=Windows · nextpnr log::" + ((Get-Content pnr.log | Select-Object -Last 15) -join '%0A'))
           if ($code) { Write-Output "::error title=Windows::nextpnr-himbaechel falló ($code)"; exit 1 }
+          $env:PATH = $base
           gowin_pack -d GW1N-9C -o demo.fs pnr.json
           if ($LASTEXITCODE -or -not (Test-Path demo.fs)) { Write-Output '::error title=Windows::gowin_pack falló'; exit 1 }
           Write-Output "::notice title=Windows · bitstream::demo.fs $((Get-Item demo.fs).Length) bytes"

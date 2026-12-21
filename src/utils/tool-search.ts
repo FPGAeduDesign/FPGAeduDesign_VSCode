@@ -18,6 +18,8 @@ export function commonToolDirectories(home = os.homedir(), platform: NodeJS.Plat
     };
     if (home) {
         list.push(p.join(home, '.local', 'bin'), p.join(home, 'oss-cad-suite', 'bin'));
+        // OSS CAD Suite for Windows keeps its DLLs in lib, needed when its tools are found through PATH.
+        if (win) { list.push(p.join(home, 'oss-cad-suite', 'lib')); }
         venvsIn(home);
         for (const folder of ['.venvs', '.virtualenvs', 'venvs']) { venvsIn(p.join(home, folder)); }
     }

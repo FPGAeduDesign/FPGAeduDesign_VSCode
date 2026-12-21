@@ -1,4 +1,5 @@
 import { spawn } from 'child_process';
+import { environmentFor } from '../utils/toolchain-environment';
 
 export class Cancellation {
     public cancelled = false;
@@ -48,7 +49,7 @@ export async function execute(
         let failure = '';
         let finished = false;
         let forceKill: NodeJS.Timeout | undefined;
-        const child = spawn(executable, args, { cwd, env, shell: false, windowsHide: true });
+        const child = spawn(executable, args, { cwd, env: environmentFor(executable, env), shell: false, windowsHide: true });
         const stop = (reason: string) => {
             if (finished || failure) { return; }
             failure = reason;

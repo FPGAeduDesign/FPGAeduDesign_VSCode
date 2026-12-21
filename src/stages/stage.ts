@@ -1,6 +1,6 @@
 import { Logger, ProjectFile } from "../projecfile";
 import { spawn, ChildProcess } from 'child_process';
-import { toolchainEnvironment } from '../utils/toolchain-environment';
+import { environmentFor, toolchainEnvironment } from '../utils/toolchain-environment';
 
 export abstract class ToolchainStage {
     protected static ossCadSuiteBinPath: string;
@@ -49,7 +49,7 @@ export abstract class ToolchainStage {
 protected runCommand(commandArr: string[]): Promise<number | null> {
         return new Promise<number | null>(async (resolve, reject) => {
             const prog = spawn(commandArr[0], commandArr.slice(1), {
-                env: toolchainEnvironment(ToolchainStage.ossCadSuiteBinPath),
+                env: environmentFor(commandArr[0], toolchainEnvironment(ToolchainStage.ossCadSuiteBinPath)),
                 cwd: this.projectFile.basePath
             });
             this.activeProcess = prog;

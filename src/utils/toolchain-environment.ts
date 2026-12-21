@@ -39,3 +39,14 @@ export function toolchainEnvironment(
     environment.PATH = [binPath, paths.join(root, 'lib'), paths.join(root, 'py3bin'), inheritedPath].filter(Boolean).join(separator);
     return environment;
 }
+
+/**
+ * Windows looks for a program's DLLs next to the .exe and then in PATH. OSS CAD Suite keeps them in ..\lib,
+ * so a tool taken from another suite (its nextpnr next to MSYS2) gets its own bin and lib first, only for that process.
+ */
+export function environmentFor(executable: string, env: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform): NodeJS.ProcessEnv {
+    if (platform !== 'win32' || !path.win32.isAbsolute(executable)) { return env; }
+    const directory = path.win32.dirname(executable);
+    const key = Object.keys(env).find(name => name.toLowerCase() === 'path') || 'PATH';
+    return { ...env, [key]: [directory, path.win32.join(directory, '..', 'lib'), env[key] || ''].filter(Boolean).join(';') };
+}

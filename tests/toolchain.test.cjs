@@ -51,3 +51,14 @@ test('common tool folders include Python virtualenvs and ~/.local/bin, and only 
         assert.equal(findExecutable('gowin_pack', '/usr/bin-that-does-not-exist'), undefined);
     } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
+
+test('on Windows a tool from another suite gets its own bin and lib first in PATH (DLLs), only for that process', () => {
+    const { environmentFor } = require('../out/utils/toolchain-environment');
+    const env = { Path: 'C:\\msys64\\ucrt64\\bin;C:\\Windows', TEMP: 'C:\\t' };
+    const result = environmentFor('C:\\Users\\a\\oss-cad-suite\\bin\\nextpnr-himbaechel.exe', env, 'win32');
+    assert.equal(result.Path, 'C:\\Users\\a\\oss-cad-suite\\bin;C:\\Users\\a\\oss-cad-suite\\lib;C:\\msys64\\ucrt64\\bin;C:\\Windows');
+    assert.equal(result.TEMP, 'C:\\t');
+    assert.equal(env.Path, 'C:\\msys64\\ucrt64\\bin;C:\\Windows', 'the shared environment is not modified');
+    assert.equal(environmentFor('nextpnr-himbaechel', env, 'win32'), env, 'bare names keep the environment');
+    assert.equal(environmentFor('/opt/oss/bin/nextpnr-himbaechel', { PATH: '/usr/bin' }, 'linux').PATH, '/usr/bin', 'Linux wrappers set up their own libraries');
+});

@@ -10,6 +10,7 @@
 - **Verificar herramientas** comprueba las siete (yosys, ghdl, nextpnr, empaquetador, iverilog, vvp y openFPGALoader) con su versión y ruta. Nuevo comando *Verificar herramientas HDL*.
 - **Programar con un solo botón**: si el bitstream no corresponde a las fuentes, pines y herramientas actuales, se genera antes de programar.
 - **Falta una herramienta**: antes de compilar o programar se comprueba que existan; si falta alguna, un aviso la nombra y ofrece *Configurar herramientas* o *Cómo instalarlas*, en lugar de `spawn … ENOENT`.
+- **Windows: DLL de cada herramienta**: una herramienta lanzada desde una ruta absoluta (p. ej. nextpnr de OSS CAD Suite junto a MSYS2) recibe su carpeta y su `..\lib` al principio del PATH, solo para ese proceso. Evita el error 0xC0000135 (DLL no encontrada).
 - **Scripts de instalación**: `scripts/install-tools.ps1` (Windows, MSYS2) y `scripts/install-tools.sh` (Linux: OSS CAD Suite o paquetes de Debian/Ubuntu, Arch y Fedora; regla udev para la placa).
 - **Prueba del flujo completo** con la placa: `npm run test:e2e:flow`.
 - **Ondas en ventana aparte**: botón en la pestaña de Ondas y en la sección Simulación para llevarlas a otra ventana (por ejemplo, a un segundo monitor).

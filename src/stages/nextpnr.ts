@@ -3,7 +3,7 @@ import * as path from 'path';
 import { gowinDeviceInfo, ecp5DeviceInfo, ice40DeviceInfo } from "../utils/device-info";
 import * as fs from 'fs';
 import { spawnSync } from "child_process";
-import { toolchainEnvironment } from '../utils/toolchain-environment';
+import { environmentFor, toolchainEnvironment } from '../utils/toolchain-environment';
 
 enum NextPnREditions {
     GOWIN = 'Gowin',
@@ -47,7 +47,7 @@ function createNextPnRStage(edition: NextPnREditions) {
                             '--help'
                         ],
                         {
-                        env: toolchainEnvironment(ToolchainStage.ossCadSuiteBinPath),
+                        env: environmentFor(nextPnrPath, toolchainEnvironment(ToolchainStage.ossCadSuiteBinPath)),
                         cwd: this.projectFile.basePath,
                     });
 

@@ -1,0 +1,14 @@
+{
+  "name": "RTL compacto · vhdl",
+  "language": "vhdl",
+  "board": "tangnano9k",
+  "top": "top",
+  "includedFiles": [
+    "top.vhd"
+  ],
+  "testBenches": [],
+  "simulation": {
+    "top": "",
+    "stopTime": "300ns"
+  }
+}

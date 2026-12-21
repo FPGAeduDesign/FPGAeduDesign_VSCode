@@ -1,0 +1,42 @@
+{
+  "name": "verilog",
+  "scopeName": "source.verilog",
+  "patterns": [
+    {
+      "name": "comment.line.double-slash.verilog",
+      "match": "//.*$"
+    },
+    {
+      "name": "comment.block.verilog",
+      "begin": "/\\*",
+      "end": "\\*/"
+    },
+    {
+      "name": "string.quoted.double.verilog",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "match": "\\\\.",
+          "name": "constant.character.escape.verilog"
+        }
+      ]
+    },
+    {
+      "name": "keyword.control.verilog",
+      "match": "\\b(?:module|endmodule|input|output|inout|wire|reg|logic|bit|integer|int|parameter|localparam|typedef|enum|struct|packed|always|always_ff|always_comb|always_latch|initial|begin|end|if|else|case|endcase|default|for|while|repeat|generate|endgenerate|assign|posedge|negedge|function|endfunction|task|endtask|interface|endinterface|package|endpackage|import|return)\\b"
+    },
+    {
+      "name": "support.function.verilog",
+      "match": "\\$[a-zA-Z_][a-zA-Z0-9_$]*"
+    },
+    {
+      "name": "keyword.control.directive.verilog",
+      "match": "`[a-zA-Z_][a-zA-Z0-9_]*"
+    },
+    {
+      "name": "constant.numeric.verilog",
+      "match": "\\b\\d+(?:'[sS]?[bBoOdDhH][0-9a-fA-F_xXzZ?]+)?\\b"
+    }
+  ]
+}

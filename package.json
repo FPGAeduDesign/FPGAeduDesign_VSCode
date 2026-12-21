@@ -1,14 +1,19 @@
 {
-  "name": "lushay-code",
-  "displayName": "Lushay Code",
-  "description": "Open Source FPGA Toolchain using OSS-Cad-Suite",
-  "version": "0.0.21",
+  "name": "fpgaedudesign",
+  "displayName": "FPGAeduDesign HDL Workbench",
+  "description": "Entorno HDL para VHDL, Verilog y SystemVerilog con RTL jerárquico, FSM, simulación, editor visual de pines y programación FPGA.",
+  "version": "0.14.2",
+  "author": {
+    "name": "Roly Sandro Gutierrez Benito"
+  },
   "license": "MIT",
   "engines": {
     "vscode": "^1.72.0"
   },
   "categories": [
-    "Other"
+    "Programming Languages",
+    "Visualization",
+    "Education"
   ],
   "keywords": [
     "fpga",
@@ -16,22 +21,66 @@
     "oss-cad-suite",
     "yosys",
     "nextpnr",
-    "apicula"
+    "apicula",
+    "vhdl",
+    "systemverilog",
+    "ghdl",
+    "fsm"
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/lushaylabs/lushay-code.git"
+    "url": "https://github.com/FPGAeduDesign/FPGAeduDesign_VSCode.git"
   },
-  "icon": "lushay-icon.png",
+  "icon": "fpgaedudesign-icon.png",
   "activationEvents": [
     "onStartupFinished",
     "workspaceContains:**/*.v",
+    "workspaceContains:**/*.vhd",
+    "workspaceContains:**/*.vhdl",
     "workspaceContains:**/*.cst",
     "onCommand:lushay-code.runFPGAToolchain",
     "onCommand:lushay-code.selectProject",
-    "onLanguage:verilog"
+    "onLanguage:verilog",
+    "onLanguage:vhdl",
+    "workspaceContains:**/*.sv",
+    "onLanguage:systemverilog",
+    "onCommand:fpgaedu.hdl.open",
+    "onCommand:fpgaedu.hdl.createProject",
+    "onCommand:fpgaedu.hdl.simulate",
+    "onCommand:fpgaedu.hdl.rtl",
+    "onCommand:fpgaedu.hdl.fsm",
+    "onCommand:fpgaedu.hdl.waves",
+    "onCommand:fpgaedu.hdl.pins",
+    "onCommand:fpgaedu.hdl.tools",
+    "onCommand:fpgaedu.hdl.analyze",
+    "onCommand:fpgaedu.hdl.constraints",
+    "onCommand:fpgaedu.hdl.exportImage",
+    "onView:fpgaedu.projects",
+    "onView:fpgaedu.design",
+    "onView:fpgaedu.simulation",
+    "onView:fpgaedu.tools",
+    "onCommand:fpgaedu.hdl.chooseProject",
+    "onCommand:fpgaedu.hdl.refresh",
+    "onCommand:fpgaedu.hdl.build",
+    "onCommand:fpgaedu.hdl.program",
+    "onView:fpgaedu.signals",
+    "onCommand:fpgaedu.hdl.addSources",
+    "onCommand:fpgaedu.hdl.addTests",
+    "onCommand:fpgaedu.hdl.removeFile",
+    "onCommand:fpgaedu.hdl.sourceUp",
+    "onCommand:fpgaedu.hdl.sourceDown",
+    "onCommand:fpgaedu.hdl.chooseTop",
+    "onCommand:fpgaedu.hdl.runSimulation",
+    "onCommand:fpgaedu.hdl.cancel",
+    "onCommand:fpgaedu.hdl.signals",
+    "onCommand:fpgaedu.hdl.addSignal",
+    "onCommand:fpgaedu.hdl.removeSignal",
+    "onCommand:fpgaedu.hdl.selectSignal",
+    "onCommand:fpgaedu.hdl.signalClock",
+    "onCommand:fpgaedu.hdl.signalPulse",
+    "onCommand:fpgaedu.hdl.useTestbench"
   ],
-  "publisher": "lushay-labs",
+  "publisher": "fpgaedudesign",
   "main": "./out/extension.js",
   "contributes": {
     "viewsContainers": {
@@ -41,24 +90,58 @@
           "title": "Module Debugger",
           "icon": "$(clear-all)"
         }
+      ],
+      "activitybar": [
+        {
+          "id": "fpgaedu-explorer",
+          "title": "FPGAeduDesign",
+          "icon": "resources/hdl/logo.png"
+        }
       ]
     },
     "views": {
       "lushay-code-module-debugger": [
         {
-        "type": "webview",
-        "id": "lushay-code-module-debugger-content",
-        "name": "Module Debugger",
-        "canToggleVisibility": true,
-        "order": 10,
-        "when": "resourceExtname == .v"
+          "type": "webview",
+          "id": "lushay-code-module-debugger-content",
+          "name": "Module Debugger",
+          "canToggleVisibility": true,
+          "order": 10,
+          "when": "resourceExtname == .v"
+        }
+      ],
+      "fpgaedu-explorer": [
+        {
+          "id": "fpgaedu.projects",
+          "name": "Proyectos",
+          "visibility": "visible"
+        },
+        {
+          "id": "fpgaedu.design",
+          "name": "Diseño",
+          "visibility": "collapsed"
+        },
+        {
+          "id": "fpgaedu.simulation",
+          "name": "Simulación",
+          "visibility": "collapsed"
+        },
+        {
+          "id": "fpgaedu.signals",
+          "name": "Señales",
+          "visibility": "collapsed"
+        },
+        {
+          "id": "fpgaedu.tools",
+          "name": "Herramientas",
+          "visibility": "collapsed"
         }
       ]
     },
     "customEditors": [
       {
         "viewType": "lushay-code.constraintsEditor",
-        "displayName": "Constraints Editor",
+        "displayName": "Placa y pines",
         "selector": [
           {
             "filenamePattern": "*.cst"
@@ -76,16 +159,288 @@
     "commands": [
       {
         "command": "lushay-code.runFPGAToolchain",
-        "title": "Run FPGA Toolchain"
+        "title": "Ejecutar flujo FPGA",
+        "category": "FPGAeduDesign"
       },
       {
         "command": "lushay-code.selectProject",
-        "title": "Select FPGA Project"
+        "title": "Seleccionar proyecto FPGA",
+        "category": "FPGAeduDesign"
+      },
+      {
+        "command": "fpgaedu.hdl.open",
+        "title": "Detalles del proyecto HDL",
+        "shortTitle": "Detalles del proyecto HDL",
+        "category": "FPGAeduDesign"
+      },
+      {
+        "command": "fpgaedu.hdl.createProject",
+        "title": "Añadir proyecto HDL",
+        "shortTitle": "Añadir proyecto HDL",
+        "category": "FPGAeduDesign",
+        "icon": "$(new-folder)",
+        "enablement": "!fpgaedu.busy"
+      },
+      {
+        "command": "fpgaedu.hdl.simulate",
+        "title": "Simular proyecto HDL",
+        "shortTitle": "Simular proyecto HDL",
+        "category": "FPGAeduDesign"
+      },
+      {
+        "command": "fpgaedu.hdl.rtl",
+        "title": "RTL",
+        "icon": "$(circuit-board)",
+        "shortTitle": "RTL",
+        "category": "FPGAeduDesign"
+      },
+      {
+        "command": "fpgaedu.hdl.fsm",
+        "title": "FSM",
+        "icon": "$(type-hierarchy)",
+        "shortTitle": "FSM",
+        "category": "FPGAeduDesign"
+      },
+      {
+        "command": "fpgaedu.hdl.waves",
+        "title": "Waves",
+        "icon": "$(pulse)",
+        "shortTitle": "Waves",
+        "category": "FPGAeduDesign"
+      },
+      {
+        "command": "fpgaedu.hdl.pins",
+        "title": "Placa y pines",
+        "icon": "$(plug)",
+        "shortTitle": "Placa y pines",
+        "category": "FPGAeduDesign"
+      },
+      {
+        "command": "fpgaedu.hdl.tools",
+        "title": "Herramientas HDL",
+        "icon": "$(settings-gear)",
+        "shortTitle": "Herramientas HDL",
+        "category": "FPGAeduDesign"
+      },
+      {
+        "command": "fpgaedu.hdl.analyze",
+        "title": "Analizar RTL",
+        "icon": "$(run-all)",
+        "shortTitle": "Analizar RTL",
+        "category": "FPGAeduDesign",
+        "enablement": "!fpgaedu.busy"
+      },
+      {
+        "command": "fpgaedu.hdl.constraints",
+        "title": "Abrir editor visual de pines",
+        "icon": "$(plug)",
+        "shortTitle": "Abrir editor visual de pines",
+        "category": "FPGAeduDesign"
+      },
+      {
+        "command": "fpgaedu.hdl.exportImage",
+        "title": "Exportar vista como imagen",
+        "icon": "$(export)",
+        "shortTitle": "Exportar vista como imagen",
+        "category": "FPGAeduDesign"
+      },
+      {
+        "command": "fpgaedu.hdl.chooseProject",
+        "title": "Abrir proyecto HDL",
+        "icon": "$(folder-opened)",
+        "shortTitle": "Abrir proyecto HDL",
+        "category": "FPGAeduDesign"
+      },
+      {
+        "command": "fpgaedu.hdl.refresh",
+        "title": "Actualizar explorador",
+        "icon": "$(refresh)",
+        "shortTitle": "Actualizar explorador",
+        "category": "FPGAeduDesign"
+      },
+      {
+        "command": "fpgaedu.hdl.removeProject",
+        "title": "Quitar proyecto del explorador",
+        "shortTitle": "Quitar proyecto",
+        "category": "FPGAeduDesign",
+        "icon": "$(close)",
+        "enablement": "!fpgaedu.busy"
+      },
+      {
+        "command": "fpgaedu.hdl.build",
+        "title": "Generar bitstream",
+        "icon": "$(package)",
+        "shortTitle": "Generar bitstream",
+        "category": "FPGAeduDesign",
+        "enablement": "fpgaedu.hasSources && !fpgaedu.busy"
+      },
+      {
+        "command": "fpgaedu.hdl.program",
+        "title": "Programar FPGA en SRAM",
+        "icon": "$(plug)",
+        "shortTitle": "Programar FPGA en SRAM",
+        "category": "FPGAeduDesign",
+        "enablement": "fpgaedu.bitstreamReady && !fpgaedu.busy"
+      },
+      {
+        "command": "fpgaedu.hdl.addSources",
+        "title": "Añadir archivo existente",
+        "shortTitle": "Añadir archivo existente",
+        "category": "FPGAeduDesign",
+        "icon": "$(add)",
+        "enablement": "!fpgaedu.busy"
+      },
+      {
+        "command": "fpgaedu.hdl.addTests",
+        "title": "Añadir testbench existente",
+        "shortTitle": "Añadir testbench existente",
+        "category": "FPGAeduDesign",
+        "icon": "$(add)",
+        "enablement": "!fpgaedu.busy"
+      },
+      {
+        "command": "fpgaedu.hdl.removeFile",
+        "title": "Quitar del proyecto",
+        "shortTitle": "Quitar del proyecto",
+        "category": "FPGAeduDesign",
+        "icon": "$(close)",
+        "enablement": "!fpgaedu.busy"
+      },
+      {
+        "command": "fpgaedu.hdl.sourceUp",
+        "title": "Subir en orden de compilación",
+        "shortTitle": "Subir en orden de compilación",
+        "category": "FPGAeduDesign",
+        "icon": "$(arrow-up)",
+        "enablement": "!fpgaedu.busy"
+      },
+      {
+        "command": "fpgaedu.hdl.sourceDown",
+        "title": "Bajar en orden de compilación",
+        "shortTitle": "Bajar en orden de compilación",
+        "category": "FPGAeduDesign",
+        "icon": "$(arrow-down)",
+        "enablement": "!fpgaedu.busy"
+      },
+      {
+        "command": "fpgaedu.hdl.chooseTop",
+        "title": "Seleccionar Top",
+        "shortTitle": "Seleccionar Top",
+        "category": "FPGAeduDesign",
+        "icon": "$(circuit-board)",
+        "enablement": "!fpgaedu.busy"
+      },
+      {
+        "command": "fpgaedu.hdl.runSimulation",
+        "title": "Ejecutar simulación",
+        "shortTitle": "Ejecutar simulación",
+        "category": "FPGAeduDesign",
+        "icon": "$(play)",
+        "enablement": "!fpgaedu.busy"
+      },
+      {
+        "command": "fpgaedu.hdl.cancel",
+        "title": "Cancelar operación",
+        "shortTitle": "Cancelar operación",
+        "category": "FPGAeduDesign",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "fpgaedu.hdl.signals",
+        "title": "Mostrar señales",
+        "shortTitle": "Mostrar señales",
+        "category": "FPGAeduDesign",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "fpgaedu.hdl.addSignal",
+        "title": "Añadir al visor",
+        "shortTitle": "Añadir al visor",
+        "category": "FPGAeduDesign",
+        "icon": "$(add)"
+      },
+      {
+        "command": "fpgaedu.hdl.removeSignal",
+        "title": "Quitar del visor",
+        "shortTitle": "Quitar del visor",
+        "category": "FPGAeduDesign",
+        "icon": "$(close)"
+      },
+      {
+        "command": "fpgaedu.hdl.selectSignal",
+        "title": "Seleccionar señal",
+        "shortTitle": "Seleccionar señal",
+        "category": "FPGAeduDesign",
+        "icon": "$(symbol-variable)"
+      },
+      {
+        "command": "fpgaedu.hdl.signalClock",
+        "title": "Generar reloj en la entrada",
+        "shortTitle": "Generar reloj en la entrada",
+        "category": "FPGAeduDesign",
+        "icon": "$(pulse)"
+      },
+      {
+        "command": "fpgaedu.hdl.signalPulse",
+        "title": "Generar pulso en la entrada",
+        "shortTitle": "Generar pulso en la entrada",
+        "category": "FPGAeduDesign",
+        "icon": "$(arrow-small-up)"
+      },
+      {
+        "command": "fpgaedu.hdl.useTestbench",
+        "title": "Usar como testbench",
+        "shortTitle": "Usar como testbench",
+        "category": "FPGAeduDesign",
+        "icon": "$(beaker)",
+        "enablement": "!fpgaedu.busy"
+      },
+      {
+        "command": "fpgaedu.hdl.createSource",
+        "title": "Crear archivo HDL",
+        "shortTitle": "Crear archivo HDL",
+        "category": "FPGAeduDesign",
+        "icon": "$(new-file)",
+        "enablement": "!fpgaedu.busy"
+      },
+      {
+        "command": "fpgaedu.hdl.createTestbench",
+        "title": "Crear testbench",
+        "shortTitle": "Crear testbench",
+        "category": "FPGAeduDesign",
+        "icon": "$(new-file)",
+        "enablement": "!fpgaedu.busy"
+      },
+      {
+        "command": "fpgaedu.hdl.logs",
+        "title": "Abrir Output · FPGAeduDesign",
+        "icon": "$(output)",
+        "category": "FPGAeduDesign"
+      },
+      {
+        "command": "fpgaedu.hdl.programFlash",
+        "title": "Programar FPGA en Flash",
+        "icon": "$(database)",
+        "category": "FPGAeduDesign",
+        "enablement": "fpgaedu.bitstreamReady && !fpgaedu.busy"
+      },
+      {
+        "command": "fpgaedu.hdl.detect",
+        "title": "Detectar FPGA",
+        "icon": "$(search)",
+        "category": "FPGAeduDesign",
+        "enablement": "!fpgaedu.busy"
+      },
+      {
+        "command": "fpgaedu.hdl.toggleAutoAnalyze",
+        "title": "Alternar análisis al guardar",
+        "icon": "$(save)",
+        "category": "FPGAeduDesign"
       }
     ],
     "configuration": [
       {
-        "title": "Lushay Code",
+        "title": "FPGAeduDesign",
         "properties": {
           "lushay.OssCadSuite.path": {
             "type": "string",
@@ -120,6 +475,41 @@
             "type": "string",
             "description": "Override the path to openFPGALoader",
             "default": ""
+          },
+          "lushay.Toolchain.binPath": {
+            "type": "string",
+            "default": "",
+            "description": "Explicit FPGA tool binary directory, for example C:/msys64/ucrt64/bin. Takes priority over OssCadSuite.path."
+          },
+          "lushay.Build.overrideGowinPackPath": {
+            "type": "string",
+            "default": "",
+            "description": "Override the Apicula gowin_pack executable path."
+          },
+          "lushay.Build.overrideGhdlPath": {
+            "type": "string",
+            "default": "",
+            "description": "Ruta al ejecutable Ghdl, si no esta en Toolchain.binPath ni en PATH."
+          },
+          "lushay.Build.overrideIverilogPath": {
+            "type": "string",
+            "default": "",
+            "description": "Ruta al ejecutable Iverilog, si no esta en Toolchain.binPath ni en PATH."
+          },
+          "lushay.Build.overrideVvpPath": {
+            "type": "string",
+            "default": "",
+            "description": "Ruta al ejecutable Vvp, si no esta en Toolchain.binPath ni en PATH."
+          }
+        }
+      },
+      {
+        "title": "FPGAeduDesign · Interfaz",
+        "properties": {
+          "fpgaedu.ui.internalTabs": {
+            "type": "boolean",
+            "default": false,
+            "description": "Mostrar también las pestañas RTL/FSM/Ondas/Pines dentro del visor. Los accesos nativos de la barra superior permanecen disponibles."
           }
         }
       }
@@ -133,6 +523,42 @@
     "languages": [
       {
         "id": "fpga-toolchain-output"
+      },
+      {
+        "id": "vhdl",
+        "extensions": [
+          ".vhd",
+          ".vhdl"
+        ],
+        "aliases": [
+          "VHDL",
+          "vhdl"
+        ],
+        "configuration": "./syntaxes/vhdl.configuration.json"
+      },
+      {
+        "id": "verilog",
+        "extensions": [
+          ".v",
+          ".vh"
+        ],
+        "aliases": [
+          "Verilog",
+          "verilog"
+        ],
+        "configuration": "./syntaxes/verilog.configuration.json"
+      },
+      {
+        "id": "systemverilog",
+        "extensions": [
+          ".sv",
+          ".svh"
+        ],
+        "aliases": [
+          "SystemVerilog",
+          "systemverilog"
+        ],
+        "configuration": "./syntaxes/verilog.configuration.json"
       }
     ],
     "grammars": [
@@ -140,17 +566,234 @@
         "language": "fpga-toolchain-output",
         "scopeName": "source.fpga-toolchain-output",
         "path": "./syntaxes/fpga-toolchain-output.tmLanguage.json"
+      },
+      {
+        "language": "vhdl",
+        "scopeName": "source.vhdl",
+        "path": "./syntaxes/vhdl.tmLanguage.json"
+      },
+      {
+        "language": "verilog",
+        "scopeName": "source.verilog",
+        "path": "./syntaxes/verilog.tmLanguage.json"
+      },
+      {
+        "language": "systemverilog",
+        "scopeName": "source.systemverilog",
+        "path": "./syntaxes/systemverilog.tmLanguage.json"
+      }
+    ],
+    "configurationDefaults": {
+      "[vhdl]": {
+        "editor.tabSize": 4,
+        "editor.insertSpaces": true,
+        "editor.guides.indentation": true,
+        "editor.guides.highlightActiveIndentation": true
+      },
+      "[verilog]": {
+        "editor.tabSize": 4,
+        "editor.insertSpaces": true,
+        "editor.guides.indentation": true,
+        "editor.guides.highlightActiveIndentation": true
+      },
+      "[systemverilog]": {
+        "editor.tabSize": 4,
+        "editor.insertSpaces": true,
+        "editor.guides.indentation": true,
+        "editor.guides.highlightActiveIndentation": true
+      }
+    },
+    "menus": {
+      "editor/title": [
+        {
+          "command": "fpgaedu.hdl.exportImage",
+          "when": "activeWebviewPanelId =~ /^fpgaedu\\.hdl\\.(schematic|fsm|waves)$/",
+          "group": "4_export@1"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "fpgaedu.hdl.createProject",
+          "when": "view == fpgaedu.projects",
+          "group": "navigation@1"
+        },
+        {
+          "command": "fpgaedu.hdl.refresh",
+          "when": "view == fpgaedu.projects",
+          "group": "navigation@3"
+        },
+        {
+          "command": "fpgaedu.hdl.analyze",
+          "when": "view == fpgaedu.design && fpgaedu.hasSources",
+          "group": "navigation@1"
+        },
+        {
+          "command": "fpgaedu.hdl.runSimulation",
+          "when": "view == fpgaedu.simulation && fpgaedu.canSimulate",
+          "group": "navigation@1"
+        },
+        {
+          "command": "fpgaedu.hdl.tools",
+          "when": "view == fpgaedu.tools",
+          "group": "navigation@1"
+        },
+        {
+          "command": "fpgaedu.hdl.cancel",
+          "when": "view == fpgaedu.simulation && fpgaedu.operation =~ /^(simulate|interactivePrepare|interactiveRun)$/",
+          "group": "navigation@2"
+        },
+        {
+          "command": "fpgaedu.hdl.cancel",
+          "when": "view == fpgaedu.design && fpgaedu.operation =~ /^(analyze|build|program|detect)$/",
+          "group": "navigation@4"
+        },
+        {
+          "command": "fpgaedu.hdl.build",
+          "when": "view == fpgaedu.design && fpgaedu.hasSources",
+          "group": "navigation@2"
+        },
+        {
+          "command": "fpgaedu.hdl.program",
+          "when": "view == fpgaedu.design && fpgaedu.hasSources",
+          "group": "navigation@3"
+        },
+        {
+          "command": "fpgaedu.hdl.toggleAutoAnalyze",
+          "when": "view == fpgaedu.design && fpgaedu.hasSources",
+          "group": "2_flow@1"
+        },
+        {
+          "command": "fpgaedu.hdl.detect",
+          "when": "view == fpgaedu.design && fpgaedu.hasSources",
+          "group": "2_flow@2"
+        },
+        {
+          "command": "fpgaedu.hdl.programFlash",
+          "when": "view == fpgaedu.design && fpgaedu.hasSources",
+          "group": "2_flow@3"
+        },
+        {
+          "command": "fpgaedu.hdl.logs",
+          "when": "view == fpgaedu.design && fpgaedu.hasSources",
+          "group": "2_flow@4"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "fpgaedu.hdl.removeProject",
+          "when": "view == fpgaedu.projects && viewItem == fpgaedu.project",
+          "group": "inline@1"
+        },
+        {
+          "command": "fpgaedu.hdl.addSources",
+          "when": "view == fpgaedu.projects && viewItem == fpgaedu.sources",
+          "group": "inline@2"
+        },
+        {
+          "command": "fpgaedu.hdl.addTests",
+          "when": "view == fpgaedu.projects && viewItem == fpgaedu.tests",
+          "group": "inline@2"
+        },
+        {
+          "command": "fpgaedu.hdl.removeFile",
+          "when": "view == fpgaedu.projects && (viewItem == fpgaedu.source || viewItem == fpgaedu.testbench)",
+          "group": "2_membership@3"
+        },
+        {
+          "command": "fpgaedu.hdl.sourceUp",
+          "when": "view == fpgaedu.projects && viewItem == fpgaedu.source",
+          "group": "2_membership@1"
+        },
+        {
+          "command": "fpgaedu.hdl.sourceDown",
+          "when": "view == fpgaedu.projects && viewItem == fpgaedu.source",
+          "group": "2_membership@2"
+        },
+        {
+          "command": "fpgaedu.hdl.addSignal",
+          "when": "view == fpgaedu.signals && viewItem =~ /^fpgaedu\\.signal\\.available/",
+          "group": "inline@1"
+        },
+        {
+          "command": "fpgaedu.hdl.removeSignal",
+          "when": "view == fpgaedu.signals && viewItem =~ /^fpgaedu\\.signal\\.visible/",
+          "group": "inline@1"
+        },
+        {
+          "command": "fpgaedu.hdl.signalClock",
+          "when": "view == fpgaedu.signals && viewItem =~ /^fpgaedu\\.signal\\..*\\.input$/",
+          "group": "2_stimuli@1"
+        },
+        {
+          "command": "fpgaedu.hdl.signalPulse",
+          "when": "view == fpgaedu.signals && viewItem =~ /^fpgaedu\\.signal\\..*\\.input$/",
+          "group": "2_stimuli@2"
+        },
+        {
+          "command": "fpgaedu.hdl.useTestbench",
+          "when": "view == fpgaedu.projects && viewItem == fpgaedu.testbench",
+          "group": "inline@1"
+        },
+        {
+          "command": "fpgaedu.hdl.createSource",
+          "when": "view == fpgaedu.projects && viewItem == fpgaedu.sources",
+          "group": "inline@1"
+        },
+        {
+          "command": "fpgaedu.hdl.createTestbench",
+          "when": "view == fpgaedu.projects && viewItem == fpgaedu.tests",
+          "group": "inline@1"
+        },
+        {
+          "command": "fpgaedu.hdl.chooseTop",
+          "when": "view == fpgaedu.projects && (viewItem == fpgaedu.source || viewItem == fpgaedu.top)",
+          "group": "1_project@1"
+        },
+        {
+          "command": "fpgaedu.hdl.chooseTop",
+          "when": "view == fpgaedu.design && viewItem == fpgaedu.unit",
+          "group": "inline@1"
+        },
+        {
+          "command": "fpgaedu.hdl.open",
+          "when": "view == fpgaedu.projects && viewItem == fpgaedu.project",
+          "group": "1_project@1"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "fpgaedu.projects",
+        "contents": "[Añadir proyecto](command:fpgaedu.hdl.createProject)"
+      },
+      {
+        "view": "fpgaedu.design",
+        "contents": "Selecciona un proyecto y añade una fuente HDL en Sources."
+      },
+      {
+        "view": "fpgaedu.simulation",
+        "contents": "Añade una fuente HDL o un testbench en Proyectos."
+      },
+      {
+        "view": "fpgaedu.signals",
+        "contents": "Ejecuta una simulación para ver sus señales."
       }
     ]
   },
   "scripts": {
-    "vscode:prepublish": "npm run compile",
+    "vscode:prepublish": "npm run validate:manifest && npm run compile",
     "compile": "tsc -p ./",
+    "test:vhdl": "npm run compile && node --test tests/vhdl.test.cjs",
     "watch": "tsc -watch -p ./",
     "pretest": "npm run compile && npm run lint",
     "lint": "eslint src --ext ts",
     "test": "node ./out/test/runTest.js",
-    "bundle": "vsce package"
+    "bundle": "vsce package",
+    "test:ci": "npm run validate:manifest && npm run compile && node --test --test-concurrency=1 tests/vhdl.test.cjs tests/toolchain.test.cjs tests/hdl.test.cjs tests/hdl-ui.test.cjs tests/hdl-classic.test.cjs tests/waves-ui.test.cjs tests/hdl-native.test.cjs tests/hdl-refine.test.cjs tests/hdl-source-navigation.test.cjs tests/hdl-visual.test.cjs tests/hdl-hierarchy.test.cjs tests/hdl-explorer.test.cjs tests/manifest.test.cjs tests/hdl-workflow.test.cjs tests/hdl-creation.test.cjs tests/hdl-pins-ui.test.cjs tests/rtl-compact.test.cjs tests/rtl-layout.test.cjs",
+    "package:vsix": "vsce package",
+    "test:hdl": "npm run compile && node --test tests/hdl-integration.test.cjs",
+    "test:interactive": "npm run compile && node --test tests/interactive-real.test.cjs",
+    "validate:manifest": "node scripts/validate-manifest.cjs"
   },
   "devDependencies": {
     "@types/cli-spinner": "^0.2.1",
@@ -161,14 +804,27 @@
     "@typescript-eslint/eslint-plugin": "^5.38.1",
     "@typescript-eslint/parser": "^5.38.1",
     "@vscode/test-electron": "^2.1.5",
+    "@vscode/vsce": "4.1.0",
     "eslint": "^8.24.0",
     "glob": "^8.0.3",
+    "jsdom": "27.0.0",
     "mocha": "^10.0.0",
     "typescript": "^4.8.4"
   },
   "dependencies": {
     "@vscode/codicons": "^0.0.32",
     "@vscode/webview-ui-toolkit": "^1.2.0",
+    "netlistsvg": "1.0.2",
     "serialport": "^10.5.0"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Esta extension ejecuta herramientas locales sobre las fuentes HDL del proyecto."
+    }
+  },
+  "homepage": "https://github.com/FPGAeduDesign/FPGAeduDesign_VSCode#readme",
+  "bugs": {
+    "url": "https://github.com/FPGAeduDesign/FPGAeduDesign_VSCode/issues"
   }
 }

@@ -1,0 +1,22 @@
+{
+    "name": "demo-systemverilog",
+    "language": "systemverilog",
+    "board": "tangnano9k",
+    "top": "gate_demo",
+    "includedFiles": [
+        "gate.sv"
+    ],
+    "constraintsFile": "pins.cst",
+    "programMode": "ram",
+    "testBenches": [
+        "gate_tb.sv"
+    ],
+    "ghdlOptions": [
+        "--std=08"
+    ],
+    "vhdlFrontend": "auto",
+    "simulation": {
+        "top": "gate_tb",
+        "stopTime": "160ns"
+    }
+}

@@ -1,0 +1,12 @@
+{
+    "name": "Entidad sin arquitectura",
+    "language": "vhdl",
+    "board": "tangnano9k",
+    "top": "caja_and",
+    "includedFiles": ["caja_and.vhd"],
+    "constraintsFile": "pins.cst",
+    "testBenches": [],
+    "ghdlOptions": ["--std=08"],
+    "vhdlFrontend": "auto",
+    "simulation": {"top": "caja_and_tb", "stopTime": "100ns"}
+}

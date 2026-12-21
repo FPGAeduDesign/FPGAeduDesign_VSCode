@@ -1,0 +1,4 @@
+architecture rtl of caja_and is
+begin
+    y <= a and b;
+end architecture;

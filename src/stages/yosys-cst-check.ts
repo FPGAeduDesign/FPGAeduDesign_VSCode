@@ -1,7 +1,10 @@
 import { ToolchainStage } from "./stage";
 import * as fs from 'fs';
 import * as path from 'path';
+import { prepareYosysCommand } from '../hdl/frontend';
+import { toolchainEnvironment } from '../utils/toolchain-environment';
 import { boardToToolchain, ToolchainProject } from "../utils/device-info";
+import { portsFromYosysLine, usesVhdl } from '../utils/yosys-command';
 
 export class YosysCSTCheckStage extends ToolchainStage {
     private ports: string[] = [];
@@ -71,17 +74,24 @@ export class YosysCSTCheckStage extends ToolchainStage {
 
     public async runProg(previousStage: ToolchainStage | undefined): Promise<number | null> {
         ToolchainStage.logger.logToBoth('Starting Yosys CST Checking');
+        this.ports = [];
+        if (usesVhdl(this.projectFile)) {
+            ToolchainStage.logger.logToBoth('    VHDL frontend: GHDL');
+        }
 
         const yosysPath = ToolchainStage.overrides['yosys'] || path.join(ToolchainStage.ossCadSuiteBinPath, 'yosys');
 
-        const checkCommand = [
-            yosysPath,
-            '-p',
-            `read_verilog ${this.projectFile.includedFilePaths.join(' ')}; portlist ${this.projectFile.top || 'top'}`
-        ];
+        const checkCommand = await prepareYosysCommand(this.projectFile, yosysPath, top => [
+            `portlist ${top}`
+        ], { ghdl: ToolchainStage.overrides['ghdl'] || path.join(ToolchainStage.ossCadSuiteBinPath, 'ghdl'), env: toolchainEnvironment(ToolchainStage.ossCadSuiteBinPath), log: line => ToolchainStage.logger.logToRaw(line) });
         const toolchain = boardToToolchain(this.projectFile.board);
 
-        let code = await this.runCommand(checkCommand);
+        let code: number | null;
+        try {
+            code = await this.runCommand(checkCommand.command);
+        } finally {
+            checkCommand.dispose();
+        }
         if (code === 0) {
             ToolchainStage.logger.logToBoth('    Checking if all ports are defined in constraints file');
             const constraintsFile = fs.readFileSync(this.projectFile.constraintsFile).toString();
@@ -118,17 +128,7 @@ export class YosysCSTCheckStage extends ToolchainStage {
             ToolchainStage.logger.logToSummary(`        - Module ${moduleMatch[1]} parsed`);
             return;
         }
-        const portMatch = line.match(/(input|output|inout) \[([0-9]+):([0-9]+)\] ([^\n]+)/);
-        if (portMatch) {
-            const portSize = Math.abs((+portMatch[2]) - (+portMatch[3])) + 1;
-            if (portSize === 1) {
-                this.ports.push(portMatch[4]);
-            } else {
-                for (let i = 0; i < portSize; i += 1) {
-                    this.ports.push(`${portMatch[4]}[${i}]`);
-                }
-            }
-        }
+        this.ports.push(...portsFromYosysLine(line));
     }
     protected onCommandPrintErrorLine(line: string): void {
         ToolchainStage.logger.logToSummary('    Error: ' + line.trimEnd());

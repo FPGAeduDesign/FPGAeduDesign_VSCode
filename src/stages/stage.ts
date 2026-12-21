@@ -1,6 +1,6 @@
-import * as path from 'path';
 import { Logger, ProjectFile } from "../projecfile";
-import { spawn } from 'child_process';
+import { spawn, ChildProcess } from 'child_process';
+import { toolchainEnvironment } from '../utils/toolchain-environment';
 
 export abstract class ToolchainStage {
     protected static ossCadSuiteBinPath: string;
@@ -21,6 +21,17 @@ export abstract class ToolchainStage {
     }
 
     protected filesCreated: string[] = [];
+    private activeProcess?: ChildProcess;
+    private cancelled = false;
+
+    public cancel(): void {
+        this.cancelled = true;
+        const child = this.activeProcess;
+        if (!child) { return; }
+        child.kill();
+        const timer = setTimeout(() => child.kill('SIGKILL'), 1000);
+        child.once('close', () => clearTimeout(timer));
+    }
 
     constructor(
         protected projectFile: ProjectFile
@@ -39,19 +50,13 @@ export abstract class ToolchainStage {
     protected abstract onCommandEnd(): void;
 
 protected runCommand(commandArr: string[]): Promise<number | null> {
-        const ossRootPath = path.resolve(ToolchainStage.ossCadSuiteBinPath, '..');
         return new Promise<number | null>(async (resolve, reject) => {
             const prog = spawn(commandArr[0], commandArr.slice(1), {
-                env: {
-                    PATH: [
-                        path.join(ossRootPath, 'bin'),
-                        path.join(ossRootPath, 'lib'),
-                        path.join(ossRootPath, 'py3bin'),
-                        process.env.PATH
-                    ].join(process.platform === 'win32' ? ';' : ':')
-                },
+                env: toolchainEnvironment(ToolchainStage.ossCadSuiteBinPath),
                 cwd: this.projectFile.basePath
             });
+            this.activeProcess = prog;
+            if (this.cancelled) { this.cancel(); }
             let spareData = '';
             let spareErrData = '';
             this.onCommandStart()
@@ -88,8 +93,9 @@ protected runCommand(commandArr: string[]): Promise<number | null> {
                 ToolchainStage.logger.logToBoth(err.name + ' ' + err.message + '\n' + err.stack);
             });
             prog.on('close', (code, signal) => {
+                this.activeProcess = undefined;
                 this.onCommandEnd();
-                resolve(code);
+                resolve(this.cancelled ? 1 : code);
             });
         });
     }

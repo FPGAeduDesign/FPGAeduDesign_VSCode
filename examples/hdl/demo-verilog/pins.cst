@@ -1,0 +1,5 @@
+// Pines del perfil original Tang Nano 9K de Lushay.
+IO_LOC "clk" 52;
+IO_LOC "led" 10;
+IO_PORT "clk" IO_TYPE=LVCMOS33;
+IO_PORT "led" IO_TYPE=LVCMOS18;

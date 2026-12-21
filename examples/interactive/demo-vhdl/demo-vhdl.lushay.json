@@ -1,0 +1,22 @@
+{
+    "name": "demo-vhdl",
+    "language": "vhdl",
+    "board": "tangnano9k",
+    "top": "gate_demo",
+    "includedFiles": [
+        "gate.vhd"
+    ],
+    "constraintsFile": "pins.cst",
+    "programMode": "ram",
+    "testBenches": [
+        "gate_tb.vhd"
+    ],
+    "ghdlOptions": [
+        "--std=08"
+    ],
+    "vhdlFrontend": "auto",
+    "simulation": {
+        "top": "gate_tb",
+        "stopTime": "160ns"
+    }
+}

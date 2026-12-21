@@ -1,0 +1,1159 @@
+import { editorIcon } from '../utils/editor-icons';
+import * as vscode from 'vscode';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { createHash, randomBytes } from 'crypto';
+import { boards, HdlProject, loadProject, Language } from './model';
+import { createProject, projectNameError } from './templates';
+import { Analysis, analyze, schematic, simulate, Tools } from './engine';
+import { Cancellation, execute, programmingProgress } from './process';
+import { resolveToolchainBinPath, toolchainEnvironment } from '../utils/toolchain-environment';
+import { ToolchainStage } from '../stages/stage';
+import { getStagesForOption } from '../stages';
+import { CommandOption } from '../utils/command-options';
+import { describeCells, moduleSource, cellReference, netReference, SourceLocation } from './presentation';
+import { designTargets, testbenchTops, prepareInteractive, runInteractive, defaultStimuli, validateStimuli, InteractiveSession } from './interactive';
+import { decodeDiagramImage, ImageFormat } from './image-export';
+import { interfacePreview, RtlView, interfaceCell, hasGateView } from './schematic-view';
+import { declaredPinPorts, declaredUnits, findDeclaredUnit, findProjectTop } from './source-index';
+import { HdlExplorer, ExplorerSnapshot, ExplorerNode, SimulationUi } from './explorer';
+import { editProjectFiles, setProjectTop, setSimulationLimit, createHdlFile } from './project-edit';
+import { interactiveStep, simulationTime, timeLabel } from './simulation-time';
+
+const viewTitles: Record<string, string> = { project: 'Proyecto', schematic: 'RTL', fsm: 'FSM', waves: 'Waves', tools: 'Herramientas' };
+const viewIcons: Record<string, string> = { project: 'project', schematic: 'circuit-board', fsm: 'type-hierarchy', waves: 'pulse', tools: 'settings-gear' };
+type SimulationConfig = Pick<SimulationUi, 'mode' | 'target' | 'stepNs' | 'steps'>;
+
+export class HdlWorkbench implements vscode.Disposable {
+    private panel?: vscode.WebviewPanel;
+    private projectPath?: string;
+    private analysis?: Analysis;
+    private signature = '';
+    private cancellation?: Cancellation;
+    private busy = false;
+    private interactive?: InteractiveSession;
+    private interactiveSignature = '';
+    private chosenTestbench?: { file: string; top: string };
+    private testbenchDesignSignature = '';
+    private waveFiles = new Map<string, string>();
+    private panels = new Map<string, vscode.WebviewPanel>();
+    private ready = new Map<string, Promise<void>>();
+    private hydrated = new Set<string>();
+    private cached = new Map<string, any>();
+    private explorer?: HdlExplorer;
+    private simulationUi?: SimulationUi;
+    private choosingProject = false;
+    private built?: { signature: string; files: { file: string; digest: string }[] };
+    private previousView = 'project';
+    private output = vscode.window.createOutputChannel('FPGAeduDesign');
+    private operationStatus?: vscode.StatusBarItem;
+    private statusTimer?: NodeJS.Timeout;
+    private sourceDecoration?: vscode.TextEditorDecorationType;
+    private sourceEditor?: vscode.TextEditor;
+    private sourceRequest = 0;
+    private autoTimer?: NodeJS.Timeout;
+    private pendingAnalysis?: string;
+    private automatic?: { project: string; cancel: Cancellation; done: Promise<void> };
+    private autoDirectory?: string;
+    private lastAutomaticSignature?: string;
+    private diagramRequest = 0;
+    private autoOpenedFsmFor?: string;
+
+    constructor(private context: vscode.ExtensionContext, private select: (project?: HdlProject) => void) {
+        this.projectPath = context.workspaceState.get<string>('fpgaedu.project');
+        context.subscriptions.push(this, this.output);
+        context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => { if (event.affectsConfiguration('fpgaedu.ui.internalTabs')) { this.sendUiSettings(); } if (event.affectsConfiguration('lushay')) { this.invalidateBuild(); this.sendToolSettings(); } }));
+        context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(document => this.documentSaved(document.uri.fsPath)));
+        const register = (name: string, handler: (...args: any[]) => any) => context.subscriptions.push(vscode.commands.registerCommand('fpgaedu.hdl.' + name, async (...args: any[]) => {
+            try { return await handler(...args); } catch (error) { await vscode.window.showErrorMessage(String(error)); }
+        }));
+        register('open', (file?: string | ExplorerNode) => this.open(typeof file === 'string' ? file : file?.projectPath));
+        register('createProject', () => this.addProject());
+        register('chooseProject', () => this.choose());
+        register('activateProject', (file: string) => this.useProject(file, false));
+        register('removeProject', (node: ExplorerNode) => this.removeProject(node));
+        register('refresh', () => this.explorer?.discover());
+        register('view', (view: string, options?: any) => this.navigate(view, options));
+        register('file', async (file: string) => { const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(file)); await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One, preview: false }); });
+        register('projectPins', async (file: string) => { await this.useProject(file); await this.openConstraints(); });
+        register('testbench', (file: string) => this.selectTestbench(file));
+        register('useTestbench', async (node: ExplorerNode) => {
+            if (node?.projectPath && node.file) {
+                await this.useProject(node.projectPath, false);
+                await this.selectTestbench(node.file);
+            }
+        });
+        register('createSource', (node?: ExplorerNode) => this.newHdlFile('sources', node));
+        register('createTestbench', (node?: ExplorerNode) => this.newHdlFile('tests', node));
+        register('addSources', (node?: ExplorerNode) => this.projectFiles('add', 'sources', node));
+        register('addTests', (node?: ExplorerNode) => this.projectFiles('add', 'tests', node));
+        register('removeFile', (node: ExplorerNode) => this.projectFiles('remove', node.kind || 'sources', node));
+        register('sourceUp', (node: ExplorerNode) => this.projectFiles('up', 'sources', node));
+        register('sourceDown', (node: ExplorerNode) => this.projectFiles('down', 'sources', node));
+        register('chooseTop', (node?: ExplorerNode) => this.chooseTop(node));
+        register('simulationSetting', (key: string) => this.simulationSetting(key));
+        register('runSimulation', () => this.runSimulation());
+        register('cancel', () => this.cancellation?.cancel());
+        register('signals', () => vscode.commands.executeCommand('fpgaedu.signals.focus'));
+        for (const [name, action] of Object.entries({ addSignal: 'add', removeSignal: 'remove', selectSignal: 'select', signalClock: 'clock', signalPulse: 'pulse' })) {
+            register(name, (value: string | ExplorerNode) => this.waveCommand({ action, name: typeof value === 'string' ? value : value.signal }));
+        }
+        register('simulate', async (file?: string) => { if (file) { await this.useProject(file); } await this.openView('waves'); await this.action('simulate'); });
+        for (const view of ['schematic', 'fsm', 'waves', 'tools']) { register(view === 'schematic' ? 'rtl' : view, () => this.openView(view)); }
+        register('pins', () => this.openConstraints());
+        register('logs', () => this.output.show(true));
+        register('build', async () => { await this.ensureProject(); await this.action('build'); });
+        register('program', async () => { await this.ensureProject(); await this.action('program', undefined, { mode: 'ram' }); });
+        register('programFlash', async () => { await this.ensureProject(); await this.action('program', undefined, { mode: 'flash' }); });
+        register('detect', async () => { await this.ensureProject(); await this.action('detect'); });
+        register('toggleAutoAnalyze', () => this.toggleAutoAnalyze());
+        register('pinsSaved', (file: string) => this.documentSaved(file));
+        register('analyze', async () => {
+            await this.ensureProject();
+            await this.action('analyze', undefined, { openLogic: true });
+        });
+        register('constraints', () => this.openConstraints());
+        register('exportImage', async () => { const view = [...this.panels].find(([, panel]) => panel === this.panel)?.[0]; if (view && ['schematic', 'fsm', 'waves'].includes(view)) { await this.chooseImageFormat(view); } });
+        if (typeof vscode.window.createTreeView === 'function') { this.explorer = new HdlExplorer(context, () => this.explorerSnapshot()); context.subscriptions.push(this.explorer); }
+        context.subscriptions.push(vscode.commands.registerCommand('fpgaedu.hdl.ports', (constraints?: string) => {
+            if (!this.projectPath) { return undefined; }
+            const project = loadProject(this.projectPath);
+            if (constraints && path.normalize(constraints) !== project.constraintsFile) { return undefined; }
+            if (!this.analysis || this.signature !== this.fingerprint(project)) {
+                const declaration = findProjectTop(declaredUnits(project), project.top);
+                return declaration ? declaredPinPorts(declaration, project.language) : [];
+            }
+            const ports = this.analysis.netlist.modules[this.analysis.top]?.ports || {};
+            return Object.entries(ports).flatMap(([name, value]) => {
+                const port = value as { bits: unknown[]; offset?: number };
+                return port.bits.length === 1 && !port.offset ? [name] : port.bits.map((_, i) => `${name}[${i + (port.offset || 0)}]`);
+            });
+        }));
+        const pending = context.globalState.get<string>('fpgaedu.pendingProject');
+        if (pending && vscode.workspace.workspaceFolders?.some(folder => path.dirname(pending) === folder.uri.fsPath)) {
+            void context.globalState.update('fpgaedu.pendingProject', undefined);
+            void this.useProject(pending, false).then(() => this.focusProjects()).catch(error => vscode.window.showErrorMessage(String(error)));
+        } else {
+            this.sendProject();
+        }
+    }
+
+    public dispose(): void {
+        this.cancellation?.cancel();
+        this.resetAutomatic();
+        this.clearSource();
+        this.sourceDecoration?.dispose();
+        if (this.statusTimer) { clearTimeout(this.statusTimer); }
+        this.operationStatus?.dispose();
+        for (const panel of [...this.panels.values()]) { panel.dispose(); }
+        this.panels.clear();
+    }
+
+    private explorerSnapshot(): ExplorerSnapshot {
+        let project: HdlProject | undefined; try { if (this.projectPath) { project = loadProject(this.projectPath); } } catch { /* The project row reports invalid configuration. */ }
+        const settings = this.searchTools();
+        return { project, analysis: this.cached.get('rtlStatus')?.stale ? undefined : this.analysis, testbench: this.chosenTestbench, interactive: this.interactive?.target, waves: [...this.waveFiles.keys()], simulationUi: this.simulationUi || { ...this.simulationConfig(), path: this.projectPath || '', prepared: false, selected: '', watches: [], signals: [] }, tools: settings };
+    }
+
+    public async open(file?: string): Promise<void> {
+        if (file) { await this.useProject(file, false); }
+        await this.openView('project');
+    }
+
+    private async ensureProject(): Promise<void> {
+        if (this.projectPath && fs.existsSync(this.projectPath)) { return; }
+        const found = await vscode.workspace.findFiles('**/*.lushay.json', '**/{node_modules,.fpgaedu_hdl}/**', 100);
+        const files = found.filter(file => !this.explorer?.isHidden(file.fsPath));
+        if (files.length === 1) { await this.useProject(files[0].fsPath, false); }
+    }
+
+    private async navigate(view: string, options?: any): Promise<void> {
+        if (view === 'pins') { await this.openConstraints(); return; }
+        if (view === 'build' || view === 'program') { await vscode.commands.executeCommand('fpgaedu.hdl.' + view); return; }
+        if (!viewTitles[view]) { return; }
+        await this.openView(view);
+        const target = this.panels.get(view);
+        if (view === 'schematic' && typeof options?.module === 'string') { await this.showModule(options.module, options.representation || 'interface'); }
+        if (view === 'fsm' && Number.isInteger(options?.machine)) { void target?.webview.postMessage({ type: 'selectMachine', machine: options.machine }); }
+        if (view === 'waves' && ['interactive', 'testbench'].includes(options?.mode)) { await this.configureSimulation({ mode: options.mode }); }
+    }
+
+    private async openView(view: string): Promise<void> {
+        if (!viewTitles[view]) { return; }
+        await this.ensureProject();
+        let panel = this.panels.get(view);
+        if (!panel) {
+            const resources = vscode.Uri.joinPath(this.context.extensionUri, 'resources', 'hdl');
+            panel = vscode.window.createWebviewPanel('fpgaedu.hdl.' + view, 'FPGAeduDesign · ' + viewTitles[view], { viewColumn: vscode.ViewColumn.Two, preserveFocus: false }, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [resources, vscode.Uri.joinPath(this.context.extensionUri, 'node_modules', '@vscode', 'codicons', 'dist')] });
+            panel.iconPath = editorIcon(this.context.extensionUri, viewIcons[view]);
+            const created = panel;
+            this.panels.set(view, created);
+            let readyResolve!: () => void;
+            this.ready.set(view, new Promise(resolve => { readyResolve = resolve; }));
+            const nonce = randomBytes(18).toString('base64');
+            let html = fs.readFileSync(path.join(resources.fsPath, 'index.html'), 'utf8').replace(/__NONCE__/g, nonce).replace(/__CSP__/g, created.webview.cspSource).replace('__VIEW__', view);
+            for (const [token, file] of Object.entries({ script: 'workbench.js', waves: 'waves.js', graphics: 'graphics.js', workflow: 'workflow.js', resultLayout: 'result-layout.js', style: 'workbench.css', logo: 'logo.png' })) { html = html.replace('__' + (token === 'resultLayout' ? 'RESULT_LAYOUT' : token.toUpperCase()) + '__', created.webview.asWebviewUri(vscode.Uri.joinPath(resources, file)).toString()); }
+            html = html.replace('__ICONS__', created.webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'node_modules', '@vscode', 'codicons', 'dist', 'codicon.css')).toString());
+            created.onDidDispose(() => { readyResolve(); this.ready.delete(view); this.hydrated.delete(view); this.panels.delete(view); if (this.panel === created) { this.panel = undefined; } });
+            created.onDidChangeViewState(event => { if (event.webviewPanel.active) { this.panel = created; if (view !== 'tools') { this.previousView = view; } } });
+            created.webview.onDidReceiveMessage(async message => {
+                if (!message || typeof message.type !== 'string') { return; }
+                if (message.type === 'ready') {
+                    this.hydrated.add(view); this.sendProject(); this.sendToolSettings();
+                    void created.webview.postMessage({ type: 'viewContext', view });
+                    for (const [key, cached] of this.cached) { if (this.messageFor(view, cached)) { void created.webview.postMessage(cached); } }
+                    if (view === 'waves') { void created.webview.postMessage({ type: 'waveControl', action: 'configure', ...this.simulationConfig() }); }
+                    readyResolve(); return;
+                }
+                const projectPath = this.projectPath;
+                try { await this.message(message, view); }
+                catch (error) {
+                    this.log(String(error));
+                    if (this.projectPath !== projectPath) { return; }
+                    const summary = (error instanceof Error ? error.message : String(error)).split(/\r?\n/)[0].slice(0, 180);
+                    if (['source', 'fsmSource', 'netSource'].includes(message.type)) { this.showOperation('$(info) ' + summary, true); }
+                    else { void created.webview.postMessage({ type: 'error', text: summary, action: message.type, projectPath }); }
+                }
+            });
+            created.webview.html = html;
+        }
+        this.panel = panel; if (view !== 'tools') { this.previousView = view; }
+        panel.reveal(vscode.ViewColumn.Two, false);
+        await this.ready.get(view);
+    }
+
+    private async message(message: any, view: string): Promise<void> {
+        if (message.type === 'waveUi' && view === 'waves') { this.receiveWaveUi(message); return; }
+        if (message.type === 'focusSignals') { await vscode.commands.executeCommand('fpgaedu.signals.focus'); return; }
+        if (message.type === 'focusProjects') { await vscode.commands.executeCommand('fpgaedu.projects.focus'); return; }
+        if (message.type === 'projectConfig') { if (this.projectPath) { const document = await vscode.workspace.openTextDocument(vscode.Uri.file(this.projectPath)); await vscode.window.showTextDocument(document, { viewColumn: vscode.ViewColumn.One, preview: false }); } return; }
+        if (message.type === 'simulationSetup') { await vscode.commands.executeCommand('fpgaedu.simulation.focus'); return; }
+        if (message.type === 'openView') { await this.navigate(message.view, message); return; }
+        if (message.type === 'returnView') { await this.openView(this.previousView === 'tools' ? 'project' : this.previousView); return; }
+        if (message.type === 'cancel') { this.cancellation?.cancel(); return; }
+        if (message.type === 'imageFormat' || message.type === 'exportImage') { if (message.type === 'imageFormat') { await this.chooseImageFormat(view); } else { await this.saveImage({ ...message, view }); } return; }
+        if (message.type === 'logs') { this.output.show(true); return; }
+        if (message.type === 'clearSource') { this.clearSource(); return; }
+        if (message.type === 'module') { await this.showModule(message.module, message.view); return; }
+        if (message.type === 'source') { await this.openSource(message); return; }
+        if (message.type === 'fsmSource') { await this.openFsmSource(message); return; }
+        if (message.type === 'netSource') { await this.openNetSource(message); return; }
+        if (this.busy && message.type === 'interactiveRun') {
+            this.post({ type: 'interactiveDeferred', session: message.session });
+            return;
+        }
+        if (this.busy) { return; }
+        if (message.type === 'create') { await this.addProject(); }
+        else if (message.type === 'choose') { await this.choose(); }
+        else if (message.type === 'settings') { await vscode.commands.executeCommand('workbench.action.openSettings', 'lushay'); }
+        else if (message.type === 'toolSettings') { this.sendToolSettings(); }
+        else if (message.type === 'saveToolSettings') { await this.saveToolSettings(message); }
+        else if (message.type === 'constraints') { await this.openConstraints(); }
+        else if (message.type === 'constraintsText') { if (this.projectPath) { const doc = await vscode.workspace.openTextDocument(loadProject(this.projectPath).constraintsFile); await vscode.window.showTextDocument(doc, vscode.ViewColumn.One); } }
+        else if (message.type === 'chooseTestbench') { await this.chooseTestbench(); }
+        else if (message.type === 'testbenchSource') { if (this.chosenTestbench) { await this.revealSource({ file: this.chosenTestbench.file, line: 0, column: 0, endLine: 0, endColumn: 0 }); } }
+        else if (message.type === 'exportWave') { await this.exportWave(message.mode); }
+        else if (['analyze', 'simulate', 'build', 'program', 'detect', 'interactivePrepare', 'interactiveRun', 'tools', 'report'].includes(message.type)) {
+            if (message.type === 'simulate') { await this.openView('waves'); }
+            await this.action(message.type, typeof message.module === 'string' ? message.module : undefined, message);
+        }
+    }
+
+    private messageFor(view: string, message: any): boolean {
+        if (message.type === 'analysis') { return ['schematic', 'fsm', 'project'].includes(view); }
+        if (message.type === 'rtlStatus') { return ['schematic', 'fsm'].includes(view); }
+        if (message.type === 'schematic') { return view === 'schematic'; }
+        if (['simulation', 'interactiveReady', 'interactiveInvalidated', 'interactiveDeferred', 'clearTrace', 'testbenchInvalidated'].includes(message.type)) { return view === 'waves'; }
+        if (message.type === 'error' && ['simulate', 'interactivePrepare', 'interactiveRun'].includes(message.action)) { return view === 'waves'; }
+        if (['toolSettings', 'toolsSaved'].includes(message.type)) { return view === 'tools'; }
+        if (message.type === 'imageExportRequest') { return message.view === view; }
+        return true;
+    }
+
+    private post(message: any): void {
+        if (['invalidated', 'projectReset'].includes(message.type)) {
+            for (const key of ['analysis', 'schematic', 'rtlStatus', 'interactiveReady', 'simulation:testbench', 'simulation:interactive']) { this.cached.delete(key); }
+            this.built = undefined;
+            void vscode.commands.executeCommand('setContext', 'fpgaedu.bitstreamReady', false);
+            if (this.simulationUi) { this.simulationUi = { ...this.simulationUi, prepared: false, signals: [], watches: [], selected: '' }; }
+            this.interactive = undefined; this.interactiveSignature = ''; this.waveFiles.clear();
+        }
+        if (message.type === 'testbenchInvalidated') { this.cached.delete('simulation:testbench'); }
+        if (message.type === 'interactiveInvalidated') {
+            for (const key of ['interactiveReady', 'simulation:interactive']) { this.cached.delete(key); }
+        }
+        if (message.type === 'buildState') { void vscode.commands.executeCommand('setContext', 'fpgaedu.bitstreamReady', message.status === 'complete'); return; }
+        if (['analysis', 'schematic', 'rtlStatus', 'interactiveReady', 'toolSettings', 'busy'].includes(message.type)) { this.cached.set(message.type, message); }
+        if (message.type === 'simulation') { this.cached.set('simulation:' + (message.mode || 'testbench'), message); }
+        for (const [view, panel] of this.panels) { if (this.hydrated.has(view) && this.messageFor(view, message)) { void panel.webview.postMessage(message); } }
+        if (message.type === 'busy') {
+            void vscode.commands.executeCommand('setContext', 'fpgaedu.busy', message.value);
+            void vscode.commands.executeCommand('setContext', 'fpgaedu.operation', message.value ? message.action : '');
+        }
+        if (['project', 'projectReset', 'analysis', 'rtlStatus', 'busy', 'simulation', 'interactiveReady', 'testbenchInvalidated', 'interactiveInvalidated', 'invalidated', 'toolSettings'].includes(message.type)) { this.explorer?.refresh(); }
+    }
+    private simulationConfig(): SimulationConfig {
+        let project: HdlProject | undefined; try { if (this.projectPath) { project = loadProject(this.projectPath); } } catch { /* Empty workspace. */ }
+        const saved = this.simulationUi || this.context.workspaceState.get<Partial<SimulationUi>>('fpgaedu.simulation.' + this.projectPath, {});
+        const targets=project?designTargets(project):[];
+        const target=targets.includes(saved.target||'')?saved.target!:project&&targets.includes(project.top)?project.top:targets.length===1?targets[0]:'';
+        return { mode: ['interactive', 'testbench'].includes(saved.mode || '') ? saved.mode as 'interactive' | 'testbench' : (Array.isArray(project?.testBenches) && project!.testBenches.length ? 'testbench' : 'interactive'), target, stepNs: saved.stepNs || 5, steps: saved.steps || 32 };
+    }
+
+    private receiveWaveUi(message: any): void {
+        const state = message.state;
+        if (!state || state.path !== this.projectPath || !['interactive', 'testbench'].includes(state.mode) || !Array.isArray(state.signals) || state.signals.length > 20000 || !Array.isArray(state.watches) || state.watches.length > 48 || typeof state.target !== 'string' || !Number.isInteger(state.stepNs) || state.stepNs < 1 || state.stepNs > 1000000 || ![16, 32, 64, 128, 256, 512].includes(state.steps)) { return; }
+        if (state.signals.some((signal: any) => !signal || typeof signal.name !== 'string' || signal.name.length > 4096 || !Number.isInteger(signal.width) || signal.width < 1)) { return; }
+        this.simulationUi = { path: state.path, mode: state.mode, target: state.target, stepNs: state.stepNs, steps: state.steps, prepared: Boolean(state.prepared), selected: typeof state.selected === 'string' ? state.selected : '', watches: state.watches.filter((name: unknown) => typeof name === 'string' && state.signals.some((signal: any) => signal.name === name)), signals: state.signals.map((signal: any) => ({ name: signal.name, width: signal.width, direction: signal.direction, scope: signal.scope, port: signal.port })) };
+        void this.context.workspaceState.update('fpgaedu.simulation.' + this.projectPath, this.simulationConfig());
+        this.explorer?.refresh();
+    }
+
+    private async waveCommand(options: Record<string, unknown>): Promise<void> {
+        await this.openView('waves');
+        void this.panels.get('waves')?.webview.postMessage({ type: 'waveControl', ...options });
+    }
+
+    private async configureSimulation(changes: Partial<SimulationConfig>): Promise<void> {
+        const file = this.projectPath;
+        if (!file) { return; }
+        const current = this.simulationConfig();
+        const config = { ...current, ...changes };
+        if (this.simulationUi) {
+            const reset = config.mode !== current.mode || config.target !== current.target;
+            this.simulationUi = { ...this.simulationUi, ...config, ...(reset ? { signals: [], watches: [], selected: '' } : {}) };
+        }
+        await this.context.workspaceState.update('fpgaedu.simulation.' + file, config);
+        if (this.projectPath !== file) { return; }
+        this.explorer?.refresh();
+        void this.panels.get('waves')?.webview.postMessage({ type: 'waveControl', action: 'configure', ...config });
+    }
+
+    private async runSimulation(): Promise<void> {
+        if (this.busy) { return; }
+        await this.ensureProject();
+        const file = this.projectPath;
+        if (!file) { throw new Error('Añade un proyecto desde Proyectos.'); }
+        const config = this.simulationConfig();
+        if (config.mode === 'testbench') {
+            if (!this.chosenTestbench?.top || !fs.existsSync(this.chosenTestbench.file)) {
+                if (!await this.simulationSetting('testbench')) { return; }
+            }
+        } else if (!config.target && !await this.simulationSetting('target')) { return; }
+        if (file === this.projectPath && !this.busy) { await this.waveCommand({ action: 'run' }); }
+    }
+
+    private async simulationSetting(key: string): Promise<boolean> {
+        if (this.busy) { throw new Error('Espera a que termine la simulación antes de cambiar su preparación.'); }
+        await this.ensureProject();
+        if (!this.projectPath) { throw new Error('Añade un proyecto desde Proyectos.'); }
+        const project = loadProject(this.projectPath), config = this.simulationConfig();
+        if (key === 'testbench') {
+            const files = Array.isArray(project.testBenches) ? project.testBenches : [];
+            if (!files.length) { return this.chooseTestbench(); }
+            const pick = await vscode.window.showQuickPick(
+                [...files.map(file => ({ label: path.basename(file), description: path.relative(project.basePath, file), file })), { label: 'Elegir otro archivo…', file: '' }],
+                { title: 'Seleccionar testbench' }
+            );
+            if (!pick || this.projectPath !== project.projectPath) { return false; }
+            return pick.file ? this.selectTestbench(pick.file) : this.chooseTestbench();
+        }
+        if (key === 'stopTime') {
+            const value = await vscode.window.showInputBox({
+                title: 'Tiempo máximo del testbench', value: project.simulation.stopTime,
+                prompt: 'El testbench puede finalizar antes de este tiempo.',
+                validateInput: text => simulationTime(text) ? undefined : 'Usa una duración positiva, por ejemplo 20 µs o 1.5 ms.'
+            });
+            if (value === undefined || this.projectPath !== project.projectPath || this.busy) { return false; }
+            const current = this.editableProject(project.projectPath);
+            if (simulationTime(value)?.argument !== current.simulation.stopTime) {
+                setSimulationLimit(current, value);
+                this.documentSaved(project.projectPath);
+            }
+            return true;
+        }
+        let changes: Partial<SimulationConfig> | undefined;
+        if (key === 'mode') {
+            const modes: (vscode.QuickPickItem & { mode: SimulationConfig['mode'] })[] = [
+                { label: 'Estímulos interactivos', mode: 'interactive' },
+                { label: 'Archivo testbench', mode: 'testbench' }
+            ];
+            const choice = await vscode.window.showQuickPick(modes, { title: 'Modo de simulación' });
+            if (choice) { changes = { mode: choice.mode }; }
+        } else if (key === 'target') {
+            const targets = designTargets(project);
+            if (!targets.length) { throw new Error('Crea o añade una entidad o módulo en Sources antes de simular.'); }
+            const target = targets.length === 1 ? targets[0] : await vscode.window.showQuickPick(targets, { title: 'Módulo para simulación interactiva' });
+            if (target) { changes = { target }; }
+        } else if (key === 'stepNs') {
+            const value = await vscode.window.showInputBox({
+                title: 'Duración de cada intervalo', value: timeLabel(config.stepNs),
+                prompt: 'La ventana es el paso multiplicado por el número de intervalos.',
+                validateInput: text => interactiveStep(text) !== undefined ? undefined : 'Usa un múltiplo de 1 ns, hasta 1 ms por intervalo. Ejemplo: 10 µs.'
+            });
+            const stepNs = value === undefined ? undefined : interactiveStep(value);
+            if (stepNs !== undefined) { changes = { stepNs }; }
+        } else if (key === 'steps') {
+            const steps = await vscode.window.showQuickPick(['16', '32', '64', '128', '256', '512'], { title: 'Número de intervalos' });
+            if (steps) { changes = { steps: Number(steps) }; }
+        }
+        if (!changes || this.projectPath !== project.projectPath || this.busy) { return false; }
+        await this.configureSimulation(changes);
+        return true;
+    }
+
+    private editableProject(file?: string): HdlProject {
+        if (this.busy) { throw new Error('Espera a que termine la operación.'); }
+        const selected = file || this.projectPath;
+        if (!selected) { throw new Error('Abre un proyecto HDL.'); }
+        if (vscode.workspace.textDocuments.some(document => document.uri.fsPath === selected && document.isDirty)) { throw new Error('Guarda primero el archivo .lushay.json para conservar tus cambios.'); }
+        return loadProject(selected);
+    }
+
+    private async refreshEditedProject(file: string, previousTop?: string): Promise<void> {
+        if (file !== this.projectPath) { await this.useProject(file); }
+        else {
+            const config=this.simulationConfig(),project=loadProject(file),targets=designTargets(project);
+            if (config.target===previousTop || !targets.includes(config.target)) { config.target=project.top; }
+            await this.context.workspaceState.update('fpgaedu.simulation.'+file,config);
+            this.resetAutomatic(); this.clearSource();
+            this.analysis=undefined;this.interactive=undefined;this.simulationUi=undefined;this.signature='';this.waveFiles.clear();this.post({type:'invalidated'});
+            if (this.chosenTestbench && !(project.testBenches as string[]).includes(this.chosenTestbench.file)) { this.chosenTestbench=undefined;await this.context.workspaceState.update('fpgaedu.tb.'+file,undefined); }
+            this.sendProject();void this.panels.get('waves')?.webview.postMessage({type:'waveControl',action:'configure',...config});
+        }
+        await this.explorer?.discover();
+    }
+
+    private async newHdlFile(kind: 'sources' | 'tests', node?: ExplorerNode): Promise<void> {
+        const project=this.editableProject(node?.projectPath),ext=project.language==='vhdl'?'vhd':project.language==='systemverilog'?'sv':'v';
+        const name=await vscode.window.showInputBox({title:kind==='sources'?'Crear archivo HDL en Sources':'Crear testbench',prompt:'Se crea en la carpeta del proyecto y se añade solo ese archivo.',value:(kind==='sources'?'design':'design_tb')+'.'+ext,validateInput:value=>!value.trim()||/[\\/]/.test(value)?'Indica un nombre de archivo, sin rutas.':undefined});
+        if(name===undefined) { return; }
+        const current=this.editableProject(project.projectPath),file=createHdlFile(current,kind,name.trim());
+        if (kind==='tests') {
+            const top=testbenchTops(file,project.language==='vhdl')[0];this.chosenTestbench={file,top};
+            const raw=JSON.parse(fs.readFileSync(project.projectPath,'utf8'));raw.simulation={...raw.simulation,top};fs.writeFileSync(project.projectPath,JSON.stringify(raw,null,4)+'\n');
+            await this.context.workspaceState.update('fpgaedu.tb.'+project.projectPath,this.chosenTestbench);
+        }
+        await this.refreshEditedProject(project.projectPath,project.top);
+        const document=await vscode.workspace.openTextDocument(vscode.Uri.file(file));await vscode.window.showTextDocument(document,{viewColumn:vscode.ViewColumn.One,preview:false});
+    }
+
+    private async projectFiles(operation: 'add' | 'remove' | 'up' | 'down', kind: 'sources' | 'tests', node?: ExplorerNode): Promise<void> {
+        let project = this.editableProject(node?.projectPath), files = node?.file ? [node.file] : [];
+        if (operation === 'add') {
+            const extension = project.language === 'vhdl' ? ['vhd', 'vhdl'] : project.language === 'systemverilog' ? ['sv'] : ['v'];
+            const selected = await vscode.window.showOpenDialog({ canSelectMany: true, defaultUri: vscode.Uri.file(project.basePath), openLabel: kind === 'sources' ? 'Añadir fuentes al proyecto' : 'Añadir testbenches al proyecto', filters: { ['HDL']: extension } });
+            if (!selected?.length) { return; } files = selected.map(uri => uri.fsPath);
+        }
+        project = this.editableProject(project.projectPath);
+        editProjectFiles(project, kind, operation, files);
+        await this.refreshEditedProject(project.projectPath, project.top);
+    }
+
+    private async chooseTop(node?: ExplorerNode): Promise<void> {
+        if (!await vscode.workspace.saveAll(false)) { return; }
+        const project=this.editableProject(node?.projectPath),all=declaredUnits(project),units=node?.unit?all.filter(unit=>unit.name===node.unit):node?.kind==='sources'&&node.file?all.filter(unit=>unit.source.file===node.file):all;
+        if (!units.length) { throw new Error('Crea o añade una entidad o módulo en Sources y guarda el archivo antes de seleccionar Top.'); }
+        const choice=units.length===1?units[0]:await vscode.window.showQuickPick(units.map(unit=>({label:unit.name,description:path.basename(unit.source.file),unit})),{title:'Seleccionar entidad/módulo Top'}).then(pick=>pick?.unit);
+        if(!choice) { return; }
+        if (choice.name === project.top) { await this.useProject(project.projectPath, false); return; }
+        setProjectTop(this.editableProject(project.projectPath),choice.name);await this.refreshEditedProject(project.projectPath,project.top);
+    }
+
+    private async chooseImageFormat(view: string): Promise<void> {
+        if (!['active', 'schematic', 'fsm', 'waves'].includes(view)) { return; }
+        const choice = await vscode.window.showQuickPick([{ label: 'SVG', description: 'Vectorial, conserva la nitidez al ampliar', value: 'svg' as ImageFormat }, { label: 'PNG', description: 'Imagen para documentos o compartir', value: 'png' as ImageFormat }], { title: 'Exportar imagen de la vista' });
+        if (choice) { this.post({ type: 'imageExportRequest', view, format: choice.value }); }
+    }
+    private async saveImage(message: any): Promise<void> {
+        if (!['schematic', 'fsm', 'waves'].includes(message.view) || !['svg', 'png'].includes(message.format)) { throw new Error('Vista o formato de exportación no válido.'); }
+        const bytes = decodeDiagramImage(message.format, message.data);
+        const folder = this.projectPath ? path.dirname(this.projectPath) : vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || this.context.extensionPath;
+        const destination = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(folder, 'FPGAeduDesign-' + message.view + '.' + message.format)), filters: { [String(message.format).toUpperCase()]: [message.format] }, saveLabel: 'Guardar imagen' });
+        if (destination) { await vscode.workspace.fs.writeFile(destination, bytes); this.post({ type: 'notice', text: 'Imagen guardada: ' + destination.fsPath }); }
+    }
+    private async openConstraints(): Promise<void> {
+        if (!this.projectPath) { await this.ensureProject(); }
+        if (!this.projectPath) { return; }
+        const project = loadProject(this.projectPath); this.select(project);
+        if (!fs.existsSync(project.constraintsFile)) { throw new Error('No existe el archivo de restricciones configurado: ' + project.constraintsFile); }
+        await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(project.constraintsFile), 'lushay-code.constraintsEditor', { viewColumn: vscode.ViewColumn.Two, preview: false });
+    }
+
+    private async openFsmSource(message: any): Promise<void> {
+        if (!this.analysis || !this.projectPath || this.signature !== this.fingerprint(loadProject(this.projectPath))) { throw new Error('Analiza las fuentes actuales antes de navegar por la FSM.'); }
+        if (vscode.workspace.textDocuments.some(document => document.isDirty && loadProject(this.projectPath!).includedFilePaths.includes(document.uri.fsPath))) { throw new Error('Guarda las fuentes y vuelve a analizar para actualizar las posiciones de la FSM.'); }
+        const fsm = Number.isInteger(message.machine) ? this.analysis.fsms[message.machine] : undefined;
+        if (!fsm) { return; }
+        const locations: SourceLocation[] = typeof message.state === 'string' ? [fsm.stateInfo?.[message.state]?.source].filter(Boolean) as SourceLocation[] : Array.isArray(message.transitions) ? message.transitions.filter((i: unknown) => Number.isInteger(i)).flatMap((i: number) => fsm.transitions[i]?.sources || []).slice(0, 32) : [];
+        if (locations.length) {
+            await this.revealSource(locations[0]);
+            const editor = vscode.window.visibleTextEditors.find(item => item.document.uri.fsPath === locations[0].file);
+            if (editor) { editor.selections = locations.filter(item => item.file === locations[0].file).map(item => { const line = editor.document.lineAt(Math.min(item.line, editor.document.lineCount - 1)); return new vscode.Selection(line.range.start, line.range.end); }); }
+        } else {
+            const location = fsm.source || moduleSource(loadProject(this.projectPath), fsm.module, this.analysis);
+            if (location) { await this.revealSource(location); }
+        }
+    }
+    private log = (text: string): void => { this.output.append(text.endsWith('\n') ? text : text + '\n'); };
+
+    private async useProject(file: string, revealTop = true): Promise<void> {
+        if (this.busy) { throw new Error('Espera a que termine la operación antes de cambiar de proyecto.'); }
+        const project = loadProject(file);
+        this.explorer?.rememberProject(file);
+        if (this.projectPath === file) { this.sendProject(); return; }
+        this.resetAutomatic(); this.clearSource();
+        this.post({ type: 'projectReset' });
+        this.simulationUi = undefined;
+        this.projectPath = file; this.analysis = undefined; this.signature = ''; this.interactive = undefined; this.waveFiles.clear();
+        this.chosenTestbench = this.context.workspaceState.get<{ file: string; top: string }>('fpgaedu.tb.' + file);
+        if (!this.chosenTestbench || !fs.existsSync(this.chosenTestbench.file)) { this.chosenTestbench = Array.isArray(project.testBenches) && project.testBenches[0] ? { file: project.testBenches[0], top: project.simulation.top } : undefined; }
+        await this.context.workspaceState.update('fpgaedu.project', file);
+        this.select(project);
+        this.sendProject();
+        this.sendToolSettings();
+        void this.panels.get('waves')?.webview.postMessage({ type: 'waveControl', action: 'configure', ...this.simulationConfig() });
+        const location = revealTop ? moduleSource(project, project.top || 'top') : undefined;
+        if (location) { await this.revealSource(location); }
+    }
+
+    private async removeProject(node?: ExplorerNode): Promise<void> {
+        if (!node?.projectPath || !this.explorer) { return; }
+        if (this.busy) { throw new Error('Espera a que termine la operación antes de quitar un proyecto.'); }
+        const file = node.projectPath;
+        await this.explorer.forgetProject(file);
+        if (this.projectPath !== file) { return; }
+        for (const candidate of this.explorer.projectPaths()) {
+            try { loadProject(candidate); } catch { continue; }
+            await this.useProject(candidate, false);
+            return;
+        }
+        this.resetAutomatic();
+        this.clearSource();
+        this.projectPath = undefined;
+        this.analysis = undefined;
+        this.signature = '';
+        this.simulationUi = undefined;
+        this.chosenTestbench = undefined;
+        this.testbenchDesignSignature = '';
+        this.post({ type:'projectReset' });
+        for (const [view, panel] of [...this.panels]) {
+            if (view !== 'tools') { panel.dispose(); }
+        }
+        this.select(undefined);
+        await this.context.workspaceState.update('fpgaedu.project', undefined);
+        for (const key of ['hasSources','canSimulate','autoAnalyze']) {
+            await vscode.commands.executeCommand('setContext', 'fpgaedu.' + key, false);
+        }
+        this.sendToolSettings();
+        this.explorer.refresh();
+    }
+
+    private sendProject(): void {
+        if (!this.projectPath || !fs.existsSync(this.projectPath)) { return; }
+        try {
+            const project = loadProject(this.projectPath);
+            this.select(project);
+            if (!this.chosenTestbench) { const saved = this.context.workspaceState.get<{ file: string; top: string }>('fpgaedu.tb.' + this.projectPath); if (saved && fs.existsSync(saved.file)) { this.chosenTestbench = saved; } }
+            if (!this.chosenTestbench && Array.isArray(project.testBenches) && project.testBenches[0]) { this.chosenTestbench = { file: project.testBenches[0], top: project.simulation.top }; }
+            void vscode.commands.executeCommand('setContext', 'fpgaedu.hasSources', project.includedFilePaths.length > 0);
+            void vscode.commands.executeCommand('setContext', 'fpgaedu.autoAnalyze', this.autoEnabled(project.projectPath));
+            void vscode.commands.executeCommand('setContext', 'fpgaedu.canSimulate', project.includedFilePaths.length > 0 || Boolean(this.chosenTestbench));
+            this.post({ type: 'project', project: { name: project.name, language: project.language, board: boards.find(board => board.id === project.board)?.label, top: project.top, path: this.projectPath, constraintsFile: path.relative(project.basePath, project.constraintsFile), interfacePreview: interfacePreview(project), sources: project.includedFilePaths.map(file => path.relative(project.basePath, file)), testBenches: project.testBenches, simulation: project.simulation, debugTargets: designTargets(project), selectedTestbench: this.chosenTestbench ? { file: path.relative(project.basePath, this.chosenTestbench.file), top: this.chosenTestbench.top } : undefined } });
+        } catch (error) { this.post({ type: 'error', text: String(error) }); }
+    }
+
+    private async choose(): Promise<void> {
+        if (this.busy) { throw new Error('Espera a que termine la operación antes de cambiar de proyecto.'); }
+        const files = await vscode.window.showOpenDialog({
+            canSelectMany: false, openLabel: 'Abrir proyecto HDL', filters: { ['Proyecto Lushay']: ['json'] },
+            defaultUri: this.projectPath ? vscode.Uri.file(path.dirname(this.projectPath)) : undefined
+        });
+        if (files?.[0]) {
+            await this.useProject(files[0].fsPath, false);
+            await this.focusProjects();
+        }
+    }
+
+    private async chooseTestbench(): Promise<boolean> {
+        if (!this.projectPath) { return false; }
+        const project = loadProject(this.projectPath);
+        const files = await vscode.window.showOpenDialog({ canSelectMany: false, defaultUri: vscode.Uri.file(project.basePath), openLabel: 'Elegir testbench', filters: { ['HDL']: project.language === 'vhdl' ? ['vhd', 'vhdl'] : project.language === 'systemverilog' ? ['sv'] : ['v'] } });
+        if (!files?.[0] || this.projectPath !== project.projectPath) { return false; }
+        return this.selectTestbench(files[0].fsPath);
+    }
+
+    private async selectTestbench(file: string): Promise<boolean> {
+        const projectPath = this.projectPath;
+        if (!projectPath || this.busy) { return false; }
+        const project = loadProject(projectPath), tops = testbenchTops(file, project.language === 'vhdl');
+        if (!tops.length) { throw new Error('No se encontró una entidad o módulo en el archivo seleccionado.'); }
+        const top = tops.length === 1 ? tops[0] : await vscode.window.showQuickPick(tops, { title: 'Entidad o módulo superior del testbench' });
+        if (!top || this.projectPath !== projectPath || this.busy) { return false; }
+        if (this.chosenTestbench?.file !== file || this.chosenTestbench.top !== top) {
+            this.chosenTestbench = { file, top };
+            await this.context.workspaceState.update('fpgaedu.tb.' + projectPath, this.chosenTestbench);
+            if (this.projectPath !== projectPath) { return false; }
+            this.waveFiles.delete('testbench');
+            this.sendProject();
+            this.post({ type: 'testbenchInvalidated' });
+        }
+        await this.configureSimulation({ mode: 'testbench' });
+        return true;
+    }
+
+    private async exportWave(mode: string): Promise<void> {
+        const file = this.waveFiles.get(mode);
+        if (!file || !fs.existsSync(file)) { throw new Error('Ejecuta una simulación antes de guardar las ondas.'); }
+        const extension = path.extname(file).slice(1);
+        const destination = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(path.dirname(this.projectPath!), 'ondas.' + extension)), filters: { [extension.toUpperCase()]: [extension] }, saveLabel: 'Guardar ondas' });
+        if (destination) { fs.copyFileSync(file, destination.fsPath); this.post({ type: 'notice', text: 'Ondas guardadas: ' + destination.fsPath }); }
+    }
+
+    private readonly toolSettings: Record<string, string> = { yosys: 'overrideYosysPath', ghdl: 'overrideGhdlPath', iverilog: 'overrideIverilogPath', vvp: 'overrideVvpPath', nextpnr: 'overrideNextpnrPath', gowinPack: 'overrideGowinPackPath', openFPGALoader: 'overrideOpenFpgaLoaderPath' };
+
+    private sendUiSettings(): void { this.post({ type: 'uiSettings', internalTabs: vscode.workspace.getConfiguration('fpgaedu').get<boolean>('ui.internalTabs', false) }); }
+
+    private sendToolSettings(): void {
+        this.sendUiSettings();
+        this.post({ type: 'toolSettings', ...this.searchTools() });
+    }
+
+    private async saveToolSettings(message: any): Promise<void> {
+        if (!['path', 'bin'].includes(message.mode) || typeof message.bin !== 'string' || !message.overrides || typeof message.overrides !== 'object') { throw new Error('Configuración de herramientas no válida.'); }
+        const values = Object.entries(this.toolSettings).map(([tool, setting]) => [setting, message.overrides[tool]]);
+        if (message.bin.length > 8192 || values.some(([, value]) => typeof value !== 'string' || value.length > 8192)) { throw new Error('Ruta de herramienta no válida.'); }
+        if (message.mode === 'bin' && !message.bin.trim()) { throw new Error('Indica el directorio bin.'); }
+        if(this.projectPath) {
+            const project=this.editableProject(),raw=JSON.parse(fs.readFileSync(project.projectPath,'utf8'));
+            raw.toolchain={mode:message.mode,bin:message.mode==='bin'?message.bin.trim():'',overrides:Object.fromEntries(Object.keys(this.toolSettings).map(tool=>[tool,message.overrides[tool].trim()]))};
+            fs.writeFileSync(project.projectPath,JSON.stringify(raw,null,4)+'\n');this.invalidateBuild();this.sendToolSettings();this.post({type:'toolsSaved'});this.post({type:'notice',text:'Herramientas guardadas para este proyecto. La ventana continúa abierta.'});return;
+        }
+        if(!vscode.workspace.workspaceFolders?.length) { throw new Error('Crea o abre un proyecto antes de guardar sus herramientas.'); }
+        const config = vscode.workspace.getConfiguration('lushay');
+        await config.update('Toolchain.binPath', message.mode === 'bin' ? message.bin.trim() : '', vscode.ConfigurationTarget.Workspace);
+        await config.update('OssCadSuite.path', '', vscode.ConfigurationTarget.Workspace);
+        for (const [setting, value] of values) { await config.update('Build.' + setting, value.trim(), vscode.ConfigurationTarget.Workspace); }
+        this.sendToolSettings();
+        this.post({ type: 'toolsSaved' });
+        this.post({ type: 'notice', text: 'Herramientas guardadas para este espacio de trabajo. La sesión continúa abierta.' });
+    }
+
+    private async openSource(message: any): Promise<void> {
+        if (!this.projectPath) { return; }
+        const project = loadProject(this.projectPath);
+        let location: SourceLocation | undefined;
+        if (Number.isInteger(message.index) && message.index >= 0 && message.index < project.includedFilePaths.length) {
+            location = { file: project.includedFilePaths[message.index], line: 0, column: 0, endLine: 0, endColumn: 0 };
+        } else {
+            const module = typeof message.module === 'string' ? message.module : project.top || 'top';
+            if (typeof message.cell === 'string') {
+                if (vscode.workspace.textDocuments.some(document => document.isDirty && project.includedFilePaths.includes(document.uri.fsPath))) { throw new Error('Guarda las fuentes para actualizar las referencias de código.'); }
+                if (message.view === 'interface' && (!this.analysis || this.signature !== this.fingerprint(project))) {
+                    const unit = findDeclaredUnit(declaredUnits(project), module);
+                    location = message.cell === interfaceCell ? unit?.source : unit?.ports.find(port => port.name.toLowerCase() === message.cell.toLowerCase())?.source;
+                } else {
+                    if (!this.analysis || this.signature !== this.fingerprint(project)) { throw new Error('Analiza las fuentes actuales para localizar esta celda.'); }
+                    const reference = cellReference(project, this.analysis, module, message.cell, ['gates', 'interface', 'compact'].includes(message.view) ? message.view : 'logic');
+                    location = reference.location;
+                    if (reference.alternatives?.length) {
+                        const choice = await vscode.window.showQuickPick(reference.alternatives.map(position => ({ label: path.basename(position.file) + ':' + (position.line + 1), description: fs.readFileSync(position.file, 'utf8').split(/\r?\n/)[position.line]?.trim(), position })), { title: 'Selecciona una ubicación en el HDL' });
+                        if (!choice) { return; }
+                        location = choice.position;
+                    }
+                }
+            } else { location = moduleSource(project, module, this.analysis); }
+        }
+        if (!location) { throw new Error('La netlist no conserva una posición de código para este elemento. Puedes abrir la fuente del módulo.'); }
+        await this.revealSource(location);
+    }
+
+    private async openNetSource(message: any): Promise<void> {
+        if (!this.projectPath || message.projectPath && message.projectPath !== this.projectPath) { return; }
+        const project = loadProject(this.projectPath), result = this.analysis;
+        if (vscode.workspace.textDocuments.some(document => document.isDirty && project.includedFilePaths.includes(document.uri.fsPath))) { throw new Error('Guarda las fuentes para actualizar las referencias de código.'); }
+        if (!result || this.signature !== this.fingerprint(project)) { throw new Error('Analiza las fuentes actuales para localizar esta ruta.'); }
+        const module = typeof message.module === 'string' ? message.module : result.top;
+        if (!result.modules.some(item => item.name === module) || !Array.isArray(message.bits) || !message.bits.length || message.bits.length > 16384 || message.bits.some((bit: unknown) => !Number.isSafeInteger(bit) || Number(bit) < 0)) { return; }
+        const view: RtlView = ['gates','compact'].includes(message.view) ? message.view : 'logic';
+        const hints = Array.isArray(message.cells) ? message.cells.filter((name: unknown) => typeof name === 'string' && name.length <= 16384).slice(0, 64) : [];
+        const reference = netReference(project, result, module, message.bits, view, hints);
+        let location = reference.location;
+        if (!location) { throw new Error('Esta ruta no conserva un origen HDL. Selecciona su bloque para inspeccionarlo.'); }
+        const request = ++this.sourceRequest;
+        if (reference.alternatives?.length) {
+            const choice = await vscode.window.showQuickPick(reference.alternatives.map(position => ({ label:path.basename(position.file) + ':' + (position.line + 1), description:fs.readFileSync(position.file, 'utf8').split(/\r?\n/)[position.line]?.trim(), position })), { title:'Origen HDL de la ruta' });
+            if (!choice) { return; }
+            location = choice.position;
+        }
+        if (request === this.sourceRequest && this.projectPath === project.projectPath && this.analysis === result && this.signature === this.fingerprint(loadProject(project.projectPath))) { await this.revealSource(location); }
+    }
+
+    private async revealSource(location: SourceLocation): Promise<void> {
+        const request = ++this.sourceRequest;
+        const document = await vscode.workspace.openTextDocument(vscode.Uri.file(location.file));
+        if (request !== this.sourceRequest) { return; }
+        const start = document.validatePosition(new vscode.Position(location.line, location.column));
+        const end = document.validatePosition(new vscode.Position(location.endLine, location.endColumn));
+        const range = new vscode.Range(start, end.isBefore(start) ? start : end);
+        const editor = await vscode.window.showTextDocument(document, { viewColumn: vscode.ViewColumn.One, preserveFocus: true, preview: false, selection: range });
+        if (request !== this.sourceRequest) { return; }
+        if (typeof vscode.window.createTextEditorDecorationType === 'function') {
+            this.sourceDecoration ??= vscode.window.createTextEditorDecorationType({
+                isWholeLine: true, backgroundColor: new vscode.ThemeColor('editor.rangeHighlightBackground')
+            });
+            this.sourceEditor?.setDecorations(this.sourceDecoration, []);
+            editor.setDecorations(this.sourceDecoration, [range]);
+            this.sourceEditor = editor;
+        }
+        editor.selection = new vscode.Selection(range.start, range.start);
+        editor.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+        this.panel?.reveal(vscode.ViewColumn.Two, true);
+    }
+
+    private clearSource(): void {
+        this.sourceRequest++;
+        if (this.sourceDecoration) { this.sourceEditor?.setDecorations(this.sourceDecoration, []); }
+        this.sourceEditor = undefined;
+    }
+
+    private async focusProjects(): Promise<void> {
+        await vscode.commands.executeCommand('workbench.view.extension.fpgaedu-explorer');
+        await vscode.commands.executeCommand('fpgaedu.projects.focus');
+    }
+
+    private async addProject(): Promise<void> {
+        if (this.choosingProject) { return; }
+        if (this.busy) { throw new Error('Espera a que termine la operación antes de cambiar de proyecto.'); }
+        this.choosingProject = true;
+        try {
+            const actions: (vscode.QuickPickItem & { action: 'empty' | 'example' | 'open' })[] = [
+                { label: '$(new-file) Crear proyecto vacío', description: 'Configuración y pines', action: 'empty' },
+                { label: '$(beaker) Crear proyecto de ejemplo', description: 'RTL, FSM y testbench', action: 'example' },
+                { label: '$(folder-opened) Abrir proyecto existente', description: '.lushay.json', action: 'open' }
+            ];
+            const choice = await vscode.window.showQuickPick(actions, { title: 'Añadir proyecto HDL', placeHolder: 'Elige cómo empezar' });
+            if (!choice) { return; }
+            if (choice.action === 'open') { await this.choose(); return; }
+
+            const languages: (vscode.QuickPickItem & { language: Language })[] = [
+                { label: 'VHDL', language: 'vhdl' },
+                { label: 'Verilog', language: 'verilog' },
+                { label: 'SystemVerilog', language: 'systemverilog' }
+            ];
+            const language = await vscode.window.showQuickPick(languages, { title: 'Lenguaje del proyecto', placeHolder: 'Selecciona el lenguaje de Sources' });
+            if (!language) { return; }
+            const board = await vscode.window.showQuickPick(
+                boards.map(item => ({ label: item.label, description: item.family + ' · ' + item.frequency + ' MHz', id: item.id })),
+                { title: 'Placa del proyecto', placeHolder: 'Busca una placa' }
+            );
+            if (!board) { return; }
+            const previousParent = this.context.workspaceState.get<string>('fpgaedu.projectParent');
+            const defaultUri = previousParent && fs.existsSync(previousParent)
+                ? vscode.Uri.file(previousParent) : vscode.workspace.workspaceFolders?.[0]?.uri;
+            const [folder] = await vscode.window.showOpenDialog({
+                title: 'Carpeta donde crear el proyecto', openLabel: 'Elegir carpeta',
+                defaultUri, canSelectFiles: false, canSelectFolders: true, canSelectMany: false
+            }) || [];
+            if (!folder) { return; }
+            const name = await vscode.window.showInputBox({
+                title: 'Nombre del proyecto HDL', placeHolder: 'p. ej., registro_4bits',
+                prompt: 'Se creará una carpeta nueva dentro de ' + folder.fsPath,
+                validateInput: value => projectNameError(folder.fsPath, value.trim())
+            });
+            if (name === undefined) { return; }
+            if (this.busy) { throw new Error('Espera a que termine la operación antes de crear un proyecto.'); }
+            const file = createProject(folder.fsPath, name.trim(), language.language, board.id, choice.action, this.searchTools());
+            await this.useProject(file, false);
+            await this.context.workspaceState.update('fpgaedu.projectParent', folder.fsPath);
+            await this.focusProjects();
+        } finally { this.choosingProject = false; }
+    }
+
+    private searchTools(): {mode:'path'|'bin';bin:string;overrides:Record<string,string>} {
+        const config=vscode.workspace.getConfiguration('lushay');
+        let local: HdlProject | undefined;try { if(this.projectPath) { local=loadProject(this.projectPath); } } catch { /* Tool settings remain available to repair a project. */ }
+        const search=local?.toolchain,bin=search?(search.mode==='bin'?path.resolve(local!.basePath,search.bin):''):resolveToolchainBinPath(config.get<string>('Toolchain.binPath'),config.get<string>('OssCadSuite.path'))||'';
+        return {mode:bin?'bin':'path',bin,overrides:Object.fromEntries(Object.entries(this.toolSettings).map(([tool,setting])=>[tool,search?.overrides?.[tool]??config.get<string>('Build.'+setting)??'']))};
+    }
+
+    private tools(): Tools {
+        const {bin,overrides}=this.searchTools(),executable=(tool:string)=>overrides[tool]?.trim()||(bin?path.join(bin,tool):tool);
+        return {yosys:executable('yosys'),ghdl:executable('ghdl'),iverilog:executable('iverilog'),vvp:executable('vvp'),env:bin?toolchainEnvironment(bin):{...process.env}};
+    }
+
+    private fingerprint(project: HdlProject): string {
+        const hash = createHash('sha256');
+        const raw = JSON.parse(fs.readFileSync(project.projectPath, 'utf8'));
+        for (const key of ['toolchain', 'simulation', 'testBenches', 'testbenchTop']) { delete raw[key]; }
+        hash.update(project.projectPath);hash.update(JSON.stringify(raw));
+        for (const file of project.includedFilePaths) { hash.update(file); hash.update(fs.readFileSync(file)); }
+        return hash.digest('hex');
+    }
+
+    private buildFingerprint(project: HdlProject): string {
+        return createHash('sha256').update(this.fingerprint(project)).update(fs.readFileSync(project.constraintsFile)).update(JSON.stringify(this.explorerSnapshot().tools)).digest('hex');
+    }
+
+    private testbenchFingerprint(project: HdlProject, design = this.fingerprint(project)): string {
+        return JSON.stringify([design, project.simulation, project.testBenches]);
+    }
+
+    private invalidateInteractive(): void {
+        const session = this.interactive?.bench;
+        this.interactive = undefined; this.interactiveSignature = '';
+        this.waveFiles.delete('interactive');
+        if (this.simulationUi?.mode === 'interactive') {
+            this.simulationUi = { ...this.simulationUi, prepared: false };
+        }
+        this.post({ type: 'interactiveInvalidated', session });
+    }
+
+    private invalidateBuild(): void {
+        if (!this.built || !this.projectPath) { return; }
+        try { if (this.built.signature === this.buildFingerprint(loadProject(this.projectPath))) { return; } } catch { /* Missing or invalid files make the previous build stale. */ }
+        this.built = undefined;
+        this.post({ type: 'buildState', status: 'stale' });
+    }
+
+    private autoEnabled(file: string): boolean {
+        return this.context.workspaceState.get<boolean>('fpgaedu.autoAnalyze.' + file, true) !== false;
+    }
+
+    private async toggleAutoAnalyze(): Promise<void> {
+        await this.ensureProject();
+        const file = this.projectPath;
+        if (!file) { return; }
+        const enabled = !this.autoEnabled(file);
+        await this.context.workspaceState.update('fpgaedu.autoAnalyze.' + file, enabled);
+        if (this.projectPath !== file) { return; }
+        void vscode.commands.executeCommand('setContext', 'fpgaedu.autoAnalyze', enabled);
+        if (typeof vscode.window.setStatusBarMessage === 'function') {
+            vscode.window.setStatusBarMessage(enabled ? 'Análisis al guardar activado' : 'Análisis al guardar desactivado', 3000);
+        }
+        this.lastAutomaticSignature = undefined;
+        if (enabled) { this.queueAnalysis(file); }
+        else {
+            this.pendingAnalysis = undefined;
+            if (this.autoTimer) { clearTimeout(this.autoTimer); this.autoTimer = undefined; }
+            this.automatic?.cancel.cancel();
+            if (this.cached.get('rtlStatus')?.stale) { this.rtlStatus('stale'); }
+        }
+    }
+
+    private documentSaved(file: string): void {
+        if (file === this.chosenTestbench?.file) {
+            this.waveFiles.delete('testbench'); this.post({ type: 'testbenchInvalidated' });
+        }
+        if (!this.projectPath) { return; }
+        try {
+            const project = loadProject(this.projectPath);
+            const source = project.includedFilePaths.includes(file);
+            if (!source && file !== project.constraintsFile && file !== project.projectPath) { return; }
+            this.invalidateBuild();
+            if (!source && file !== project.projectPath) { return; }
+            const signature = this.fingerprint(project);
+            if (this.analysis && this.signature !== signature) { this.clearSource(); this.rtlStatus('stale'); }
+            if (this.interactive && this.interactiveSignature !== signature) { this.invalidateInteractive(); }
+            if (this.waveFiles.has('testbench') && this.testbenchDesignSignature !== this.testbenchFingerprint(project, signature)) {
+                this.waveFiles.delete('testbench'); this.post({ type: 'testbenchInvalidated' });
+            }
+            if (!this.analysis || !source) { this.sendProject(); }
+            if (source && project.top && this.signature !== signature && this.autoEnabled(project.projectPath)) { this.queueAnalysis(project.projectPath); }
+        } catch (error) {
+            if (file === this.projectPath) { this.invalidateBuild(); this.rtlStatus('error'); this.log(String(error)); }
+        }
+    }
+
+    private rtlStatus(status: 'running' | 'stale' | 'error' | 'fresh' | 'interface'): void {
+        this.post({ type: 'rtlStatus', status, stale: status !== 'fresh' && status !== 'interface' && !!this.analysis });
+    }
+
+    private removeAutoDirectory(directory?: string): void {
+        if (directory) { fs.rm(directory, { recursive: true, force: true }, error => { if (error) { this.log(String(error)); } }); }
+    }
+
+    private resetAutomatic(): void {
+        if (this.autoTimer) { clearTimeout(this.autoTimer); this.autoTimer = undefined; }
+        this.pendingAnalysis = undefined;
+        this.lastAutomaticSignature = undefined;
+        this.automatic?.cancel.cancel();
+        this.removeAutoDirectory(this.autoDirectory);
+        this.autoDirectory = undefined;
+    }
+
+    private queueAnalysis(projectPath: string): void {
+        if (this.autoTimer) { clearTimeout(this.autoTimer); }
+        this.pendingAnalysis = projectPath;
+        this.autoTimer = setTimeout(() => { this.autoTimer = undefined; this.startAutomatic(); }, 180);
+    }
+
+    private startAutomatic(): void {
+        const file = this.pendingAnalysis;
+        if (!file || this.busy || this.automatic || this.autoTimer) { return; }
+        this.pendingAnalysis = undefined;
+        if (file !== this.projectPath || !vscode.workspace.isTrusted || !this.autoEnabled(file)) { return; }
+        const task = { project: file, cancel: new Cancellation(), done: Promise.resolve() };
+        this.automatic = task;
+        task.done = this.analyzeOnSave(file, task.cancel).finally(() => {
+            if (this.automatic === task) { this.automatic = undefined; }
+            this.startAutomatic();
+        });
+    }
+
+    private async analyzeOnSave(file: string, cancel: Cancellation): Promise<void> {
+        let directory: string | undefined;
+        try {
+            const project = loadProject(file), signature = this.fingerprint(project);
+            if (this.signature === signature || this.lastAutomaticSignature === signature) { return; }
+            const top = findProjectTop(declaredUnits(project), project.top);
+            if (!top) { return; }
+            if (project.language === 'vhdl' && !top.implementation) {
+                if (!this.analysis) { this.rtlStatus('interface'); }
+                return;
+            }
+            this.lastAutomaticSignature = signature;
+            this.rtlStatus('running');
+            this.log('Analizar al guardar · ' + project.top);
+            directory = fs.mkdtempSync(path.join(os.tmpdir(), 'fpgaedu-analysis-'));
+            const result = await analyze(project, this.tools(), this.log, cancel, directory);
+            if (cancel.cancelled || this.projectPath !== file || signature !== this.fingerprint(loadProject(file))) { return; }
+            const previous = this.cached.get('schematic');
+            const module = result.modules.some(item => item.name === previous?.module) ? previous.module : result.top;
+            const view: RtlView = previous?.view || (this.panels.has('schematic') ? 'logic' : 'interface');
+            const diagram = await this.makeDiagram(project, result, module, view);
+            if (cancel.cancelled || this.projectPath !== file || signature !== this.fingerprint(loadProject(file))) { return; }
+            this.publishAnalysis(result, signature, diagram, previous?.module === module && previous?.view === view, directory);
+            directory = undefined;
+        } catch (error) {
+            if (!cancel.cancelled && this.projectPath === file) { this.log(String(error)); this.rtlStatus('error'); }
+        } finally {
+            this.removeAutoDirectory(directory);
+        }
+    }
+
+    private async makeDiagram(project: HdlProject, result: Analysis, module: string, view: RtlView): Promise<any> {
+        if (view === 'interface') { return interfacePreview(project, result, module); }
+        if (view === 'gates' && !hasGateView(result, module)) { view = 'logic'; }
+        return { module, view, svg: await schematic(result, module, view), cells: describeCells(project, result, module, view) };
+    }
+
+    private publishAnalysis(result: Analysis, signature: string, diagram: any, preserveView = false, directory?: string): void {
+        this.removeAutoDirectory(this.autoDirectory);
+        this.autoDirectory = directory;
+        this.analysis = result; this.signature = signature;
+        this.clearSource();
+        this.diagramRequest++;
+        this.post({ type: 'analysis', preserveView, result: { ...result, sourceSignature: signature, netlist: undefined, diagramNetlist: undefined } });
+        if (diagram) { this.post({ type: 'schematic', ...diagram, preserveView }); }
+        this.rtlStatus('fresh');
+    }
+
+    private async showModule(requested: unknown, representation: unknown): Promise<void> {
+        if (!this.projectPath) { return; }
+        const project = loadProject(this.projectPath), result = this.analysis;
+        const module = typeof requested === 'string' ? requested : result?.top || project.top;
+        const view: RtlView = representation === 'interface' || representation === 'gates' || representation === 'compact' ? representation : 'logic';
+        const request = ++this.diagramRequest;
+        const current = result && this.signature === this.fingerprint(project);
+        if (view === 'interface' && !current) {
+            const preview = interfacePreview(project, undefined, module);
+            if (preview) { this.post({ type: 'schematic', ...preview }); }
+            return;
+        }
+        if (!current) { this.rtlStatus('stale'); return; }
+        const diagram = await this.makeDiagram(project, result, module, view);
+        if (diagram && this.diagramRequest === request && this.projectPath === project.projectPath && this.analysis === result && this.signature === this.fingerprint(loadProject(project.projectPath))) {
+            this.post({ type: 'schematic', ...diagram });
+        }
+    }
+
+    private loader(): { file: string; env: NodeJS.ProcessEnv } {
+        const {bin,overrides}=this.searchTools();
+        return {file:overrides.openFPGALoader?.trim()||(bin?path.join(bin,'openFPGALoader'):'openFPGALoader'),env:toolchainEnvironment(bin)};
+    }
+
+    private showOperation(text: string, done = false): void {
+        if (typeof vscode.window.createStatusBarItem !== 'function') { return; }
+        if (this.statusTimer) { clearTimeout(this.statusTimer); }
+        if (!this.operationStatus) {
+            this.operationStatus = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 40);
+            this.operationStatus.command = 'fpgaedu.hdl.logs';
+            this.operationStatus.tooltip = 'Abrir Output · FPGAeduDesign';
+        }
+        this.operationStatus.text = text;
+        this.operationStatus.show();
+        if (done) { this.statusTimer = setTimeout(() => this.operationStatus?.hide(), 9000); }
+    }
+
+    private async action(type: string, _module?: string, options?: any): Promise<void> {
+        if (this.busy) { return; }
+        if (!vscode.workspace.isTrusted) { throw new Error('Activa la confianza del espacio de trabajo de VS Code para ejecutar herramientas HDL.'); }
+        if (type !== 'tools' && !this.projectPath) { throw new Error('Crea o abre un proyecto .lushay.json.'); }
+        this.busy = true; this.cancellation = new Cancellation(); this.post({ type: 'busy', value: true, action: type });
+        const hardware = ['build', 'program', 'detect'].includes(type);
+        const task = this.automatic;
+        try {
+            if (task) {
+                if (type !== 'analyze') { this.pendingAnalysis ??= task.project; }
+                this.lastAutomaticSignature = undefined;
+                task.cancel.cancel();
+                await task.done;
+            }
+            if (type !== 'interactiveRun' && !await vscode.workspace.saveAll(false)) { throw new Error('No se pudieron guardar los archivos antes de ejecutar.'); }
+            const tools = this.tools();
+            if (type === 'tools') {
+                const checks = [];
+                for (const [tool, args] of [['yosys', ['-V']], ['ghdl', ['--version']], ['iverilog', ['-V']], ['vvp', ['-V']]] as [keyof Pick<Tools, 'yosys' | 'ghdl' | 'iverilog' | 'vvp'>, string[]][]) {
+                    try { const result = await execute(tools[tool], args, vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || this.context.extensionPath, tools.env, this.log, this.cancellation); checks.push(`${tool}: ${(result.stdout || result.stderr).trim().split('\n')[0]}`); }
+                    catch (error) { if (this.cancellation.cancelled) { throw error; } checks.push(`${tool}: ${String(error)}`); }
+                }
+                this.post({ type: 'notice', text: checks.join('\n') }); return;
+            }
+            let project = loadProject(this.projectPath!);
+            if (['analyze','build'].includes(type)) {
+                const units=declaredUnits(project);
+                if(!units.length) { throw new Error('Crea o añade una entidad/módulo en Sources antes de analizar o implementar.'); }
+                if(!findProjectTop(units,project.top)) {
+                    const choice=units.length===1?units[0]:await vscode.window.showQuickPick(units.map(unit=>({label:unit.name,description:path.basename(unit.source.file),unit})),{title:'Elige el Top antes de continuar'}).then(pick=>pick?.unit);
+                    if(!choice) { this.post({type:'notice',text:'Operación cancelada: selecciona Top en el árbol del proyecto.'});return; }
+                    setProjectTop(project,choice.name);project=loadProject(project.projectPath);this.post({type:'notice',text:'Top actualizado: '+choice.name});
+                }
+            }
+            this.select(project);
+            if (type !== 'interactiveRun') { this.sendProject(); }
+            if (type === 'analyze') {
+                const declaration = findProjectTop(declaredUnits(project), project.top);
+                if (project.language === 'vhdl' && declaration && !declaration.implementation) {
+                    this.post({ type: 'schematic', ...interfacePreview(project) });
+                    this.rtlStatus('interface');
+                    await this.openView('schematic');
+                    return;
+                }
+                const signature = this.fingerprint(project);
+                this.lastAutomaticSignature = signature;
+                this.rtlStatus('running');
+                const result = await analyze(project, tools, this.log, this.cancellation);
+                const diagram = options?.openLogic
+                    ? await this.makeDiagram(project, result, result.top, 'logic')
+                    : interfacePreview(project, result, result.top);
+                if (signature !== this.fingerprint(project)) { throw new Error('Las fuentes cambiaron durante el analisis. Vuelve a analizar.'); }
+                this.publishAnalysis(result, signature, diagram);
+                const fsmKey = project.projectPath + ':' + project.top;
+                const directFsm = !this.panels.has('fsm') && this.autoOpenedFsmFor !== fsmKey && result.fsms.length === 1 && result.fsms[0].module === result.top;
+                if (directFsm) { this.autoOpenedFsmFor = fsmKey; }
+                await this.openView(directFsm ? 'fsm' : 'schematic');
+            } else if (type === 'interactivePrepare') {
+                this.interactive = undefined;
+                const signature = this.fingerprint(project);
+                const session = await prepareInteractive(project, options.target || project.top, tools, this.log, this.cancellation);
+                if (signature !== this.fingerprint(project)) { throw new Error('Las fuentes cambiaron. Prepara de nuevo el módulo.'); }
+                this.interactive = session; this.interactiveSignature = signature;
+                let stimuli = defaultStimuli(session), restored = false;
+                try { const saved = JSON.parse(fs.readFileSync(path.join(project.basePath, '.fpgaedu_hdl', 'interactive-inputs.json'), 'utf8')); if (saved.target === session.target) { stimuli = validateStimuli(session, saved); restored = true; } } catch { /* New or incompatible sessions start from visible defaults. */ }
+                if ([16, 32, 64, 128, 256, 512].includes(options?.steps) && Number.isInteger(options?.stepNs) && options.stepNs >= 1 && options.stepNs <= 1000000) {
+                    if (!restored) { stimuli = defaultStimuli(session, options.steps, options.stepNs); }
+                    for (const values of Object.values(stimuli.inputs)) { while (values.length < options.steps) { values.push(values[values.length - 1]); } values.length = options.steps; }
+                    stimuli.steps = options.steps; stimuli.stepNs = options.stepNs;
+                }
+                this.post({ type: 'interactiveReady', target: session.target, session: session.bench, ports: session.ports, ...stimuli });
+            } else if (type === 'interactiveRun') {
+                if (this.interactive && (options.target !== this.interactive.target || options.session && options.session !== this.interactive.bench)) { return; }
+                if (!this.interactive || this.interactiveSignature !== this.fingerprint(project)) { this.invalidateInteractive(); return; }
+                const signature = this.interactiveSignature;
+                const result = await runInteractive(project, this.interactive, options, tools, this.log, this.cancellation);
+                if (signature !== this.interactiveSignature || signature !== this.fingerprint(loadProject(project.projectPath))) {
+                    if (this.interactive) { this.invalidateInteractive(); }
+                    return;
+                }
+                this.waveFiles.set('interactive', result.waveFile);
+                this.post({ type: 'simulation', ...result, output: undefined });
+            } else if (type === 'simulate') {
+                const selected = this.chosenTestbench;
+                const simulationProject = selected ? { ...project, testBenches: [...new Set([...(Array.isArray(project.testBenches) ? project.testBenches : []), selected.file])], simulation: { ...project.simulation, top: selected.top } } : project;
+                const signature = this.testbenchFingerprint(project);
+                const testbenchSignature = () => createHash('sha256').update((simulationProject.testBenches as string[]).map(file => fs.readFileSync(file).toString('base64')).join('|')).digest('hex');
+                const savedTestbenchSignature = testbenchSignature();
+                const result = await simulate(simulationProject, tools, this.log, this.cancellation);
+                if (signature !== this.testbenchFingerprint(loadProject(project.projectPath)) || savedTestbenchSignature !== testbenchSignature()) { throw new Error('Las fuentes o el testbench cambiaron durante la simulación. Vuelve a ejecutarlo.'); }
+                this.waveFiles.set('testbench', result.waveFile);
+                this.testbenchDesignSignature = signature;
+                this.post({ type: 'simulation', mode: 'testbench', ...result, output: undefined });
+            } else if (type === 'report') {
+                if (!this.analysis || this.signature !== this.fingerprint(project)) { throw new Error('Analiza las fuentes actuales antes de abrir el informe.'); }
+                await vscode.commands.executeCommand('markdown.showPreview', vscode.Uri.file(path.join(this.analysis.directory, 'informe.md')));
+            } else if (type === 'build') {
+                this.output.show(true);
+                this.showOperation('$(sync~spin) Generando bitstream');
+                this.built = undefined;
+                const signature = this.buildFingerprint(project);
+                const files = await this.build(project);
+                if (signature !== this.buildFingerprint(project)) { throw new Error('Las fuentes, pines o herramientas cambiaron durante la implementación. Genera de nuevo.'); }
+                this.built = { signature, files: files.map(file => ({ file: path.resolve(project.basePath, file), digest: createHash('sha256').update(fs.readFileSync(path.resolve(project.basePath, file))).digest('hex') })) };
+                this.post({ type: 'buildState', status: 'complete', files: this.built.files.map(item => path.basename(item.file)) });
+                this.showOperation('$(check) Bitstream listo', true);
+                return;
+            } else if (type === 'detect' || type === 'program') {
+                const loader = this.loader();
+                const args = ['-b', project.board];
+                if (type === 'detect') { args.push('--detect'); }
+                else {
+                    if (!['ram', 'flash'].includes(options?.mode)) { throw new Error('Selecciona RAM o Flash.'); }
+                    if (!this.built || this.built.signature !== this.buildFingerprint(project) || !this.built.files.length || this.built.files.some(item => !fs.existsSync(item.file) || createHash('sha256').update(fs.readFileSync(item.file)).digest('hex') !== item.digest)) { throw new Error('Genera un bitstream con las fuentes, pines y herramientas actuales antes de programar.'); }
+                    args.push(this.built.files[0].file, '-v'); if (options.mode === 'flash') { args.push('-f'); }
+                }
+                this.output.show(true);
+                const destination = options?.mode === 'flash' ? 'Flash' : 'SRAM';
+                const headline = type === 'detect' ? 'Detectando FPGA' : 'Programando FPGA · ' + destination;
+                this.showOperation('$(sync~spin) ' + headline);
+                const progress = programmingProgress(percent => this.showOperation(percent === 100
+                    ? '$(sync~spin) FPGA · 100 % escrito · Finalizando'
+                    : '$(sync~spin) ' + headline + ' · ' + percent + ' %'));
+                await execute(loader.file, args, project.basePath, loader.env, chunk => { this.log(chunk); if (type === 'program') { progress(chunk); } }, this.cancellation);
+                this.showOperation(type === 'detect' ? '$(check) FPGA detectada' : '$(check) FPGA programada · ' + destination, true);
+                return;
+            }
+        } catch (error) {
+            const cancelled = this.cancellation?.cancelled;
+            const summary = cancelled ? 'Operación cancelada' : (error instanceof Error ? error.message : String(error)).split(/\r?\n/)[0].slice(0, 180);
+            if (type === 'build') { this.post({ type: 'buildState', status: 'error', files: [] }); }
+            this.log(String(error));
+            if (type === 'analyze') { this.rtlStatus(cancelled ? 'stale' : 'error'); }
+            else if (hardware) { this.output.show(true); this.showOperation((cancelled ? '$(circle-slash) ' : '$(error) ') + summary, true); }
+            else { this.post({ type: 'error', text: summary, action: type, revision: options?.revision }); }
+            if (type === 'analyze' && !this.panels.get('schematic')?.visible && !this.panels.get('fsm')?.visible && !cancelled) {
+                this.showOperation('$(error) Error de análisis RTL', true);
+            }
+        } finally {
+            this.busy = false; this.cancellation = undefined;
+            this.post({ type: 'busy', value: false }); this.startAutomatic();
+        }
+    }
+
+    private async build(project: HdlProject): Promise<string[]> {
+        const {bin,overrides}=this.searchTools();
+        ToolchainStage.initialize(bin || '', { logToBoth: this.log, logToRaw: this.log, logToSummary: () => {}, writeToBoth: this.log }, '', overrides);
+        let previous: ToolchainStage | undefined;
+        const stages = getStagesForOption(project, CommandOption.BUILD_ONLY, 'open-source');
+        for (const [index, stageClass] of stages.entries()) {
+            if (this.cancellation?.cancelled) { throw new Error('Operacion cancelada.'); }
+            const stage = new stageClass(project);
+            const step = /check/i.test(stageClass.name) ? 'Validar pines' : /yosys/i.test(stageClass.name) ? 'Síntesis' : /nextpnr/i.test(stageClass.name) ? 'Colocar y enrutar' : 'Empaquetar bitstream';
+            this.post({ type: 'buildState', status: 'running', files: [] });
+            this.showOperation('$(sync~spin) ' + step + ' · ' + (index + 1) + '/' + stages.length);
+            const unsubscribe = this.cancellation?.subscribe(() => stage.cancel());
+            const timer = setTimeout(() => stage.cancel(), 300000);
+            let code;
+            try { code = await stage.runProg(previous); }
+            finally { clearTimeout(timer); unsubscribe?.(); }
+            if (this.cancellation?.cancelled) { throw new Error('Operacion cancelada.'); }
+            if (code !== 0) { throw new Error(`La etapa ${stageClass.name} fallo (${code}). Abre Registro.`); }
+            previous = stage;
+        }
+        const files = previous?.getFilesCreated() || [];
+        if (!files.length || files.some(file => !fs.existsSync(path.resolve(project.basePath, file)))) { throw new Error('La implementación no produjo un bitstream válido. Consulta Registro.'); }
+        this.log('Bitstream: ' + files.join(', '));
+        return files;
+    }
+}

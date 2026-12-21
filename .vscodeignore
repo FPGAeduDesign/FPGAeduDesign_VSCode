@@ -9,3 +9,13 @@ vsc-extension-quickstart.md
 **/.eslintrc.json
 **/*.map
 **/*.ts
+.github/**
+tests/**
+scripts/**
+examples/**
+config-examples/**
+VERIFICACION/**
+package-lock.json
+GUIA_GITHUB_Y_MSYS2.md
+
+dist/**

@@ -1,0 +1,14 @@
+{
+  "name": "RTL compacto · systemverilog",
+  "language": "systemverilog",
+  "board": "tangnano9k",
+  "top": "top",
+  "includedFiles": [
+    "top.sv"
+  ],
+  "testBenches": [],
+  "simulation": {
+    "top": "",
+    "stopTime": "300ns"
+  }
+}

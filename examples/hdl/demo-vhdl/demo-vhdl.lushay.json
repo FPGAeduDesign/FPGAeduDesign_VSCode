@@ -1,0 +1,23 @@
+{
+  "name": "demo-vhdl",
+  "language": "vhdl",
+  "board": "tangnano9k",
+  "top": "demo_top",
+  "includedFiles": [
+    "controller.vhd",
+    "demo_top.vhd"
+  ],
+  "constraintsFile": "pins.cst",
+  "programMode": "ram",
+  "testBenches": [
+    "demo_tb.vhd"
+  ],
+  "ghdlOptions": [
+    "--std=08"
+  ],
+  "vhdlFrontend": "auto",
+  "simulation": {
+    "top": "demo_tb",
+    "stopTime": "300ns"
+  }
+}

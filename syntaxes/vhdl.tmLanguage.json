@@ -1,0 +1,41 @@
+{
+  "name": "VHDL",
+  "scopeName": "source.vhdl",
+  "patterns": [
+    {
+      "name": "comment.line.double-dash.vhdl",
+      "match": "--.*$"
+    },
+    {
+      "name": "string.quoted.double.vhdl",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "match": "\"\"",
+          "name": "constant.character.escape.vhdl"
+        }
+      ]
+    },
+    {
+      "name": "constant.character.vhdl",
+      "match": "'(?i:[01uxzwlh-])'"
+    },
+    {
+      "name": "keyword.control.vhdl",
+      "match": "(?i:\\b(?:library|use|entity|is|port|generic|map|architecture|of|begin|end|signal|variable|constant|type|subtype|array|record|process|function|procedure|package|body|component|configuration|generate|if|then|elsif|else|case|when|others|loop|for|while|in|out|inout|buffer|to|downto|range|return|wait|until|after|report|assert|severity|with|select|all|null)\\b)"
+    },
+    {
+      "name": "keyword.operator.vhdl",
+      "match": "(?i:\\b(?:and|or|xor|not|nand|nor|xnor|mod|rem|sll|srl|sla|sra|rol|ror)\\b)|<=|:=|=>|/=|[+*=<>-]"
+    },
+    {
+      "name": "support.type.vhdl",
+      "match": "(?i:\\b(?:std_logic|std_logic_vector|unsigned|signed|integer|natural|positive|boolean|bit|bit_vector|time)\\b)"
+    },
+    {
+      "name": "constant.numeric.vhdl",
+      "match": "\\b\\d[\\da-fA-F_#.]*(?:ns|us|ms|ps|fs)?\\b"
+    }
+  ]
+}

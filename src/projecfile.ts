@@ -2,6 +2,8 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
 import { boardToToolchain, ToolchainProject } from './utils/device-info';
+import { isSynthesisFile } from './utils/yosys-command';
+import { loadProject } from './hdl/model';
 
 export interface ProjectFile {
     name: string;
@@ -25,6 +27,11 @@ export interface ProjectFile {
     externalFlashFilePath: string;
     testBenchPath: string;
     skipCstChecking: boolean;
+    ghdlOptions?: string[];
+    ghdlPlugin?: string;
+    language?: 'vhdl' | 'verilog' | 'systemverilog';
+    vhdlFrontend?: 'auto' | 'plugin' | 'builtin' | 'synth';
+    simulation?: { top: string; stopTime: string };
 }
 
 export interface Logger {
@@ -101,6 +108,7 @@ export async function parseProjectFile(logger?: Logger, selectedProject?: string
             logger?.logToBoth('    Error: Not able to parse project file');
             return;
         }
+        if (projectFile.language) { return loadProject(projectFilePath); }
 
         projectFile.fileName = projectFileName;
         projectFile.basePath = path.dirname(projectFilePath);
@@ -227,8 +235,8 @@ async function expandProjectFile(projectFile: ProjectFile): Promise<ProjectFile>
 
     const basePathRelativetoProject = path.relative(workspaceFolder, projectFile.basePath);
     projectFile.includedFilePaths = ((projectFile.includedFiles === 'all') ? 
-        (await vscode.workspace.findFiles(path.join(basePathRelativetoProject, '**', '*.v')))
-        .map((file) => file.fsPath).filter((filePath) => !filePath.endsWith('_tb.v')) :
+        (await vscode.workspace.findFiles(path.join(basePathRelativetoProject, '**', '*.{v,sv,vhd,vhdl,V,SV,VHD,VHDL}')))
+        .map((file) => file.fsPath).filter(file => isSynthesisFile(file) && !/[\\/](?:node_modules|build|out|dist|\.fpgaedu_hdl)[\\/]/.test(file)).sort() :
         projectFile.includedFiles.map((fileName: string) => {
             if (path.isAbsolute(fileName)) {
                 return fileName;
@@ -238,8 +246,8 @@ async function expandProjectFile(projectFile: ProjectFile): Promise<ProjectFile>
     );
 
     projectFile.testBenches = ((projectFile.testBenches === 'all') ?
-        (await vscode.workspace.findFiles(path.join(basePathRelativetoProject, '**', '*.v')))
-        .map((file) => file.fsPath).filter((filePath) => filePath.endsWith('_tb.v')) :
+        (await vscode.workspace.findFiles(path.join(basePathRelativetoProject, '**', '*.{v,sv,vhd,vhdl}')))
+        .map((file) => file.fsPath).filter((filePath) => /_tb\.(v|sv|vhd|vhdl)$/i.test(filePath)) :
         projectFile.testBenches.map((fileName: string) => {
             if (path.isAbsolute(fileName)) {
                 return fileName;

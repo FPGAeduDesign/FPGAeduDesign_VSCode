@@ -1,7 +1,11 @@
-import { spawnSync } from "child_process";
+import { editorIcon } from '../utils/editor-icons';
+import { prepareYosysCommand } from '../hdl/frontend';
+import { Cancellation, execute } from '../hdl/process';
 import path = require("path");
 import { workspace, Disposable as VSCodeDisposable, window as vsCodeWindow, commands, ExtensionContext, EventEmitter, CancellationToken, CustomDocumentBackup, Uri, ViewColumn, WebviewPanel, window, CustomDocument, CustomEditorProvider, CustomDocumentBackupContext, CustomDocumentContentChangeEvent, CustomDocumentEditEvent, CustomDocumentOpenContext, Event, Webview } from "vscode";
-import { parseProjectFile } from "../projecfile";
+import { parseProjectFile, ProjectFile } from "../projecfile";
+import { portsFromYosysLine, PreparedYosysCommand } from '../utils/yosys-command';
+import { toolchainEnvironment, resolveToolchainBinPath } from '../utils/toolchain-environment';
 
 export function disposeAll(disposables: VSCodeDisposable[]): void {
     while (disposables.length) {
@@ -285,8 +289,9 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
     private readonly _onDidChangeCustomDocument = new EventEmitter<CustomDocumentEditEvent<ConstraintsFileDocument>>();
     public readonly onDidChangeCustomDocument = this._onDidChangeCustomDocument.event;
 
-    saveCustomDocument(document: ConstraintsFileDocument, cancellation: CancellationToken): Thenable<void> {
-        return document.save(cancellation);
+    async saveCustomDocument(document: ConstraintsFileDocument, cancellation: CancellationToken): Promise<void> {
+        await document.save(cancellation);
+        await commands.executeCommand('fpgaedu.hdl.pinsSaved', document.uri.fsPath);
     }
     saveCustomDocumentAs(document: ConstraintsFileDocument, destination: Uri, cancellation: CancellationToken): Thenable<void> {
         return document.saveAs(destination, cancellation);
@@ -340,6 +345,7 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
         webviewPanel: WebviewPanel,
         _token: CancellationToken
     ): Promise<void> {
+        webviewPanel.iconPath = editorIcon(this._context.extensionUri, 'plug');
         // Add the webview to our internal set of active webviews
         this.webviews.add(document.uri, webviewPanel);
 
@@ -352,6 +358,8 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
         webviewPanel.webview.onDidReceiveMessage(e => this.onMessage(document, e));
         const selectedProject = ConstraintsEditor.getSelectedProject?.();
         const projectFile = await parseProjectFile(undefined, selectedProject?.path);
+        const portLookup = new Cancellation();
+        webviewPanel.onDidDispose(() => portLookup.cancel());
         // Wait for the webview to be properly ready before we init
         webviewPanel.webview.onDidReceiveMessage(e => {
             if (e.type === 'ready') {
@@ -361,7 +369,7 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
                         untitled: true,
                         editable: true,
                         uri: document.uri.toString(),
-                        board: projectFile?.board || 'tangnano9k'
+                        board: projectFile?.board || 'tangnano9k', boardLocked: Boolean(projectFile)
                     });
                 } else {
                     const editable = workspace.fs.isWritableFileSystem(document.uri.scheme);
@@ -370,11 +378,11 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
                         value: document.documentData,
                         editable,
                         uri: document.uri.toString(),
-                        board: projectFile?.board || 'tangnano9k'
+                        board: projectFile?.board || 'tangnano9k', boardLocked: Boolean(projectFile)
                     });
                 }
             } else if (e.type === 'getPorts') {
-                this.getPorts(webviewPanel);
+                void this.getPorts(webviewPanel, document.uri.fsPath, projectFile, portLookup);
             }
         });
     }
@@ -398,6 +406,9 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
             case 'edit':
                 document.makeEdit(message as ConstraintsFileEdit);
                 return;
+            case 'workbench':
+                void commands.executeCommand('fpgaedu.hdl.open');
+                return;
             case 'response':
                 {
                     const callback = this._callbacks.get(message.requestId);
@@ -407,47 +418,30 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
         }
     }
 
-    private async getPorts(webview: WebviewPanel) {
-        const ossCadPath = await ConstraintsEditor.getOssCadSuitePath?.();
-        if (!ossCadPath) {
-            return;
+    private async getPorts(webview: WebviewPanel, constraints: string, project: ProjectFile | undefined, cancel: Cancellation): Promise<void> {
+        let invocation: PreparedYosysCommand | undefined;
+        let ports: string[] = [];
+        try {
+            const cached = await commands.executeCommand<string[] | undefined>('fpgaedu.hdl.ports', constraints);
+            if (Array.isArray(cached)) { ports = cached; return; }
+            if (!workspace.isTrusted || !project || !project.top || path.normalize(constraints) !== path.resolve(project.basePath, project.constraintsFile)) { return; }
+            const config = workspace.getConfiguration('lushay');
+            const bin = resolveToolchainBinPath(config.get<string>('Toolchain.binPath'), config.get<string>('OssCadSuite.path')) || '';
+            const overrides = await ConstraintsEditor.getOverridePaths?.() || {};
+            const tool = (name: string) => overrides[name] || (bin ? path.join(bin, name) : name);
+            const env = toolchainEnvironment(bin);
+            invocation = await prepareYosysCommand(project, tool('yosys'), top => [`hierarchy -top ${top}`, `portlist ${top}`], {
+                ghdl: tool('ghdl'), env, cancel
+            });
+            const [file, ...args] = invocation.command;
+            const result = await execute(file, args, project.basePath, env, undefined, cancel, true, 30000);
+            ports = result.stdout.split('\n').flatMap(portsFromYosysLine);
+        } catch {
+            // The picker can still use manual assignments or a subsequent RTL result.
+        } finally {
+            invocation?.dispose();
+            if (!cancel.cancelled) { this.postMessage(webview, 'portResponse', { ports }); }
         }
-        const selectedProject = ConstraintsEditor.getSelectedProject?.();
-        const projectFile = await parseProjectFile(undefined, selectedProject?.path);
-        if (!projectFile) {
-            return;
-        }
-        const overrides = await ConstraintsEditor.getOverridePaths?.() || {};
-        const yosysPath = overrides['yosys'] || path.join(ossCadPath, 'yosys');
-        const ossRootPath = path.resolve(ossCadPath, '..');
-        const res = spawnSync(yosysPath,  ['-p', `read_verilog ${projectFile.includedFilePaths.join(' ')}; portlist ${projectFile.top || 'top'}`], {
-            env: {
-                PATH: [
-                    path.join(ossRootPath, 'bin'),
-                    path.join(ossRootPath, 'lib'),
-                    path.join(ossRootPath, 'py3bin'),
-                    process.env.PATH
-                ].join(process.platform === 'win32' ? ';' : ':')
-            },
-            cwd: projectFile.basePath
-        });
-        const ports: string[] = [];
-        const lines = res.stdout.toString().split('\n');
-        lines.forEach((line) => {
-            const portMatch = line.match(/(input|output|inout) \[([0-9]+):([0-9]+)\] ([^\n]+)/);
-            if (portMatch) {
-                const portSize = Math.abs((+portMatch[2]) - (+portMatch[3])) + 1;
-                if (portSize === 1) {
-                    ports.push(portMatch[4].trim());
-                } else {
-                    for (let i = 0; i < portSize; i += 1) {
-                        ports.push(`${portMatch[4].trim()}[${i}]`);
-                    }
-                }
-            }
-        })
-        this.postMessage(webview, 'portResponse', {ports})
-        
     }
 
     // public static render(extensionUri: Uri) {
@@ -500,7 +494,7 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
                     <script type="module" src="${toolkitUri}"></script>
                     <script type="module" src="${mainUri}"></script>
                     <link rel="stylesheet" href="${codiconsUri}">
-                    <title>Test</title>
+                    <title>FPGAeduDesign · Placa y pines</title>
                     <style>
                         section {
                             margin: 10px 0px;
@@ -677,11 +671,49 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
                         #port-outer-container {
                             margin-bottom: 10px;
                         }
+                        body {font-family:var(--vscode-font-family,system-ui);font-size:var(--vscode-font-size,13px);color:var(--vscode-foreground);background:var(--vscode-editor-background);}
+                        #popup,#port-popup,#board-popup {background:var(--vscode-editor-background);color:var(--vscode-foreground);border-color:var(--vscode-panel-border);max-width:calc(100% - 24px);box-sizing:border-box;max-height:calc(100% - 24px);overflow:auto;padding:16px;}
+                        #board-popup {position:fixed;}
+                        #board-scroll {max-width:100%;overflow:auto;margin:10px 0;}
+                        #table-split {gap:10px;}
+                        #panel-side {background:var(--vscode-sideBar-background);border-color:var(--vscode-panel-border)!important;}
+                        .pin-btn {font-family:var(--vscode-font-family);}
+                        #editor-container h1 {font-size:var(--vscode-font-size,13px);font-weight:500;display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+                        @media(max-width:650px){#table-split{flex-direction:column;overflow:auto;}#table-split>#panel-side{width:100%;max-height:none;border-left:0;padding-left:0;}#table-side{min-height:170px;flex-shrink:0;}#editor-container{left:10px;right:10px;}}
+
+                        body{margin:0;padding:10px;box-sizing:border-box;}#editor-container{position:static;max-height:none;height:auto;overflow:visible;margin:0;}#editor-container h1{font-weight:500;gap:10px;}
+                        #pins-workspace{display:grid;grid-template-columns:minmax(280px,1fr) minmax(330px,1.2fr);gap:16px;align-items:start;}
+                        #pins-workspace #table-split{display:flex;flex-direction:column;overflow:visible;min-width:0;grid-column:1;grid-row:1;}#pins-workspace #table-side{padding-right:0;}#pins-workspace #panel-side{width:100%;padding-left:0;border-left:0!important;border-top:1px solid var(--vscode-panel-border);}
+                        #table{max-height:260px;overflow:auto;}#table-title-section{flex-wrap:wrap;}#table-title-section h2{font-size:13px;font-weight:500;}
+                        #board-popup-container.board-inline{position:static;inset:auto;background:transparent;grid-column:2;grid-row:1;min-width:0;}
+                        .board-inline #board-popup{position:static;transform:none;max-width:none;max-height:none;width:100%;border:1px solid var(--vscode-panel-border);border-radius:4px;padding:12px;overflow:hidden;text-align:left;box-sizing:border-box;}
+                        .board-inline #board-popup h3{font-size:13px;font-weight:500;margin:0 0 8px;}.board-inline #board-popup p{color:var(--vscode-descriptionForeground);font-size:var(--vscode-font-size,13px);line-height:1.5;}
+                        .board-inline #board-scroll{width:100%;overflow:hidden;position:relative;}.board-inline #board-container{margin:0;transform-origin:top left;}.board-inline #board-container img{display:block;}
+                        #popup-container,#port-popup-container{position:fixed;z-index:50;}#popup,#port-popup{position:fixed;}
+                        @media(max-width:800px){#pins-workspace{grid-template-columns:minmax(0,1fr);}#board-popup-container.board-inline{grid-column:1;grid-row:1;}#pins-workspace #table-split{grid-column:1;grid-row:2;}.board-inline #board-popup{padding:8px;}}
+
+                        #constraints-table{width:100%;border-collapse:collapse;font:var(--vscode-font-size,13px) var(--vscode-font-family,system-ui);}#constraints-table th,#constraints-table td{padding:7px 10px;border-bottom:1px solid var(--vscode-panel-border);text-align:left;}#constraints-table th{font-size:11px;font-weight:600;color:var(--vscode-descriptionForeground);}#constraints-table td:first-child{font-family:var(--vscode-editor-font-family,monospace);}#constraints-table tbody tr{cursor:pointer;}#constraints-table tr.highlight{background:var(--vscode-list-activeSelectionBackground,var(--vscode-list-inactiveSelectionBackground));color:var(--vscode-list-activeSelectionForeground,var(--vscode-foreground));}#constraints-table td:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:-1px;}
+                        /* Native buttons share the image coordinate system; their x/y denote centers. */
+                        #pin-container{position:absolute;inset:0;pointer-events:none;}.pin-btn{position:absolute;width:15px;height:15px;min-width:0;min-height:0;padding:0;margin:0;transform:translate(-50%,-50%);box-sizing:border-box;border:1px solid transparent;border-radius:50%;background:transparent!important;color:#fff;pointer-events:auto;cursor:pointer;outline-offset:2px;}.pin-btn.used{background:#b64e42!important;border-color:#fff;}.pin-btn.selected,.pin-btn.used.selected{background:#19865b!important;border-color:#fff;}.pin-btn:hover{background:#1476b6!important;border-color:#fff;}.pin-btn:focus-visible{outline:2px solid #158ddd;}
+                        .board-inline #board-scroll{overflow:auto;max-height:420px;}.board-inline #board-stage{position:relative;flex:none;}.board-inline #board-container{position:absolute;top:0;left:0;margin:0;}.board-inline #board-container img{width:600px;max-width:none;}
+                        #pad-port-picker {display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0;}
+                        #pad-port-picker[hidden] {display:none;}
+                        #pad-port-picker select,#pad-port-picker button,.constraint-cell {
+                            border:1px solid var(--vscode-dropdown-border, transparent);border-radius:3px;padding:4px 7px;
+                            background:var(--vscode-dropdown-background);color:var(--vscode-dropdown-foreground);font:inherit;
+                        }
+                        #pad-port-picker button,.constraint-cell {cursor:pointer;}
+                        #pad-port-picker button:disabled {opacity:.55;cursor:default;}
+                        #pad-port-picker select {max-width:100%;}
+                        .constraint-cell {border-color:transparent;background:transparent;text-align:start;overflow-wrap:anywhere;}
+                        .constraint-cell:hover {background:var(--vscode-list-hoverBackground);}
+                        #pin-options>summary {cursor:pointer;color:var(--vscode-descriptionForeground);}
+                        .board-zoom{display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:var(--vscode-descriptionForeground);font-size:var(--vscode-font-size,13px);}.board-zoom button,.board-zoom select{font:inherit;color:var(--vscode-dropdown-foreground,var(--vscode-foreground));background:var(--vscode-dropdown-background,var(--vscode-sideBar-background));border:1px solid var(--vscode-dropdown-border,var(--vscode-panel-border));border-radius:3px;padding:4px 7px;cursor:pointer;}.board-zoom button:focus-visible,.board-zoom select:focus-visible{outline:1px solid var(--vscode-focusBorder);}.board-zoom button[aria-pressed=true]{border-color:var(--vscode-focusBorder);}.pin-key{display:flex;flex-wrap:wrap;gap:14px;margin:10px 0 0;color:var(--vscode-descriptionForeground);font-size:12px;}.pin-key span{display:flex;align-items:center;gap:5px;}.pin-key i{width:8px;height:8px;border-radius:50%;background:#b64e42;display:inline-block;}.pin-key .selected i{background:#19865b;}
                     </style>
                 </head>
                 <body>
                     <div id="editor-container">
-                        <h1>Constraints Editor 
+                        <h1><vscode-button id="back-workbench" appearance="icon" aria-label="Volver al Workbench"><span class="codicon codicon-arrow-left"></span></vscode-button> Placa y pines
                         <vscode-dropdown id="board-select" position="below">
                             <vscode-option>Tang Nano 9K</vscode-option>
                             <vscode-option>Tang Nano 20K</vscode-option>
@@ -692,46 +724,47 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
                             <vscode-option>iCEStick</vscode-option>
                             <vscode-option>Orange Crab</vscode-option>
                             <vscode-option>UPduino 3.1</vscode-option>
-                        </vscode-dropdown>
+                        </vscode-dropdown><span id="board-name" hidden></span>
                         </h1>
                         <div id="table-split">
                             <div id="table-side">
                                 <section id="table-title-section">
-                                    <h2>Constraints</h2>
-                                    <vscode-button id="show-templates" appearance="primary" aria-label="Add Constraint Templates">
-                                        Add From Template <span slot="start" class="codicon codicon-plus"></span>
+                                    <h2>Restricciones</h2>
+                                    <vscode-button id="show-templates" appearance="primary" aria-label="Añadir plantilla">
+                                        Añadir plantilla <span slot="start" class="codicon codicon-plus"></span>
                                     </vscode-button>
-                                    <vscode-button id="add-constraint" appearance="primary" aria-label="Add Constraint">
-                                        Add Constraint <span slot="start" class="codicon codicon-plus"></span>
+                                    <vscode-button id="add-constraint" appearance="primary" aria-label="Añadir señal">
+                                        Añadir señal <span slot="start" class="codicon codicon-plus"></span>
                                     </vscode-button>
                                 </section>
                                 <section id="table">
-                                    <p class="hide" id="no-constraints-msg">No Constraints in this file</p>
-                                    <vscode-data-grid generate-header="sticky" id="constraints-table" aria-label="Basic"></vscode-data-grid>
+                                    <p class="hide" id="no-constraints-msg">Sin asignaciones en este archivo</p>
+                                    <table id="constraints-table" aria-label="Asignaciones de pines" tabindex="0"></table>
                                 </section>
                             </div>
                             <div id="panel-side">
                                 <section id="edit-row">
+                                  <details id="pin-options"><summary>Opciones de la asignación</summary>
                                     <h3 id="edit-panel-title">
-                                        <span>Edit Constraint</span>
+                                        <span>Asignación seleccionada</span>
                                         <vscode-button id="remove-constraint" appearance="icon" aria-label="Remove Constraint">
                                             <span class="codicon codicon-trash"></span>
                                         </vscode-button>
                                     </h3>
-                                    <p id="no-constraint">Select Constraint to Edit</p>
+                                    <p id="no-constraint">Selecciona una asignación para editarla</p>
                                     <section class="hide" id="edit-window">
                                         <section>
-                                            <label>Port Name</label>
+                                            <label>Señal</label>
                                             <vscode-text-field id="edit-port-name"></vscode-text-field>
-                                            <vscode-link id="select-port" href="#">Select From Top Module</vscode-link>
+                                            <vscode-link id="select-port" href="#">Elegir puerto del top</vscode-link>
                                         </section>
                                         <section>
-                                            <label>Location</label>
+                                            <label>Pin</label>
                                             <vscode-text-field id="edit-port-location"></vscode-text-field>
-                                            <vscode-link id="select-pin" href="#">Select IO Pin</vscode-link>
+                                            <vscode-link id="select-pin" href="#">Seleccionar pin en la placa</vscode-link>
                                         </section>
                                         <section>
-                                            <label>Pull Mode:</label>
+                                            <label>Resistencias:</label>
                                             <vscode-dropdown id="pull-select" position="below">
                                                 <vscode-option>None</vscode-option>
                                                 <vscode-option>Pull Up</vscode-option>
@@ -739,7 +772,7 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
                                             </vscode-dropdown>
                                         </section>
                                         <section>
-                                            <label>Drive Power:</label>
+                                            <label>Corriente:</label>
                                             <vscode-dropdown id="drive-select" position="below">
                                                 <vscode-option>Unset</vscode-option>
                                                 <vscode-option>4ma</vscode-option>
@@ -842,24 +875,25 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
                                             </vscode-dropdown>
                                         </section>
                                     </section>
+                                  </details>
                                 </section>
                             </div>
                         </div>
                     </div>
                     <div class="hide" id="popup-container">
                         <div id="popup">
-                            <h3>Select Constraint Templates</h3>
+                            <h3>Plantillas de pines</h3>
                             <div id="template-options">
                                 
                             </div>
-                            <vscode-button id="add-constraint-templates">Add Constraints</vscode-button>
-                            <vscode-button appearance="secondary" id="cancel-templates">Cancel</vscode-button>
+                            <vscode-button id="add-constraint-templates">Añadir señales</vscode-button>
+                            <vscode-button appearance="secondary" id="cancel-templates">Cerrar</vscode-button>
                         </div>
                     </div>
                     <div class="hide" id="board-popup-container">
                         <div id="board-popup">
-                            <h3>Select Pin</h3>
-                            <div id="board-container">
+                            <h3>Placa interactiva</h3><div class="board-zoom"><button id="board-fit" type="button" title="Ajustar al ancho disponible sin ampliar" aria-pressed="true">Ajustar</button><select id="board-scale" aria-label="Escala de la placa"><option value="fit">Ajustado</option><option value="0.5">50 %</option><option value="0.75">75 %</option><option value="1">100 % · 1:1</option><option value="1.5">150 %</option><option value="2">200 %</option></select></div><p id="board-selection-hint" role="status">Selecciona una asignación y después un pin de la placa.</p>
+                            <div id="board-scroll"><div id="board-container">
                                 <img class="board-pic hide" id="tangnano20k-board" src="${boardImageTangNano20K}" />
                                 <img class="board-pic hide" id="tangnano9k-board" src="${boardImageTangNano9K}" />
                                 <img class="board-pic hide" id="tangnano4k-board" src="${boardImageTangNano4K}" />
@@ -870,20 +904,20 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
                                 <img class="board-pic hide" id="orangecrab-board" src="${boardImageOrangeCrab}" />
                                 <img class="board-pic hide" id="upduino31-board" src="${boardImageUPduino31}" />
                                 <div id="pin-container"></div>
-                            </div>
-                            <vscode-button appearance="secondary" id="cancel-board">Cancel</vscode-button>
+                            </div></div>
+                            <div class="pin-key" aria-label="Estado de los pines"><span class="selected"><i aria-hidden="true"></i>Seleccionado</span><span><i aria-hidden="true"></i>Asignado a otra señal</span></div><vscode-button appearance="secondary" id="cancel-board">Cerrar</vscode-button>
                         </div>
                     </div>
                     <div class="hide" id="port-popup-container">
                         <div id="port-popup">
-                            <h3>Select Port</h3>
+                            <h3>Seleccionar puerto</h3>
                             <div id="port-outer-container">
                                 <vscode-progress-ring id="port-loading" class="hide"></vscode-progress-ring>
                                 <div class="hide" id="port-container"></div>
                                 <div class="hide" id="no-ports">No Ports found, check your top module is defined and has no errors</div>
                             </div>
-                            <vscode-button appearance="primary" id="save-port-selection">Select Port</vscode-button>
-                            <vscode-button appearance="secondary" id="cancel-port">Cancel</vscode-button>
+                            <vscode-button appearance="primary" id="save-port-selection">Seleccionar puerto</vscode-button>
+                            <vscode-button appearance="secondary" id="cancel-port">Cerrar</vscode-button>
                         </div>
                     </div>
                 </body>

@@ -206,434 +206,339 @@ const TEMPLATES = {
 
 }
 
+// Pad centers at a board image width of 600 CSS pixels, shared by image and hitboxes.
 const pinLocations = {
-    'Tang Nano 9K': [
-        { x: 38, y: 33, pinNumber: 63 },
-        { x: 56, y: 33, pinNumber: 86 },
-        { x: 75, y: 33, pinNumber: 85 },
-        { x: 94, y: 33, pinNumber: 84 },
-        { x: 113, y: 33, pinNumber: 83 },
-        { x: 132, y: 33, pinNumber: 82 },
-        { x: 151, y: 33, pinNumber: 81 },
-        { x: 169, y: 33, pinNumber: 80 },
-        { x: 188, y: 33, pinNumber: 79 },
-        { x: 207, y: 33, pinNumber: 77 },
-        { x: 226, y: 33, pinNumber: 76 },
-        { x: 245, y: 33, pinNumber: 75 },
-        { x: 264, y: 33, pinNumber: 74 },
-        { x: 283, y: 33, pinNumber: 73 },
-        { x: 302, y: 33, pinNumber: 72 },
-        { x: 321, y: 33, pinNumber: 71 },
-        { x: 340, y: 33, pinNumber: 70 },
-        // { x: 359, y: 33, pinNumber: 38 },
-        { x: 377, y: 33, pinNumber: 48 },
-        { x: 396, y: 33, pinNumber: 49 },
-        { x: 415, y: 33, pinNumber: 31 },
-        { x: 434, y: 33, pinNumber: 32 },
-        // { x: 453, y: 33, pinNumber: 38 },
-        // { x: 472, y: 33, pinNumber: 38 },
-
-        { x: 38, y: 203, pinNumber: 38 },
-        { x: 56, y: 203, pinNumber: 37 },
-        { x: 75, y: 203, pinNumber: 36 },
-        { x: 94, y: 203, pinNumber: 39 },
-        { x: 113, y: 203, pinNumber: 25 },
-        { x: 132, y: 203, pinNumber: 26 },
-        { x: 151, y: 203, pinNumber: 27 },
-        { x: 169, y: 203, pinNumber: 28 },
-        { x: 188, y: 203, pinNumber: 29 },
-        { x: 207, y: 203, pinNumber: 30 },
-        { x: 226, y: 203, pinNumber: 33 },
-        { x: 245, y: 203, pinNumber: 34 },
-        { x: 264, y: 203, pinNumber: 40 },
-        { x: 283, y: 203, pinNumber: 35 },
-        { x: 302, y: 203, pinNumber: 41 },
-        { x: 321, y: 203, pinNumber: 42 },
-        { x: 340, y: 203, pinNumber: 51 },
-        { x: 359, y: 203, pinNumber: 53 },
-        { x: 377, y: 203, pinNumber: 54 },
-        { x: 396, y: 203, pinNumber: 55 },
-        { x: 415, y: 203, pinNumber: 56 },
-        { x: 434, y: 203, pinNumber: 57 },
-        { x: 453, y: 203, pinNumber: 68 },
-        { x: 472, y: 203, pinNumber: 69 }
+    "Tang Nano 9K": [
+        { x: 48.5, y: 43.5, pinNumber: 63 },
+        { x: 66.5, y: 43.5, pinNumber: 86 },
+        { x: 85.5, y: 43.5, pinNumber: 85 },
+        { x: 104.5, y: 43.5, pinNumber: 84 },
+        { x: 123.5, y: 43.5, pinNumber: 83 },
+        { x: 142.5, y: 43.5, pinNumber: 82 },
+        { x: 161.5, y: 43.5, pinNumber: 81 },
+        { x: 179.5, y: 43.5, pinNumber: 80 },
+        { x: 198.5, y: 43.5, pinNumber: 79 },
+        { x: 217.5, y: 43.5, pinNumber: 77 },
+        { x: 236.5, y: 43.5, pinNumber: 76 },
+        { x: 255.5, y: 43.5, pinNumber: 75 },
+        { x: 274.5, y: 43.5, pinNumber: 74 },
+        { x: 293.5, y: 43.5, pinNumber: 73 },
+        { x: 312.5, y: 43.5, pinNumber: 72 },
+        { x: 331.5, y: 43.5, pinNumber: 71 },
+        { x: 350.5, y: 43.5, pinNumber: 70 },
+        { x: 387.5, y: 43.5, pinNumber: 48 },
+        { x: 406.5, y: 43.5, pinNumber: 49 },
+        { x: 425.5, y: 43.5, pinNumber: 31 },
+        { x: 444.5, y: 43.5, pinNumber: 32 },
+        { x: 48.5, y: 213.5, pinNumber: 38 },
+        { x: 66.5, y: 213.5, pinNumber: 37 },
+        { x: 85.5, y: 213.5, pinNumber: 36 },
+        { x: 104.5, y: 213.5, pinNumber: 39 },
+        { x: 123.5, y: 213.5, pinNumber: 25 },
+        { x: 142.5, y: 213.5, pinNumber: 26 },
+        { x: 161.5, y: 213.5, pinNumber: 27 },
+        { x: 179.5, y: 213.5, pinNumber: 28 },
+        { x: 198.5, y: 213.5, pinNumber: 29 },
+        { x: 217.5, y: 213.5, pinNumber: 30 },
+        { x: 236.5, y: 213.5, pinNumber: 33 },
+        { x: 255.5, y: 213.5, pinNumber: 34 },
+        { x: 274.5, y: 213.5, pinNumber: 40 },
+        { x: 293.5, y: 213.5, pinNumber: 35 },
+        { x: 312.5, y: 213.5, pinNumber: 41 },
+        { x: 331.5, y: 213.5, pinNumber: 42 },
+        { x: 350.5, y: 213.5, pinNumber: 51 },
+        { x: 369.5, y: 213.5, pinNumber: 53 },
+        { x: 387.5, y: 213.5, pinNumber: 54 },
+        { x: 406.5, y: 213.5, pinNumber: 55 },
+        { x: 425.5, y: 213.5, pinNumber: 56 },
+        { x: 444.5, y: 213.5, pinNumber: 57 },
+        { x: 463.5, y: 213.5, pinNumber: 68 },
+        { x: 482.5, y: 213.5, pinNumber: 69 },
     ],
-    'Tang Nano 20K': [
-        // { x: 85, y: 33, pinNumber: 63 },
-        // { x: 105, y: 33, pinNumber: 86 },
-        { x: 126, y: 33, pinNumber: 76 },
-        { x: 146, y: 33, pinNumber: 80 },
-        { x: 166, y: 33, pinNumber: 42 },
-        { x: 186, y: 33, pinNumber: 41 },
-        { x: 207, y: 33, pinNumber: 56 },
-        { x: 227, y: 33, pinNumber: 54 },
-        { x: 248, y: 33, pinNumber: 51 },
-        { x: 268, y: 33, pinNumber: 48 },
-        { x: 289, y: 33, pinNumber: 55 },
-        { x: 309, y: 33, pinNumber: 49 },
-        { x: 330, y: 33, pinNumber: 86 },
-        { x: 350, y: 33, pinNumber: 79 },
-        // { x: 370, y: 33, pinNumber: 72 },
-        // { x: 391, y: 33, pinNumber: 71 },
-        { x: 411, y: 33, pinNumber: 72 },
-        { x: 431, y: 33, pinNumber: 71 },
-        { x: 452, y: 33, pinNumber: 53 },
-        { x: 473, y: 33, pinNumber: 52 },
-
-        { x: 85, y: 202, pinNumber: 73 },
-        { x: 105, y: 202, pinNumber: 74 },
-        { x: 126, y: 202, pinNumber: 75 },
-        { x: 146, y: 202, pinNumber: 85 },
-        { x: 166, y: 202, pinNumber: 77 },
-        { x: 186, y: 202, pinNumber: 15 },
-        { x: 207, y: 202, pinNumber: 16 },
-        { x: 227, y: 202, pinNumber: 27 },
-        { x: 248, y: 202, pinNumber: 28 },
-        { x: 268, y: 202, pinNumber: 25 },
-        { x: 289, y: 202, pinNumber: 26 },
-        { x: 309, y: 202, pinNumber: 29 },
-        { x: 330, y: 202, pinNumber: 30 },
-        { x: 350, y: 202, pinNumber: 31 },
-        { x: 370, y: 202, pinNumber: 17 },
-        { x: 391, y: 202, pinNumber: 20 },
-        { x: 411, y: 202, pinNumber: 19 },
-        { x: 431, y: 202, pinNumber: 18 },
-        // { x: 452, y: 202, pinNumber: 54 },
-        // { x: 473, y: 202, pinNumber: 55 }
+    "Tang Nano 20K": [
+        { x: 136.5, y: 44.0, pinNumber: 76 },
+        { x: 156.0, y: 44.0, pinNumber: 80 },
+        { x: 176.42, y: 43.98, pinNumber: 42 },
+        { x: 197.0, y: 44.0, pinNumber: 41 },
+        { x: 217.5, y: 44.0, pinNumber: 56 },
+        { x: 238.0, y: 44.0, pinNumber: 54 },
+        { x: 258.5, y: 44.0, pinNumber: 51 },
+        { x: 279.0, y: 44.0, pinNumber: 48 },
+        { x: 299.5, y: 44.0, pinNumber: 55 },
+        { x: 320.0, y: 44.0, pinNumber: 49 },
+        { x: 340.58, y: 43.98, pinNumber: 86 },
+        { x: 361.0, y: 44.0, pinNumber: 79 },
+        { x: 421.58, y: 43.98, pinNumber: 72 },
+        { x: 442.0, y: 44.0, pinNumber: 71 },
+        { x: 462.67, y: 44.0, pinNumber: 53 },
+        { x: 483.07, y: 43.95, pinNumber: 52 },
+        { x: 95.39, y: 212.39, pinNumber: 73 },
+        { x: 115.98, y: 212.42, pinNumber: 74 },
+        { x: 136.43, y: 212.32, pinNumber: 75 },
+        { x: 156.0, y: 212.5, pinNumber: 85 },
+        { x: 176.39, y: 212.39, pinNumber: 77 },
+        { x: 196.98, y: 212.42, pinNumber: 15 },
+        { x: 217.43, y: 212.32, pinNumber: 16 },
+        { x: 238.0, y: 212.5, pinNumber: 27 },
+        { x: 258.5, y: 212.35, pinNumber: 28 },
+        { x: 279.0, y: 212.5, pinNumber: 25 },
+        { x: 299.57, y: 212.32, pinNumber: 26 },
+        { x: 320.02, y: 212.42, pinNumber: 29 },
+        { x: 340.61, y: 212.39, pinNumber: 30 },
+        { x: 361.0, y: 212.5, pinNumber: 31 },
+        { x: 380.57, y: 212.32, pinNumber: 17 },
+        { x: 401.02, y: 212.42, pinNumber: 20 },
+        { x: 421.61, y: 212.39, pinNumber: 19 },
+        { x: 442.0, y: 212.5, pinNumber: 18 },
     ],
-    'Tang Nano 4K': [
-        { x: 57, y: 26, pinNumber: 14 },
-        { x: 80, y: 26, pinNumber: 7 },
-        { x: 103, y: 26, pinNumber: 4 },
-        { x: 126, y: 26, pinNumber: 3 },
-        { x: 149, y: 26, pinNumber: 6 },
-        // { x: 172, y: 26, pinNumber: 63 },
-        // { x: 195, y: 26, pinNumber: 63 },
-        { x: 218, y: 26, pinNumber: 44 },
-        { x: 241, y: 26, pinNumber: 46 },
-        { x: 264, y: 26, pinNumber: 1 },
-        { x: 287, y: 26, pinNumber: 48 },
-        { x: 310, y: 26, pinNumber: 47 },
-        { x: 333, y: 26, pinNumber: 43 },
-        { x: 356, y: 26, pinNumber: 42 },
-        { x: 379, y: 26, pinNumber: 41 },
-        { x: 402, y: 26, pinNumber: 40 },
-        { x: 425, y: 26, pinNumber: 39 },
-        { x: 448, y: 26, pinNumber: 10 },
-        { x: 471, y: 26, pinNumber: 35 },
-        { x: 494, y: 26, pinNumber: 34 },
-        { x: 517, y: 26, pinNumber: 32 },
-        { x: 540, y: 26, pinNumber: 31 },
-
-        { x: 57, y: 211, pinNumber: 15 },
-        // { x: 80, y: 211, pinNumber: 63 },
-        // { x: 103, y: 211, pinNumber: 63 },
-        // { x: 126, y: 211, pinNumber: 63 },
-        // { x: 149, y: 211, pinNumber: 63 },
-        { x: 172, y: 211, pinNumber: 2 },
-        { x: 195, y: 211, pinNumber: 33 },
-        { x: 218, y: 211, pinNumber: 8 },
-        { x: 241, y: 211, pinNumber: 9 },
-        { x: 264, y: 211, pinNumber: 16 },
-        { x: 287, y: 211, pinNumber: 13 },
-        { x: 310, y: 211, pinNumber: 17 },
-        { x: 333, y: 211, pinNumber: 18 },
-        { x: 356, y: 211, pinNumber: 19 },
-        { x: 379, y: 211, pinNumber: 20 },
-        { x: 402, y: 211, pinNumber: 21 },
-        { x: 425, y: 211, pinNumber: 22 },
-        { x: 448, y: 211, pinNumber: 23 },
-        { x: 471, y: 211, pinNumber: 27 },
-        { x: 494, y: 211, pinNumber: 28 },
-        { x: 517, y: 211, pinNumber: 29 },
-        { x: 540, y: 211, pinNumber: 30 }
+    "Tang Nano 4K": [
+        { x: 70.0, y: 36.0, pinNumber: 14 },
+        { x: 93.0, y: 36.0, pinNumber: 7 },
+        { x: 116.0, y: 36.0, pinNumber: 4 },
+        { x: 139.0, y: 36.0, pinNumber: 3 },
+        { x: 162.0, y: 36.0, pinNumber: 6 },
+        { x: 231.0, y: 36.0, pinNumber: 44 },
+        { x: 254.0, y: 36.0, pinNumber: 46 },
+        { x: 277.0, y: 36.0, pinNumber: 1 },
+        { x: 300.0, y: 36.0, pinNumber: 48 },
+        { x: 323.0, y: 36.0, pinNumber: 47 },
+        { x: 346.0, y: 36.0, pinNumber: 43 },
+        { x: 369.0, y: 36.0, pinNumber: 42 },
+        { x: 392.0, y: 36.0, pinNumber: 41 },
+        { x: 415.0, y: 36.0, pinNumber: 40 },
+        { x: 438.0, y: 36.0, pinNumber: 39 },
+        { x: 461.0, y: 36.0, pinNumber: 10 },
+        { x: 484.0, y: 36.0, pinNumber: 35 },
+        { x: 507.0, y: 36.0, pinNumber: 34 },
+        { x: 530.0, y: 36.0, pinNumber: 32 },
+        { x: 553.0, y: 36.0, pinNumber: 31 },
+        { x: 70.0, y: 221.0, pinNumber: 15 },
+        { x: 185.0, y: 221.0, pinNumber: 2 },
+        { x: 208.0, y: 221.0, pinNumber: 33 },
+        { x: 231.0, y: 221.0, pinNumber: 8 },
+        { x: 254.0, y: 221.0, pinNumber: 9 },
+        { x: 277.0, y: 221.0, pinNumber: 16 },
+        { x: 300.0, y: 221.0, pinNumber: 13 },
+        { x: 323.0, y: 221.0, pinNumber: 17 },
+        { x: 346.0, y: 221.0, pinNumber: 18 },
+        { x: 369.0, y: 221.0, pinNumber: 19 },
+        { x: 392.0, y: 221.0, pinNumber: 20 },
+        { x: 415.0, y: 221.0, pinNumber: 21 },
+        { x: 438.0, y: 221.0, pinNumber: 22 },
+        { x: 461.0, y: 221.0, pinNumber: 23 },
+        { x: 484.0, y: 221.0, pinNumber: 27 },
+        { x: 507.0, y: 221.0, pinNumber: 28 },
+        { x: 530.0, y: 221.0, pinNumber: 29 },
+        { x: 553.0, y: 221.0, pinNumber: 30 },
     ],
-    'Tang Nano 1K': [
-        { x: 22, y: 35, pinNumber: 28 },
-        { x: 46, y: 35, pinNumber: 27 },
-        { x: 70, y: 35, pinNumber: 15 },
-        { x: 93, y: 35, pinNumber: 16 },
-        { x: 117, y: 35, pinNumber: 17 },
-        { x: 141, y: 35, pinNumber: 18 },
-        { x: 165, y: 35, pinNumber: 22 },
-        { x: 189, y: 35, pinNumber: 23 },
-        { x: 212, y: 35, pinNumber: 24 },
-        { x: 235, y: 35, pinNumber: 10 },
-        { x: 259, y: 35, pinNumber: 9 },
-        { x: 282, y: 35, pinNumber: 11 },
-        { x: 306, y: 35, pinNumber: 46 },
-        { x: 330, y: 35, pinNumber: 45 },
-        { x: 353, y: 35, pinNumber: 47 },
-        // { x: 377, y: 35, pinNumber: 30 },
-        // { x: 400, y: 35, pinNumber: 30 },
-        // { x: 424, y: 35, pinNumber: 30 },
-        // { x: 448, y: 35, pinNumber: 30 },
-        { x: 471, y: 35, pinNumber: 13 },
-        // { x: 495, y: 35, pinNumber: 30 },
-        // { x: 495, y: 59, pinNumber: 30 },
-
-        { x: 22, y: 199, pinNumber: 31 },
-        { x: 46, y: 199, pinNumber: 30 },
-        { x: 70, y: 199, pinNumber: 29 },
-        { x: 93, y: 199, pinNumber: 19 },
-        { x: 117, y: 199, pinNumber: 20 },
-        { x: 141, y: 199, pinNumber: 34 },
-        { x: 165, y: 199, pinNumber: 35 },
-        { x: 189, y: 199, pinNumber: 42 },
-        { x: 212, y: 199, pinNumber: 39 },
-        { x: 235, y: 199, pinNumber: 38 },
-        { x: 259, y: 199, pinNumber: 41 },
-        { x: 282, y: 199, pinNumber: 40 },
-        { x: 306, y: 199, pinNumber: 26 },
-        { x: 330, y: 199, pinNumber: 29 },
-        { x: 353, y: 199, pinNumber: 30 },
-        // { x: 377, y: 199, pinNumber: 30 },
-        // { x: 400, y: 199, pinNumber: 30 },
-        // { x: 424, y: 199, pinNumber: 30 },
-        // { x: 448, y: 199, pinNumber: 30 },
-        { x: 471, y: 199, pinNumber: 44 },
-        // { x: 495, y: 199, pinNumber: 30 },
-        // { x: 495, y: 173, pinNumber: 30 }
+    "Tang Nano 1K": [
+        { x: 33.5, y: 45.5, pinNumber: 28 },
+        { x: 57.0, y: 46.0, pinNumber: 27 },
+        { x: 81.0, y: 46.0, pinNumber: 15 },
+        { x: 105.0, y: 46.0, pinNumber: 16 },
+        { x: 129.0, y: 46.0, pinNumber: 17 },
+        { x: 153.0, y: 46.0, pinNumber: 18 },
+        { x: 176.0, y: 46.0, pinNumber: 22 },
+        { x: 200.0, y: 46.0, pinNumber: 23 },
+        { x: 223.0, y: 46.0, pinNumber: 24 },
+        { x: 247.0, y: 46.0, pinNumber: 10 },
+        { x: 271.0, y: 46.0, pinNumber: 9 },
+        { x: 294.0, y: 46.0, pinNumber: 11 },
+        { x: 318.0, y: 46.0, pinNumber: 46 },
+        { x: 342.0, y: 46.0, pinNumber: 45 },
+        { x: 365.0, y: 46.0, pinNumber: 47 },
+        { x: 482.0, y: 46.0, pinNumber: 13 },
+        { x: 33.5, y: 209.5, pinNumber: 31 },
+        { x: 57.0, y: 210.0, pinNumber: 30 },
+        { x: 81.0, y: 210.0, pinNumber: 29 },
+        { x: 105.0, y: 210.0, pinNumber: 19 },
+        { x: 129.0, y: 210.0, pinNumber: 20 },
+        { x: 153.0, y: 210.0, pinNumber: 34 },
+        { x: 176.0, y: 210.0, pinNumber: 35 },
+        { x: 200.0, y: 210.0, pinNumber: 42 },
+        { x: 223.0, y: 210.0, pinNumber: 39 },
+        { x: 247.0, y: 210.0, pinNumber: 38 },
+        { x: 271.0, y: 210.0, pinNumber: 41 },
+        { x: 294.0, y: 210.0, pinNumber: 40 },
+        { x: 318.0, y: 210.0, pinNumber: 26 },
+        { x: 342.0, y: 210.0, pinNumber: 29 },
+        { x: 365.0, y: 210.0, pinNumber: 30 },
+        { x: 482.0, y: 210.0, pinNumber: 44 },
     ],
-    'Tang Nano': [
-        { x: 94, y: 64, pinNumber: 7 },
-        { x: 94, y: 39, pinNumber: 4 },
-        { x: 118, y: 39, pinNumber: 14 },
-        // { x: 141, y: 39, pinNumber: 23 },
-        // { x: 164, y: 39, pinNumber: 23 },
-        // { x: 187, y: 39, pinNumber: 23 },
-        // { x: 210, y: 39, pinNumber: 23 },
-        { x: 233, y: 39, pinNumber: 13 },
-        { x: 256, y: 39, pinNumber: 9 },
-        { x: 279, y: 39, pinNumber: 8 },
-        { x: 302, y: 39, pinNumber: 5 },
-        { x: 325, y: 39, pinNumber: 46 },
-        { x: 348, y: 39, pinNumber: 10 },
-        { x: 371, y: 39, pinNumber: 11 },
-        { x: 394, y: 39, pinNumber: 45 },
-        { x: 417, y: 39, pinNumber: 44 },
-        { x: 441, y: 39, pinNumber: 43 },
-        { x: 465, y: 39, pinNumber: 42 },
-        { x: 488, y: 39, pinNumber: 41 },
-        { x: 511, y: 39, pinNumber: 40 },
-        { x: 534, y: 39, pinNumber: 39 },
-        { x: 556, y: 39, pinNumber: 38 },
-
-        { x: 94, y: 174, pinNumber: 3 },
-        { x: 94, y: 200, pinNumber: 6 },
-        { x: 118, y: 200, pinNumber: 15 },
-        // { x: 141, y: 200, pinNumber: 23 },
-        // { x: 164, y: 200, pinNumber: 23 },
-        { x: 187, y: 200, pinNumber: 23 },
-        { x: 210, y: 200, pinNumber: 19 },
-        { x: 233, y: 200, pinNumber: 24 },
-        { x: 256, y: 200, pinNumber: 22 },
-        { x: 279, y: 200, pinNumber: 21 },
-        { x: 302, y: 200, pinNumber: 20 },
-        { x: 325, y: 200, pinNumber: 18 },
-        { x: 348, y: 200, pinNumber: 17 },
-        { x: 371, y: 200, pinNumber: 16 },
-        { x: 394, y: 200, pinNumber: 34 },
-        { x: 417, y: 200, pinNumber: 33 },
-        { x: 441, y: 200, pinNumber: 32 },
-        { x: 465, y: 200, pinNumber: 31 },
-        { x: 488, y: 200, pinNumber: 30 },
-        { x: 511, y: 200, pinNumber: 29 },
-        { x: 534, y: 200, pinNumber: 28 },
-        { x: 556, y: 200, pinNumber: 27 },
+    "Tang Nano": [
+        { x: 103.0, y: 74.0, pinNumber: 7 },
+        { x: 103.0, y: 49.0, pinNumber: 4 },
+        { x: 126.0, y: 49.0, pinNumber: 14 },
+        { x: 242.0, y: 49.0, pinNumber: 13 },
+        { x: 265.0, y: 49.0, pinNumber: 9 },
+        { x: 288.0, y: 49.0, pinNumber: 8 },
+        { x: 311.0, y: 49.0, pinNumber: 5 },
+        { x: 334.0, y: 49.0, pinNumber: 46 },
+        { x: 357.0, y: 49.0, pinNumber: 10 },
+        { x: 380.0, y: 49.0, pinNumber: 11 },
+        { x: 403.0, y: 49.0, pinNumber: 45 },
+        { x: 426.0, y: 49.0, pinNumber: 44 },
+        { x: 450.0, y: 49.0, pinNumber: 43 },
+        { x: 473.0, y: 49.0, pinNumber: 42 },
+        { x: 496.0, y: 49.0, pinNumber: 41 },
+        { x: 519.0, y: 49.0, pinNumber: 40 },
+        { x: 542.0, y: 49.0, pinNumber: 39 },
+        { x: 564.5, y: 49.5, pinNumber: 38 },
+        { x: 103.0, y: 185.0, pinNumber: 3 },
+        { x: 103.0, y: 210.0, pinNumber: 6 },
+        { x: 126.0, y: 210.0, pinNumber: 15 },
+        { x: 195.0, y: 210.0, pinNumber: 23 },
+        { x: 218.0, y: 210.0, pinNumber: 19 },
+        { x: 242.0, y: 210.0, pinNumber: 24 },
+        { x: 265.0, y: 210.0, pinNumber: 22 },
+        { x: 288.0, y: 210.0, pinNumber: 21 },
+        { x: 311.0, y: 210.0, pinNumber: 20 },
+        { x: 334.0, y: 210.0, pinNumber: 18 },
+        { x: 357.0, y: 210.0, pinNumber: 17 },
+        { x: 380.0, y: 210.0, pinNumber: 16 },
+        { x: 403.0, y: 210.0, pinNumber: 34 },
+        { x: 426.0, y: 210.0, pinNumber: 33 },
+        { x: 450.0, y: 210.0, pinNumber: 32 },
+        { x: 473.0, y: 210.0, pinNumber: 31 },
+        { x: 496.0, y: 210.0, pinNumber: 30 },
+        { x: 519.0, y: 210.0, pinNumber: 29 },
+        { x: 542.0, y: 210.0, pinNumber: 28 },
+        { x: 564.5, y: 210.5, pinNumber: 27 },
     ],
-    'Orange Crab': [
-        // { x: 205, y: 20, pinNumber: 1 },
-        // { x: 230, y: 20, pinNumber: 2 },
-        // { x: 256, y: 20, pinNumber: 3 },
-        { x: 281, y: 20, pinNumber: 'J2' },
-        { x: 305, y: 20, pinNumber: 'H2' },
-        { x: 330, y: 20, pinNumber: 'A8' },
-        { x: 355, y: 20, pinNumber: 'B8' },
-        { x: 381, y: 20, pinNumber: 'C8' },
-        { x: 406, y: 20, pinNumber: 'B9' },
-        { x: 431, y: 20, pinNumber: 'B10' },
-        { x: 456, y: 20, pinNumber: 'C9' },
-        { x: 484, y: 20, pinNumber: 'C10' },
-        { x: 105, y: 218, pinNumber: 'T15' },
-        // { x: 130, y: 218, pinNumber: 25 },
-        // { x: 156, y: 218, pinNumber: 25 },
-        // { x: 181, y: 218, pinNumber: 25 },
-        { x: 205, y: 218, pinNumber: 'L4' },
-        { x: 230, y: 218, pinNumber: 'N3' },
-        { x: 256, y: 218, pinNumber: 'N4' },
-        { x: 281, y: 218, pinNumber: 'H4' },
-        { x: 305, y: 218, pinNumber: 'G4' },
-        { x: 330, y: 218, pinNumber: 'T17' },
-        { x: 355, y: 218, pinNumber: 'R17' },
-        { x: 381, y: 218, pinNumber: 'N16' },
-        { x: 406, y: 218, pinNumber: 'N15' },
-        { x: 431, y: 218, pinNumber: 'N17' },
-        { x: 456, y: 218, pinNumber: 'M18' },
-        // { x: 484, y: 218, pinNumber: 24 },
+    "Orange Crab": [
+        { x: 291.0, y: 30.0, pinNumber: "J2" },
+        { x: 316.0, y: 30.0, pinNumber: "H2" },
+        { x: 341.0, y: 30.0, pinNumber: "A8" },
+        { x: 366.0, y: 30.0, pinNumber: "B8" },
+        { x: 391.0, y: 30.0, pinNumber: "C8" },
+        { x: 416.0, y: 30.0, pinNumber: "B9" },
+        { x: 441.0, y: 30.0, pinNumber: "B10" },
+        { x: 466.0, y: 30.0, pinNumber: "C9" },
+        { x: 494.0, y: 30.0, pinNumber: "C10" },
+        { x: 116.0, y: 229.0, pinNumber: "T15" },
+        { x: 216.0, y: 229.0, pinNumber: "L4" },
+        { x: 241.0, y: 229.0, pinNumber: "N3" },
+        { x: 266.0, y: 229.0, pinNumber: "N4" },
+        { x: 291.0, y: 229.0, pinNumber: "H4" },
+        { x: 316.0, y: 229.0, pinNumber: "G4" },
+        { x: 341.0, y: 229.0, pinNumber: "T17" },
+        { x: 366.0, y: 229.0, pinNumber: "R17" },
+        { x: 391.0, y: 229.0, pinNumber: "N16" },
+        { x: 416.0, y: 229.0, pinNumber: "N15" },
+        { x: 441.0, y: 229.0, pinNumber: "N17" },
+        { x: 466.0, y: 229.0, pinNumber: "M18" },
     ],
-    'iCEBreaker': [
-        { x: 100, y: 11, pinNumber: 3 },
-        { x: 117, y: 11, pinNumber: 48 },
-        { x: 135, y: 11, pinNumber: 46 },
-        { x: 150, y: 11, pinNumber: 44 },
-        // { x: 167, y: 11, pinNumber: 5 },
-        // { x: 183, y: 11, pinNumber: 6 },
-        { x: 100, y: 27, pinNumber: 4 },
-        { x: 117, y: 27, pinNumber: 2 },
-        { x: 135, y: 27, pinNumber: 47 },
-        { x: 150, y: 27, pinNumber: 45 },
-        // { x: 167, y: 27, pinNumber: 5 },
-        // { x: 183, y: 27, pinNumber: 6 },
-
-        // { x: 216, y: 11, pinNumber: 1 },
-        // { x: 216, y: 27, pinNumber: 1 },
-
-        { x: 248, y: 11, pinNumber: 42 },
-        { x: 265, y: 11, pinNumber: 36 },
-        { x: 282, y: 11, pinNumber: 32 },
-        { x: 299, y: 11, pinNumber: 28 },
-        // { x: 316, y: 11, pinNumber: 5 },
-        // { x: 333, y: 11, pinNumber: 6 },
-        { x: 248, y: 27, pinNumber: 43 },
-        { x: 265, y: 27, pinNumber: 38 },
-        { x: 282, y: 27, pinNumber: 34 },
-        { x: 299, y: 27, pinNumber: 31 },
-        // { x: 316, y: 27, pinNumber: 5 },
-        // { x: 333, y: 27, pinNumber: 6 },
-
-        { x: 132, y: 212, pinNumber: 39 },
-        { x: 149, y: 212, pinNumber: 41 },
-        // { x: 166, y: 212, pinNumber: 40 },
-        // { x: 183, y: 212, pinNumber: 40 },
-        { x: 132, y: 228, pinNumber: 40 },
-        // { x: 149, y: 228, pinNumber: 40 },
-        // { x: 166, y: 228, pinNumber: 40 },
-        // { x: 183, y: 228, pinNumber: 40 },
-
-        { x: 216, y: 228, pinNumber: 16 },
-        { x: 233, y: 228, pinNumber: 15 },
-        { x: 250, y: 228, pinNumber: 17 },
-        { x: 266, y: 228, pinNumber: 14 },
-        { x: 283, y: 228, pinNumber: 12 },
-        { x: 300, y: 228, pinNumber: 13 },
-        // { x: 317, y: 228, pinNumber: 37 },
-
-        { x: 350, y: 78, pinNumber: 27 },
-        { x: 365, y: 78, pinNumber: 26 },
-        { x: 350, y: 95, pinNumber: 25 },
-        { x: 365, y: 95, pinNumber: 23 },
-        { x: 350, y: 112, pinNumber: 21 },
-        { x: 365, y: 112, pinNumber: 20 },
-        { x: 350, y: 128, pinNumber: 19 },
-        { x: 365, y: 128, pinNumber: 18 },
-        // { x: 350, y: 145, pinNumber: 18 },
-        // { x: 365, y: 145, pinNumber: 18 },
-        // { x: 350, y: 162, pinNumber: 18 },
-        // { x: 365, y: 162, pinNumber: 18 },
-
-        { x: 406, y: 78, pinNumber: 26 },
-        { x: 422, y: 78, pinNumber: 27 },
-        { x: 406, y: 95, pinNumber: 23 },
-        { x: 422, y: 95, pinNumber: 25 },
-        { x: 406, y: 112, pinNumber: 20 },
-        { x: 422, y: 112, pinNumber: 21 },
-        { x: 406, y: 128, pinNumber: 18 },
-        { x: 422, y: 128, pinNumber: 19 },
-        // { x: 406, y: 145, pinNumber: 18 },
-        // { x: 422, y: 145, pinNumber: 18 },
-        // { x: 406, y: 162, pinNumber: 18 },
-        // { x: 422, y: 162, pinNumber: 18 },
+    "iCEBreaker": [
+        { x: 110.37, y: 21.37, pinNumber: 3 },
+        { x: 127.28, y: 21.41, pinNumber: 48 },
+        { x: 143.72, y: 21.41, pinNumber: 46 },
+        { x: 160.63, y: 21.37, pinNumber: 44 },
+        { x: 110.5, y: 38.0, pinNumber: 4 },
+        { x: 127.24, y: 38.24, pinNumber: 2 },
+        { x: 143.76, y: 38.24, pinNumber: 47 },
+        { x: 160.59, y: 38.28, pinNumber: 45 },
+        { x: 259.28, y: 21.41, pinNumber: 42 },
+        { x: 275.72, y: 21.41, pinNumber: 36 },
+        { x: 292.63, y: 21.37, pinNumber: 32 },
+        { x: 309.5, y: 21.33, pinNumber: 28 },
+        { x: 259.06, y: 38.06, pinNumber: 43 },
+        { x: 275.76, y: 38.24, pinNumber: 38 },
+        { x: 292.59, y: 38.28, pinNumber: 34 },
+        { x: 309.5, y: 38.21, pinNumber: 31 },
+        { x: 142.63, y: 221.63, pinNumber: 39 },
+        { x: 159.5, y: 221.67, pinNumber: 41 },
+        { x: 142.5, y: 238.5, pinNumber: 40 },
+        { x: 226.5, y: 238.5, pinNumber: 16 },
+        { x: 243.5, y: 238.5, pinNumber: 15 },
+        { x: 260.33, y: 238.5, pinNumber: 17 },
+        { x: 277.21, y: 238.5, pinNumber: 14 },
+        { x: 293.79, y: 238.5, pinNumber: 12 },
+        { x: 310.67, y: 238.5, pinNumber: 13 },
+        { x: 360.0, y: 88.5, pinNumber: 27 },
+        { x: 375.5, y: 88.5, pinNumber: 26 },
+        { x: 359.72, y: 105.41, pinNumber: 25 },
+        { x: 375.5, y: 105.33, pinNumber: 23 },
+        { x: 359.76, y: 122.24, pinNumber: 21 },
+        { x: 375.5, y: 122.21, pinNumber: 20 },
+        { x: 359.76, y: 138.76, pinNumber: 19 },
+        { x: 375.5, y: 138.79, pinNumber: 18 },
+        { x: 416.33, y: 88.5, pinNumber: 26 },
+        { x: 433.0, y: 88.5, pinNumber: 27 },
+        { x: 416.37, y: 105.37, pinNumber: 23 },
+        { x: 433.28, y: 105.41, pinNumber: 25 },
+        { x: 416.41, y: 122.28, pinNumber: 20 },
+        { x: 433.24, y: 122.24, pinNumber: 21 },
+        { x: 416.41, y: 138.72, pinNumber: 18 },
+        { x: 433.24, y: 138.76, pinNumber: 19 },
     ],
-    'iCEStick': [
-        { x: 425, y: 59, pinNumber: 119 },
-        { x: 438, y: 59, pinNumber: 118 },
-        { x: 453, y: 59, pinNumber: 117 },
-        { x: 467, y: 59, pinNumber: 116 },
-        { x: 482, y: 59, pinNumber: 115 },
-        { x: 496, y: 59, pinNumber: 114 },
-        { x: 511, y: 59, pinNumber: 113 },
-        { x: 525, y: 59, pinNumber: 112 },
-        // { x: 540, y: 59, pinNumber: 0 },
-        // { x: 554, y: 59, pinNumber: 0 },
-
-        { x: 425, y: 182, pinNumber: 44 },
-        { x: 438, y: 182, pinNumber: 45 },
-        { x: 453, y: 182, pinNumber: 47 },
-        { x: 467, y: 182, pinNumber: 48 },
-        { x: 482, y: 182, pinNumber: 56 },
-        { x: 496, y: 182, pinNumber: 60 },
-        { x: 511, y: 182, pinNumber: 61 },
-        { x: 525, y: 182, pinNumber: 62 },
-        // { x: 540, y: 182, pinNumber: 0 },
-        // { x: 554, y: 182, pinNumber: 0 },
-
-        // { x: 511, y: 87, pinNumber: 3 },
-        // { x: 524, y: 87, pinNumber: 3 },
-        // { x: 511, y: 100, pinNumber: 3 },
-        // { x: 524, y: 100, pinNumber: 3 },
-        { x: 511, y: 113, pinNumber: 91 },
-        { x: 524, y: 113, pinNumber: 81 },
-        { x: 511, y: 125, pinNumber: 90 },
-        { x: 524, y: 125, pinNumber: 80 },
-        { x: 511, y: 138, pinNumber: 88 },
-        { x: 524, y: 138, pinNumber: 79 },
-        { x: 511, y: 150, pinNumber: 87 },
-        { x: 524, y: 150, pinNumber: 78 },
+    "iCEStick": [
+        { x: 434.5, y: 68.5, pinNumber: 119 },
+        { x: 448.5, y: 68.5, pinNumber: 118 },
+        { x: 463.5, y: 68.5, pinNumber: 117 },
+        { x: 477.5, y: 68.5, pinNumber: 116 },
+        { x: 492.5, y: 68.5, pinNumber: 115 },
+        { x: 506.5, y: 68.5, pinNumber: 114 },
+        { x: 521.5, y: 68.5, pinNumber: 113 },
+        { x: 535.5, y: 68.5, pinNumber: 112 },
+        { x: 434.5, y: 192.5, pinNumber: 44 },
+        { x: 448.5, y: 192.5, pinNumber: 45 },
+        { x: 463.5, y: 192.5, pinNumber: 47 },
+        { x: 477.5, y: 192.5, pinNumber: 48 },
+        { x: 492.5, y: 192.5, pinNumber: 56 },
+        { x: 506.5, y: 192.5, pinNumber: 60 },
+        { x: 521.5, y: 192.5, pinNumber: 61 },
+        { x: 535.5, y: 192.5, pinNumber: 62 },
+        { x: 521.5, y: 123.5, pinNumber: 91 },
+        { x: 534.5, y: 123.5, pinNumber: 81 },
+        { x: 521.5, y: 135.5, pinNumber: 90 },
+        { x: 534.5, y: 135.5, pinNumber: 80 },
+        { x: 521.5, y: 148.5, pinNumber: 88 },
+        { x: 534.5, y: 148.5, pinNumber: 79 },
+        { x: 521.5, y: 160.5, pinNumber: 87 },
+        { x: 534.5, y: 160.5, pinNumber: 78 },
     ],
-    // UPDuino stuff
-    'UPduino 3.1': [
-        // x/y in pix, then FPGA pin number
-        // Not clear on the offsets, but this seems ok for current png
-        { x:  13, y: 20, pinNumber: 28 },
-        { x:  37, y: 20, pinNumber: 38 },
-        { x:  61, y: 20, pinNumber: 42 },
-        { x:  85, y: 20, pinNumber: 36 },
-        { x: 109, y: 20, pinNumber: 43 },
-        { x: 133, y: 20, pinNumber: 34 },
-        { x: 157, y: 20, pinNumber: 37 },
-        { x: 181, y: 20, pinNumber: 31 },
-        { x: 205, y: 20, pinNumber: 35 },
-        { x: 229, y: 20, pinNumber: 32 },
-        { x: 253, y: 20, pinNumber: 27 },
-        { x: 277, y: 20, pinNumber: 26 },
-        { x: 301, y: 20, pinNumber: 25 },
-        { x: 325, y: 20, pinNumber: 23 },
-        // Gap:  349, 373, 397
-        // RGB Pins
-        { x: 424, y: 20, pinNumber: 39 },
-        { x: 449, y: 20, pinNumber: 40 },
-        { x: 472, y: 20, pinNumber: 41 },
-        // 496, 520, 544, 569
-        // Bottom
-        { x:  13, y: 188, pinNumber:  2 },
-        { x:  37, y: 188, pinNumber: 46 },
-        { x:  61, y: 188, pinNumber: 47 },
-        { x:  85, y: 188, pinNumber: 45 },
-        { x: 109, y: 188, pinNumber: 48 },
-        { x: 133, y: 188, pinNumber:  3 },
-        { x: 157, y: 188, pinNumber:  4 },
-        { x: 181, y: 188, pinNumber: 44 },
-        { x: 205, y: 188, pinNumber:  6 },
-        { x: 229, y: 188, pinNumber:  9 },
-        { x: 253, y: 188, pinNumber: 11 },
-        { x: 277, y: 188, pinNumber: 18 },
-        { x: 301, y: 188, pinNumber: 19 },
-        { x: 325, y: 188, pinNumber: 13 },
-        { x: 349, y: 188, pinNumber: 21 },
-        { x: 373, y: 188, pinNumber: 12 },
-        // GND and 12Mhz out : 397, 421
-        { x: 449, y: 188, pinNumber: 10 },
-        { x: 472, y: 188, pinNumber: 20 },
-
-        { x: 496, y: 188, pinNumber: 14 },
-        { x: 520, y: 188, pinNumber: 17 },
-        { x: 544, y: 188, pinNumber: 15 },
-        { x: 568, y: 188, pinNumber: 16 },
-
+    "UPduino 3.1": [
+        { x: 24, y: 31.2, pinNumber: 28 },
+        { x: 48, y: 31.2, pinNumber: 38 },
+        { x: 72, y: 31.2, pinNumber: 42 },
+        { x: 96, y: 31.2, pinNumber: 36 },
+        { x: 120, y: 31.2, pinNumber: 43 },
+        { x: 144, y: 31.2, pinNumber: 34 },
+        { x: 168, y: 31.2, pinNumber: 37 },
+        { x: 192, y: 31.2, pinNumber: 31 },
+        { x: 216, y: 31.2, pinNumber: 35 },
+        { x: 240, y: 31.2, pinNumber: 32 },
+        { x: 264, y: 31.2, pinNumber: 27 },
+        { x: 288, y: 31.2, pinNumber: 26 },
+        { x: 312, y: 31.2, pinNumber: 25 },
+        { x: 336, y: 31.2, pinNumber: 23 },
+        { x: 435, y: 31.2, pinNumber: 39 },
+        { x: 460, y: 31.2, pinNumber: 40 },
+        { x: 483, y: 31.2, pinNumber: 41 },
+        { x: 24, y: 199.2, pinNumber: 2 },
+        { x: 48, y: 199.2, pinNumber: 46 },
+        { x: 72, y: 199.2, pinNumber: 47 },
+        { x: 96, y: 199.2, pinNumber: 45 },
+        { x: 120, y: 199.2, pinNumber: 48 },
+        { x: 144, y: 199.2, pinNumber: 3 },
+        { x: 168, y: 199.2, pinNumber: 4 },
+        { x: 192, y: 199.2, pinNumber: 44 },
+        { x: 216, y: 199.2, pinNumber: 6 },
+        { x: 240, y: 199.2, pinNumber: 9 },
+        { x: 264, y: 199.2, pinNumber: 11 },
+        { x: 288, y: 199.2, pinNumber: 18 },
+        { x: 312, y: 199.2, pinNumber: 19 },
+        { x: 336, y: 199.2, pinNumber: 13 },
+        { x: 360, y: 199.2, pinNumber: 21 },
+        { x: 384, y: 199.2, pinNumber: 12 },
+        { x: 460, y: 199.2, pinNumber: 10 },
+        { x: 483, y: 199.2, pinNumber: 20 },
+        { x: 507, y: 199.2, pinNumber: 14 },
+        { x: 531, y: 199.2, pinNumber: 17 },
+        { x: 555, y: 199.2, pinNumber: 15 },
+        { x: 579, y: 199.2, pinNumber: 16 },
     ],
-
-}
+};
 
 const getBoardImages = () => {
     const tangnano20kBoard = document.getElementById('tangnano20k-board');
@@ -710,6 +615,7 @@ const recalculateOptions = (row) => {
 } 
                     
 function main() {
+    document.getElementById("back-workbench").addEventListener("click", () => vscode.postMessage({type:"workbench"}));
     const constraintsTable = document.getElementById("constraints-table");
     const boardSelect = document.getElementById("board-select");
     const noConstraintMessage = document.getElementById("no-constraint");
@@ -744,17 +650,100 @@ function main() {
     const portsLoader = document.getElementById('port-loading');
     const savePortSelection = document.getElementById('save-port-selection');
     const boardImages = getBoardImages();
+    const boardHint=document.getElementById('board-selection-hint');
+    const pinsWorkspace=document.createElement('div');pinsWorkspace.id='pins-workspace';document.getElementById('editor-container').appendChild(pinsWorkspace);
+    pinsWorkspace.append(document.getElementById('table-split'),boardPopup);boardPopup.classList.remove('hide');boardPopup.classList.add('board-inline');cancelBoardPopupBtn.hidden=true;
+    const boardHost=document.getElementById('board-scroll'),boardCanvas=document.getElementById('board-container'),boardScale=document.getElementById('board-scale'),boardFit=document.getElementById('board-fit');
+    const boardStage=document.createElement('div');boardStage.id='board-stage';boardHost.append(boardStage);boardStage.append(boardCanvas);
+    let boardZoom='fit',effectiveScale=1;
+    function setBoardZoom(value){const centerX=(boardHost.scrollLeft+boardHost.clientWidth/2)/effectiveScale,centerY=(boardHost.scrollTop+boardHost.clientHeight/2)/effectiveScale;boardZoom=value==='fit'?'fit':Number(value);fitBoard();if(boardZoom!=='fit'){boardHost.scrollLeft=Math.max(0,centerX*effectiveScale-boardHost.clientWidth/2);boardHost.scrollTop=Math.max(0,centerY*effectiveScale-boardHost.clientHeight/2);}else{boardHost.scrollLeft=0;boardHost.scrollTop=0;}}
+    boardFit.onclick=()=>setBoardZoom('fit');boardScale.onchange=()=>setBoardZoom(boardScale.value);
+    function fitBoard(){const image=Object.values(boardImages).find(image=>!image.classList.contains('hide'));if(!image||!image.naturalWidth)return;const height=image.naturalHeight*600/image.naturalWidth;effectiveScale=boardZoom==='fit'?Math.min(1,Math.max(.01,boardHost.clientWidth/600)):boardZoom;boardCanvas.style.transform='scale('+effectiveScale+')';boardCanvas.style.height=height+'px';boardStage.style.width=(600*effectiveScale)+'px';boardStage.style.height=(height*effectiveScale)+'px';boardHost.style.height=Math.min(420,height*effectiveScale)+'px';boardScale.value=String(boardZoom);boardScale.querySelector('[value="fit"]').textContent='Ajustado · '+Math.round(effectiveScale*100)+' %';boardFit.setAttribute('aria-pressed',String(boardZoom==='fit'));}
+    if(globalThis.ResizeObserver)new ResizeObserver(fitBoard).observe(boardHost);
+    for(const image of Object.values(boardImages))image.addEventListener('load',fitBoard);
     let isEditable = false;
     let templates = {}
     let pins = {};
     let board = 'Tang Nano 9K';
     let ports = [];
+    let assigningRow = null;
+    let pendingPin = null;
+    let readingPorts = false;
+    const pinPicker = document.createElement('div');
+    pinPicker.id = 'pad-port-picker';
+    pinPicker.hidden = true;
+    const pinLabel = document.createElement('label');
+    pinLabel.id = 'pad-port-label';
+    const portChoice = document.createElement('select');
+    portChoice.id = 'pad-port';
+    portChoice.setAttribute('aria-labelledby', pinLabel.id);
+    const applyPad = document.createElement('button');
+    applyPad.type = 'button';
+    applyPad.textContent = 'Asignar';
+    const cancelPad = document.createElement('button');
+    cancelPad.type = 'button';
+    cancelPad.textContent = 'Cancelar';
+    pinPicker.append(pinLabel, portChoice, applyPad, cancelPad);
+    boardHint.after(pinPicker);
+
+    function requestPorts() {
+        if (readingPorts) { return; }
+        readingPorts = true;
+        vscode.postMessage({ type: 'getPorts' });
+    }
+
+    function closePadPicker() {
+        pendingPin = null;
+        pinPicker.hidden = true;
+        portChoice.replaceChildren();
+    }
+
+    function showPortChoices() {
+        if (pendingPin === null) { return; }
+        pinLabel.textContent = 'Pin ' + pendingPin + ' · puerto del Top';
+        portChoice.replaceChildren(new Option(ports.length ? 'Selecciona un puerto…' : 'Sin puertos disponibles', ''));
+        for (const port of ports) { portChoice.add(new Option(port, port)); }
+        applyPad.disabled = true;
+        portChoice.disabled = !ports.length;
+        if (ports.length) { portChoice.focus(); }
+        else { boardHint.textContent = 'Selecciona un Top o añade el puerto desde la tabla.'; }
+    }
+
+    function assignFromRow(index) {
+        closePadPicker();
+        assigningRow = editRowIndex = index;
+        updateTableHighlight();
+    }
+
+    applyPad.onclick = () => {
+        if (pendingPin === null || !portChoice.value || !isEditable) { return; }
+        const name = portChoice.value, pin = pendingPin;
+        const index = constraintsTable.rowsData.findIndex(row => row.name === name);
+        if (index >= 0) {
+            if (!assignPin(index, pin)) { return; }
+        } else if (!pinOwner(pin)) {
+            const row = { name, location: String(pin), options: '' };
+            constraintsTable.rowsData.unshift(row);
+            vscode.postMessage({ type: 'edit', editType: 'addition', rowIndex: 0, rowValue: row });
+            editRowIndex = 0;
+        }
+        closePadPicker();
+        updateConstraintsTable();
+        updateEditWindow();
+    };
+    portChoice.onchange = () => { applyPad.disabled = !portChoice.value; };
+    cancelPad.onclick = () => { closePadPicker(); updateEditWindow(); };
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && (pendingPin !== null || assigningRow !== null)) {
+            assigningRow = null; closePadPicker(); updateEditWindow();
+        }
+    });
 
     constraintsTable.rowsData = [];
     constraintsTable.columnDefinitions = [
-        { columnDataKey: "name", title: "PORT NAME" },
-        { columnDataKey: "location", title: "LOCATION" },
-        { columnDataKey: "options", title: "PORT OPTIONS" },
+        { columnDataKey: "name", title: "SEÑAL" },
+        { columnDataKey: "location", title: "PIN" },
+        { columnDataKey: "options", title: "CONFIGURACIÓN" },
     ];
 
     if (constraintsTable.rowsData.length === 0) {
@@ -767,26 +756,81 @@ function main() {
         } else if (!noConstrainsMsg.classList.contains('hide')) {
             noConstrainsMsg.classList.add('hide');
         }
-        constraintsTable.rowsData = constraintsTable.rowsData.slice(0);
+        const head=document.createElement('thead'),heading=document.createElement('tr');
+        for(const column of constraintsTable.columnDefinitions){const th=document.createElement('th');th.textContent=column.title;heading.append(th);}head.append(heading);
+        const body = document.createElement('tbody');
+        constraintsTable.rowsData.forEach((data, index) => {
+            const row = document.createElement('tr');
+            row.classList.toggle('highlight', index === editRowIndex);
+            for (const column of constraintsTable.columnDefinitions) {
+                const cell = document.createElement('td');
+                const field = column.columnDataKey;
+                if (isEditable && (field === 'location' || field === 'name')) {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'constraint-cell';
+                    button.textContent = field === 'location' && data.location === '<Not Selected>' ? 'Asignar pin' : data[field] || '';
+                    button.title = 'Elegir pin para ' + data.name;
+                    button.onclick = event => {
+                        event.stopPropagation();
+                        assignFromRow(index);
+                        boardPopup.scrollIntoView?.({ block: 'nearest' });
+                    };
+                    cell.append(button);
+                } else { cell.textContent = data[field] || ''; }
+                row.append(cell);
+            }
+            row.onclick = () => { assigningRow = null; closePadPicker(); editRowIndex = index; updateTableHighlight(); };
+            body.append(row);
+        });
+        constraintsTable.replaceChildren(head, body);
+    };
+
+    function pinOwner(pin, except = -1) {
+        return constraintsTable.rowsData.find((row, index) => index !== except && String(row.location || '').split(',').some(value => value.trim() === String(pin)));
     }
 
-    const selectPin = (pin) => {
-        if (editRowIndex !== null && constraintsTable.rowsData[editRowIndex]) {
-            constraintsTable.rowsData[editRowIndex] = {
-                ...constraintsTable.rowsData[editRowIndex],
-                location: '' + pin
-            };
-            vscode.postMessage({ 
-                type: 'edit', 
-                editType: 'change',
-                rowIndex: editRowIndex,
-                field: 'location',
-                newValue: constraintsTable.rowsData[editRowIndex].location
-            });
+    function assignPin(index, pin) {
+        const row = constraintsTable.rowsData[index];
+        if (!row) { return false; }
+        const used = pinOwner(pin, index);
+        if (used) {
+            boardHint.textContent = 'El pin ' + pin + ' ya está asignado a ' + used.name + '.';
+            return false;
         }
-        updateEditWindow();
-        updateConstraintsTable();
-        boardPopup.classList.add('hide');
+        if (String(row.location).includes(',')) {
+            boardHint.textContent = 'Edita los dos pines de ' + row.name + ' en Opciones de la asignación.';
+            return false;
+        }
+        const location = String(pin);
+        if (row.location !== location) {
+            constraintsTable.rowsData[index] = { ...row, location };
+            vscode.postMessage({ type: 'edit', editType: 'change', rowIndex: index, field: 'location', newValue: location });
+        }
+        editRowIndex = index;
+        assigningRow = null;
+        return true;
+    }
+
+    function selectPin(pin) {
+        if (!isEditable) { return; }
+        if (assigningRow !== null) {
+            if (assignPin(assigningRow, pin)) { updateConstraintsTable(); updateEditWindow(); }
+            return;
+        }
+        const owner = pinOwner(pin);
+        if (owner) {
+            closePadPicker();
+            editRowIndex = constraintsTable.rowsData.indexOf(owner);
+            updateTableHighlight();
+            return;
+        }
+        pendingPin = pin;
+        pinPicker.hidden = false;
+        pinLabel.textContent = 'Pin ' + pin + ' · puerto del Top';
+        portChoice.replaceChildren(new Option('Buscando puertos…', ''));
+        portChoice.disabled = applyPad.disabled = true;
+        requestPorts();
     }
 
     const setupBoard = () => {
@@ -798,30 +842,32 @@ function main() {
         showBoardImage(boardImages, board);
         pinContainer.innerHTML = '';
         pins.forEach((pin, i) => {
-            const button = document.createElement('vscode-button');
+            const button = document.createElement('button');
+            button.type = 'button';
             button.id = `pin${i}`;
             button.setAttribute('pinNumber', `${pin.pinNumber}`);
+            button.setAttribute('aria-label', `Pin ${pin.pinNumber}`);
+            button.setAttribute('title', `Pin ${pin.pinNumber}`);
             button.classList.add('pin-btn');
-            button.setAttribute('appearance', 'icon');
-            const icon = document.createElement('span');
-            icon.classList.add('codicon');
-            icon.classList.add('codicon-pass-filled');
-            button.appendChild(icon);
             button.addEventListener('click', () => selectPin(pin.pinNumber));
             button.style.left = `${pin.x}px`;
             button.style.top = `${pin.y}px`;
             pinContainer.appendChild(button);
         });
         updateEditWindow();
+        requestAnimationFrame(fitBoard);
     }
 
     boardSelect.addEventListener('change', () => {
+        assigningRow = null; closePadPicker();
         board = boardSelect.value;
         setupBoard();
     });
 
     selectPinBtn.addEventListener('click', () => {
-        boardPopup.classList.remove('hide');
+        if (editRowIndex === null || !isEditable) { return; }
+        assignFromRow(editRowIndex);
+        boardPopup.scrollIntoView({block:'nearest'});
     });
     cancelBoardPopupBtn.addEventListener('click', () => {
         if (!boardPopup.classList.contains('hide')) {
@@ -829,7 +875,7 @@ function main() {
         }
     })
     boardPopup.addEventListener('click', (e) => {
-        if (e.target === boardPopup) {
+        if (e.target === boardPopup && !boardPopup.classList.contains('board-inline')) {
             boardPopup.classList.add('hide');
         }
     });
@@ -845,9 +891,7 @@ function main() {
         }
         ports = [];
         portPopup.classList.remove('hide');
-        vscode.postMessage({ 
-            type: 'getPorts'
-        });
+        requestPorts();
     })
     portPopup.addEventListener('click', (e) => {
         if (e.target === portPopup) {
@@ -946,7 +990,7 @@ function main() {
             }
         });
         if (newTemplates.length > 0) {
-            const index = constraintsTable.length;
+            const index = constraintsTable.rowsData.length;
             constraintsTable.rowsData = [
                 ...constraintsTable.rowsData,
                 ...newTemplates
@@ -967,46 +1011,29 @@ function main() {
     let editRowIndex = null;
 
     const updateEditWindow = () => {
-        if (editRowIndex === null || !constraintsTable.rowsData[editRowIndex]) {
+        const active = constraintsTable.rowsData[editRowIndex];
+        for (const button of pinContainer.querySelectorAll('.pin-btn')) {
+            const owner = pinOwner(button.getAttribute('pinNumber'));
+            button.classList.toggle('selected', !!owner && owner === active);
+            button.classList.toggle('used', !!owner && owner !== active);
+            const label = 'Pin ' + button.getAttribute('pinNumber') + (owner ? ' · ' + owner.name : '');
+            button.title = label;
+            button.setAttribute('aria-label', label);
+        }
+        if (pendingPin === null) {
+            const target = constraintsTable.rowsData[assigningRow];
+            boardHint.textContent = target
+                ? 'Selecciona el pin para ' + target.name + '.'
+                : 'Selecciona un puerto o un pin libre.';
+        }
+        if (!active) {
             noConstraintMessage.classList.remove('hide');
-            if (!editPanel.classList.contains('hide')) {
-                editPanel.classList.add('hide');
-            }
+            editPanel.classList.add('hide');
             return;
         }
-        
-        pinContainer.querySelectorAll('.pin-btn').forEach((el) => {
-            el.classList.remove('selected');
-            el.classList.remove('used');
-        });
-
-        const data = constraintsTable.rowsData[editRowIndex];
+        const data = active;
         editPanel.classList.remove('hide');
-        if (!noConstraintMessage.classList.contains('hide')) {
-            noConstraintMessage.classList.add('hide');
-        }
-
-        const pinNumbers = [];
-        
-        constraintsTable.rowsData.forEach((row, i) => {
-            if (i === editRowIndex) { return; }
-            const numbers = row.location.split(',');
-            numbers.map((n) => (n.trim())).forEach(number => {
-                const buttons = pinContainer.querySelectorAll(`.pin-btn[pinNumber="${number}"]`);
-                if (buttons.length > 0) {
-                    buttons.forEach((b) => b.classList.add('used'));
-                }
-            });
-        })
-        if (data.location) {
-            const numbers = data.location.split(',');
-            numbers.map((n) => (n.trim())).forEach(number => {
-                const buttons = pinContainer.querySelectorAll(`.pin-btn[pinNumber="${number}"]`);
-                if (buttons.length > 0) {
-                    buttons.forEach((b) => b.classList.add('selected'));
-                }
-            });
-        }
+        noConstraintMessage.classList.add('hide');
 
         editPortName.value = data.name;
         editPortLocation.value = data.location === '<Not Selected>' ? '' : data.location;
@@ -1090,7 +1117,7 @@ function main() {
             if (!document.activeElement.id === 'constraints-table') {
                 constraintsTable.focus();
             }
-            const rows = constraintsTable.querySelectorAll('vscode-data-grid-row');
+            const rows = constraintsTable.querySelectorAll('tbody tr');
             rows.forEach((row) => {
                 if (row.rowIndex === (editRowIndex + 1) && row.rowIndex > 0) {
                     if (!row.classList.contains('highlight')) {
@@ -1105,10 +1132,7 @@ function main() {
         });
     }
 
-    constraintsTable.addEventListener('cell-focused', (cellEvent) => {
-        editRowIndex = cellEvent.detail.parentElement.rowIndex - 1;
-        updateTableHighlight();
-    });
+    constraintsTable.addEventListener('keydown',event=>{if(!['ArrowUp','ArrowDown'].includes(event.key)||!constraintsTable.rowsData.length)return;event.preventDefault();editRowIndex=Math.max(0,Math.min(constraintsTable.rowsData.length-1,(editRowIndex??0)+(event.key==='ArrowUp'?-1:1)));constraintsTable.querySelectorAll('tbody tr')[editRowIndex]?.querySelector('button')?.focus();updateTableHighlight();});
 
     addConstraintBtn.addEventListener('click', () => {
         const newRow = {name: `port${constraintsTable.rowsData.length+1}`, location: '<Not Selected>', options: ''};
@@ -1119,10 +1143,11 @@ function main() {
         vscode.postMessage({ 
             type: 'edit', 
             editType: 'addition',
-            rowIndex: constraintsTable.rowsData.length - 1,
+            rowIndex: 0,
             rowValue: newRow
         });
         editRowIndex = 0;
+        document.getElementById('pin-options').open = true;
         updateConstraintsTable();
         updateTableHighlight();
     });
@@ -1139,6 +1164,7 @@ function main() {
             rowValue: constraintsTable.rowsData[editRowIndex]    
         });
         
+        assigningRow = null;
         constraintsTable.rowsData.splice(editRowIndex, 1);
         if (constraintsTable.rowsData.length === 0) {
             editRowIndex = null;
@@ -1531,7 +1557,7 @@ function main() {
 		switch (type) {
 			case 'init':
 				{
-                    isEditable = body.editable;
+                    isEditable = body.editable;boardSelect.disabled=Boolean(body.boardLocked);boardSelect.hidden=Boolean(body.boardLocked);document.getElementById('board-name').hidden=!body.boardLocked;boardSelect.title=body.boardLocked?'Placa definida en el proyecto':'Vista de placa';
                     const reverseBoardMap = {
                         'tangnano9k': 'Tang Nano 9K',
                         'tangnano4k': 'Tang Nano 4K',
@@ -1543,7 +1569,7 @@ function main() {
                         'icestick': 'iCEStick',
                         'upduino31': 'UPduino 3.1'
                     }
-                    const boardName = reverseBoardMap[body.board] || 'Tang Nano 9K';
+                    const boardName = reverseBoardMap[body.board] || 'Tang Nano 9K';document.getElementById('board-name').textContent=boardName;
                     board = boardSelect.value = boardName;
                     setupBoard();
 					if (body.untitled) {
@@ -1562,8 +1588,11 @@ function main() {
 				}
             case 'portResponse':
                 {
-                    ports = body.ports;
+                    readingPorts = false;
+                    ports = Array.isArray(body.ports) ? body.ports : [];
                     updatePortList();
+                    showPortChoices();
+                    return;
                 }
 			case 'getFileData':
 				{

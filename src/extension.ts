@@ -14,6 +14,9 @@ import { ToolchainStage } from './stages/stage';
 import { CommandOption } from './utils/command-options';
 import { getStagesForOption } from './stages';
 import { ModuleDebuggerWebviewContentProvider } from './panels/module-debugger';
+import { usesVhdl } from './utils/yosys-command';
+import { HdlWorkbench } from './hdl/workbench';
+import { resolveToolchainBinPath, toolchainEnvironment } from './utils/toolchain-environment';
 
 let myStatusBarItem: vscode.StatusBarItem;
 let projectStatusBarItem: vscode.StatusBarItem;
@@ -37,6 +40,12 @@ async function refreshDiagnostics(doc: vscode.TextDocument, verilogDiagnostics: 
         }
     }
     const projectFile = await parseProjectFile(undefined, selectedProject?.path);
+    if (!projectFile) { verilogDiagnostics.clear(); return; }
+    // Verilator does not parse VHDL. VHDL errors are reported by the build frontend.
+    if (projectFile && usesVhdl(projectFile)) {
+        verilogDiagnostics.clear();
+        return;
+    }
     const ossCadPath = await getOssCadSuitePath();
     if (!projectFile || !ossCadPath) {
         verilogDiagnostics.clear();
@@ -63,14 +72,7 @@ lint_off -file "${gowinCellsPath}"
             ...projectFile.includedFilePaths
         ],
         {
-        env: {
-            PATH: [
-                path.join(ossRootPath, 'bin'),
-                path.join(ossRootPath, 'lib'),
-                path.join(ossRootPath, 'py3bin'),
-                process.env.PATH
-            ].join(process.platform === 'win32' ? ';' : ':')
-        },
+        env: toolchainEnvironment(ossCadPath),
         cwd: projectFile.basePath
     });
     rmSync(vltConfigPath);
@@ -154,6 +156,16 @@ function convertLinesToIssue(lines: string[]): Issue | undefined {
 }
 
 export async function activate(context: vscode.ExtensionContext) {
+    new HdlWorkbench(context, project => {
+        selectedProject = project ? { path: project.projectPath, name: project.name } : undefined;
+        if (projectStatusBarItem) { projectStatusBarItem.text = project?.name || '<Auto-Detect Project>'; }
+    });
+    const hdlStatus = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 101);
+    hdlStatus.text = '$(circuit-board) FPGAeduDesign';
+    hdlStatus.tooltip = 'Abrir FPGAeduDesign HDL Workbench';
+    hdlStatus.command = 'fpgaedu.hdl.open';
+    hdlStatus.show();
+    context.subscriptions.push(hdlStatus);
     myStatusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
     myStatusBarItem.text = '$(megaphone) FPGA Toolchain';
     myStatusBarItem.command = RUN_TOOLCHAIN_CMD_ID;
@@ -215,8 +227,10 @@ async function getConfigOverrides(): Promise<Record<string, string>> {
     const config = vscode.workspace.getConfiguration('lushay');
     return {
         yosys: config.Build.overrideYosysPath,
+        ghdl: config.get<string>('Build.overrideGhdlPath') || '',
         nextpnr: config.Build.overrideNextpnrPath,
-        openFPGALoader: config.Build.overrideOpenFpgaLoaderPath
+        openFPGALoader: config.Build.overrideOpenFpgaLoaderPath,
+        gowinPack: config.get<string>('Build.overrideGowinPackPath') || ''
     }
 }
 
@@ -332,16 +346,19 @@ async function setupLogs(): Promise<void> {
     if (outputPanel) {
         outputPanel.dispose();
     }
-    rawOutputPanel = vscode.window.createOutputChannel('Toolchain Raw Output');
-    outputPanel = vscode.window.createOutputChannel('Toolchain Summary', 'fpga-toolchain-output');
+    rawOutputPanel = vscode.window.createOutputChannel('FPGAeduDesign · Detalle');
+    outputPanel = vscode.window.createOutputChannel('FPGAeduDesign · Resumen', 'fpga-toolchain-output');
     rawOutputPanel.show(true);
     outputPanel.show(false);
 }
 
 async function getOssCadSuitePath(): Promise<string | undefined> {
     const config = vscode.workspace.getConfiguration('lushay');
-    if (!config.has('OssCadSuite') || !config.OssCadSuite.path) {
-        const selection = await vscode.window.showErrorMessage('OSS Cad Suite Path not setup', 'Setup Now', 'Get OSS Cad Suite');
+    const ossCadPath = resolveToolchainBinPath(
+        config.get<string>('Toolchain.binPath'), config.get<string>('OssCadSuite.path')
+    );
+    if (!ossCadPath) {
+        const selection = await vscode.window.showErrorMessage('Set lushay.Toolchain.binPath for external tools or configure OSS CAD Suite', 'Setup Now', 'Get OSS Cad Suite');
         if (selection === 'Setup Now') {
             setupOssCadSuitePath();
         }
@@ -349,10 +366,6 @@ async function getOssCadSuitePath(): Promise<string | undefined> {
             getOssCadSuite();
         }
         return;
-    }
-    let ossCadPath: string = config.OssCadSuite.path;
-    if (!ossCadPath.replace(/\/\\/g, '').endsWith('bin')) {
-        ossCadPath = path.join(ossCadPath, 'bin');
     }
     try {
         const cadPathInfo = statSync(ossCadPath);
@@ -368,25 +381,9 @@ async function getOssCadSuitePath(): Promise<string | undefined> {
 async function clickedPanelButton(): Promise<void> {
     await setupLogs();
     const config = vscode.workspace.getConfiguration('lushay');
-    if (!config.has('OssCadSuite') || !config.OssCadSuite.path) {
-        logToBoth('Error OSS Cad Suite Path not setup in settings');
-        const selection = await vscode.window.showErrorMessage('OSS Cad Suite Path not setup', 'Setup Now', 'Get OSS Cad Suite');
-        if (selection === 'Setup Now') {
-            setupOssCadSuitePath();
-        }
-        if (selection === 'Get OSS Cad Suite') {
-            getOssCadSuite();
-        }
-        return;
-    }
-    let ossCadPath: string = config.OssCadSuite.path;
-    if (!ossCadPath.replace(/\/\\/g, '').endsWith('bin')) {
-        ossCadPath = path.join(ossCadPath, 'bin');
-    }
-
-    const cadPathInfo = statSync(ossCadPath);
-    if (!cadPathInfo || !cadPathInfo.isDirectory()) {
-        logToBoth('Error OSS Cad Suite Path is not a directory');
+    const ossCadPath = await getOssCadSuitePath();
+    if (!ossCadPath) {
+        logToBoth('Error: configure an existing toolchain binary directory in settings');
         return;
     }
 
@@ -441,6 +438,11 @@ async function clickedPanelButton(): Promise<void> {
         return;
     }
 
+    if (option === CommandOption.RUN_TESTBENCH && projectFile.language) {
+        await vscode.commands.executeCommand('fpgaedu.hdl.simulate', path.join(projectFile.basePath, projectFile.fileName));
+        return;
+    }
+
     if (option === CommandOption.OPEN_TERMINAL) {
         await openTerminal(ossCadPath, projectFile);
         return;
@@ -458,11 +460,23 @@ async function clickedPanelButton(): Promise<void> {
     if (!validSettings) {
         return;
     }
-    const stages = await getStagesForOption(projectFile, option as CommandOption, toolchain);
+    let stages;
+    try {
+        stages = getStagesForOption(projectFile, option as CommandOption, toolchain);
+    } catch (error) {
+        logToBoth('Error: ' + String(error));
+        return;
+    }
     const stageInstances: ToolchainStage[] = [];
     for (const stageClass of stages) {
         const nextStage = new stageClass(projectFile);
-        const responseCode = await nextStage.runProg(stageInstances[stageInstances.length - 1]);
+        let responseCode;
+        try {
+            responseCode = await nextStage.runProg(stageInstances[stageInstances.length - 1]);
+        } catch (error) {
+            logToBoth('Error: ' + String(error));
+            break;
+        }
         if (responseCode !== 0) {
             logToBoth('Task finished with errors exiting')
             break;
@@ -517,20 +531,11 @@ async function validateProjectFileAndOption(projectFile: ProjectFile, option: Co
 }
 let terminal: vscode.Terminal | undefined;
 async function openTerminal(ossCadSuiteBinPath: string, projectFile: ProjectFile): Promise<void> {
-    const ossRootPath = path.resolve(ossCadSuiteBinPath, '..');
     if (!terminal || terminal.exitStatus) {
         terminal = vscode.window.createTerminal({
-            name: 'OSS-Cad-Suite',
+            name: 'FPGA Toolchain',
             cwd: projectFile.basePath,
-            env: {
-                PATH: [
-                    path.join(ossRootPath, 'bin'),
-                    path.join(ossRootPath, 'lib'),
-                    path.join(ossRootPath, 'py3bin'),
-                    process.env.PATH
-                ].join(process.platform === "win32" ? ';' : ':'),
-                something: 'demo'
-            },
+            env: toolchainEnvironment(ossCadSuiteBinPath),
         });
     }
     if (process.platform === 'win32') {

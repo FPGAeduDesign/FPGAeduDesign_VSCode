@@ -1,0 +1,31 @@
+type Bit = number | string;
+interface NamedSignal { name: string; bits: Bit[]; offset?: number; upto?: number; }
+
+/** Reuse declared names without inventing a bus for unrelated or permuted bits. */
+export function createSignalNamer(module: any): (bits: Bit[]) => string | undefined {
+    const exact = new Map<string, string>(), byBit = new Map<Bit, NamedSignal[]>();
+    const entries = [...Object.entries<any>(module.ports || {}), ...Object.entries<any>(module.netnames || {})];
+    for (const [name, net] of entries) {
+        if (name.startsWith('$') || net.hide_name === 1 || net.attributes?.fpgaedu_generated || !Array.isArray(net.bits)) { continue; }
+        const signal: NamedSignal = { ...net, name }, key = JSON.stringify(signal.bits);
+        if (!exact.has(key)) { exact.set(key, name); }
+        for (const bit of new Set<Bit>(signal.bits)) {
+            const list = byBit.get(bit) || []; list.push(signal); byBit.set(bit, list);
+        }
+    }
+    return bits => {
+        if (!bits?.length) { return; }
+        if (bits.every(bit => typeof bit === 'string')) {
+            const value = [...bits].reverse().join('');
+            return bits.length === 1 ? value : /^[01]+$/.test(value) ? '0x' + BigInt('0b' + value).toString(16).padStart(Math.ceil(bits.length / 4), '0') : value;
+        }
+        const named = exact.get(JSON.stringify(bits));
+        if (named) { return named; }
+        for (const signal of byBit.get(bits[0]) || []) {
+            const positions = bits.map(bit => signal.bits.indexOf(bit));
+            if (positions.some(index => index < 0) || positions.some((index, i) => i > 0 && index - positions[i - 1] !== 1)) { continue; }
+            const indices = positions.map(index => (signal.offset || 0) + (signal.upto ? signal.bits.length - 1 - index : index));
+            return signal.name + (bits.length === 1 ? '[' + indices[0] + ']' : '[' + indices.at(-1) + ':' + indices[0] + ']');
+        }
+    };
+}

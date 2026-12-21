@@ -1,0 +1,23 @@
+{
+  "name": "demo-verilog",
+  "language": "verilog",
+  "board": "tangnano9k",
+  "top": "demo_top",
+  "includedFiles": [
+    "controller.v",
+    "demo_top.v"
+  ],
+  "constraintsFile": "pins.cst",
+  "programMode": "ram",
+  "testBenches": [
+    "demo_tb.v"
+  ],
+  "ghdlOptions": [
+    "--std=08"
+  ],
+  "vhdlFrontend": "auto",
+  "simulation": {
+    "top": "demo_tb",
+    "stopTime": "300ns"
+  }
+}

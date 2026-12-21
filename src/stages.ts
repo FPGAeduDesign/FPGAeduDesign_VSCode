@@ -12,6 +12,7 @@ import { YosysCSTCheckStage } from './stages/yosys-cst-check';
 import { YosysECP5Stage, YosysGowinStage, YosysICE40Stage } from './stages/yosys-synth';
 import { CommandOption } from './utils/command-options';
 import { boardToToolchain, ToolchainProject } from './utils/device-info';
+import { isVhdlFile, usesVhdl } from './utils/yosys-command';
 
 type StageClass = new (projectFile: ProjectFile) => ToolchainStage;
 
@@ -41,6 +42,21 @@ export function getBuildStagesForToolchain(toolchain: ToolchainProject): StageCl
 }
 
 export function getStagesForOption(projectFile: ProjectFile, option: CommandOption, toolchainSource: 'open-source' | 'cloud'): StageClass[] {
+    const building = option === CommandOption.BUILD_ONLY || option === CommandOption.BUILD_AND_PROGRAM;
+    if (usesVhdl(projectFile)) {
+        if (building && !projectFile.includedFilePaths.every(isVhdlFile)) {
+            throw new Error('Mixed VHDL/Verilog synthesis is not supported yet. Select one source language in includedFiles.');
+        }
+        if (building && toolchainSource === 'cloud') {
+            throw new Error('VHDL synthesis requires the local open-source toolchain; cloud builds are not supported by this integration.');
+        }
+        if (option === CommandOption.RUN_TESTBENCH) {
+            throw new Error('Run Testbench currently uses iVerilog and does not support VHDL projects. Use GHDL to run VHDL testbenches.');
+        }
+    }
+    if (option === CommandOption.RUN_TESTBENCH && isVhdlFile(projectFile.testBenchPath)) {
+        throw new Error('VHDL testbenches must be run with GHDL; iVerilog accepts Verilog testbenches only.');
+    }
     const toolchain = boardToToolchain(projectFile.board);
     if (toolchain == ToolchainProject.APICULA && toolchainSource === 'cloud') {
         if (option === CommandOption.BUILD_ONLY) {

@@ -3,6 +3,7 @@ import * as path from 'path';
 import { gowinDeviceInfo, ecp5DeviceInfo, ice40DeviceInfo } from "../utils/device-info";
 import * as fs from 'fs';
 import { spawnSync } from "child_process";
+import { toolchainEnvironment } from '../utils/toolchain-environment';
 
 enum NextPnREditions {
     GOWIN = 'Gowin',
@@ -18,8 +19,11 @@ function createNextPnRStage(edition: NextPnREditions) {
         private getExectuable(): string {
             switch (edition) {
                 case NextPnREditions.GOWIN:
-                    const himbaechelPath = path.join(ToolchainStage.ossCadSuiteBinPath, 'nextpnr-himbaechel');
-                    if (fs.existsSync(himbaechelPath) || fs.existsSync(himbaechelPath + '.exe')) {
+                    const directories = ToolchainStage.ossCadSuiteBinPath ? [ToolchainStage.ossCadSuiteBinPath] : (process.env.PATH || '').split(path.delimiter).filter(Boolean);
+                    if (directories.some(directory => {
+                        const executable = path.join(directory, 'nextpnr-himbaechel');
+                        return fs.existsSync(executable) || fs.existsSync(executable + '.exe');
+                    })) {
                         return 'nextpnr-himbaechel';
                     }
                     return 'nextpnr-gowin';
@@ -37,25 +41,18 @@ function createNextPnRStage(edition: NextPnREditions) {
 
             switch (edition) {
                 case NextPnREditions.GOWIN:
-                    const ossRootPath = path.resolve(ToolchainStage.ossCadSuiteBinPath, '..');
                     const res = spawnSync(
                         nextPnrPath,
                         [
                             '--help'
                         ],
                         {
-                        env: {
-                            PATH: [
-                                path.join(ossRootPath, 'bin'),
-                                path.join(ossRootPath, 'lib'),
-                                path.join(ossRootPath, 'py3bin'),
-                                process.env.PATH
-                            ].join(process.platform === 'win32' ? ';' : ':')
-                        },
+                        env: toolchainEnvironment(ToolchainStage.ossCadSuiteBinPath),
                         cwd: this.projectFile.basePath,
                     });
 
-                    const isHimBaechel = (res.stdout.toString() + res.stderr.toString()).includes('vopt');
+                    if (res.error) { throw new Error(`No se pudo ejecutar ${nextPnrPath}: ${res.error.message}`); }
+                    const isHimBaechel = ((res.stdout?.toString() || '') + (res.stderr?.toString() || '')).includes('vopt');
                     const {device, family, freq} = gowinDeviceInfo(this.projectFile.board);
                     const chibDbPath = path.join(ToolchainStage.ossCadSuiteBinPath, '..', 'share', 'nextpnr', 'himbaechel', 'gowin', 'chipdb-' + family + '.bin');
                     return [
@@ -76,7 +73,7 @@ function createNextPnRStage(edition: NextPnREditions) {
                             ['--vopt', 'cst=' + this.projectFile.constraintsFile] :
                             ['--cst', this.projectFile.constraintsFile]
                         ),
-                        ...(isHimBaechel && !(ToolchainStage.overrides['nextpnr']) ?
+                        ...(isHimBaechel && !(ToolchainStage.overrides['nextpnr']) && Boolean(ToolchainStage.ossCadSuiteBinPath) && fs.existsSync(chibDbPath) ?
                             ['--chipdb', chibDbPath] :
                             []
                         ),

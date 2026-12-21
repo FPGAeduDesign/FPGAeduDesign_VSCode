@@ -1,0 +1,28 @@
+{
+    "name": "Estados · systemverilog",
+    "language": "systemverilog",
+    "board": "tangnano9k",
+    "top": "states_demo",
+    "includedFiles": [
+        "states_demo.sv"
+    ],
+    "constraintsFile": "pins.cst",
+    "testBenches": [
+        "states_tb.sv"
+    ],
+    "vhdlFrontend": "auto",
+    "ghdlOptions": [
+        "--std=08"
+    ],
+    "simulation": {
+        "top": "states_tb",
+        "stopTime": "220ns"
+    },
+    "waveformStates": {
+        "state_view": {
+            "00": "uno",
+            "01": "dos",
+            "10": "tres"
+        }
+    }
+}

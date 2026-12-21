@@ -1,5 +1,8 @@
 import { ToolchainStage } from "./stage";
 import * as path from 'path';
+import { prepareYosysCommand } from '../hdl/frontend';
+import { toolchainEnvironment } from '../utils/toolchain-environment';
+import { quoteYosysArgument, usesVhdl } from '../utils/yosys-command';
 
 enum YosysEditions {
     GOWIN = 'Gowin',
@@ -39,17 +42,22 @@ function createYosysSynthStage(edition: YosysEditions) {
             const outPath = path.join(this.projectFile.basePath, this.projectFile.name + '.json');
             const options = this.getOptions();
             const synthCommand = this.getSynthCommand();
-            const synthesisCommand = [
-                yosysPath,
-                '-p',
-                `read_verilog ${this.projectFile.includedFilePaths.join(' ')}; ${synthCommand} -top ${this.projectFile.top || 'top'} -json ${outPath} ${options}`
-            ];
+            const synthesisCommand = await prepareYosysCommand(this.projectFile, yosysPath, top => [
+                `${synthCommand} -top ${top} -json ${quoteYosysArgument(outPath)} ${options}`
+            ], { ghdl: ToolchainStage.overrides['ghdl'] || path.join(ToolchainStage.ossCadSuiteBinPath, 'ghdl'), env: toolchainEnvironment(ToolchainStage.ossCadSuiteBinPath), log: line => ToolchainStage.logger.logToRaw(line) });
             this.filesCreated.push(outPath);
-            return this.runCommand(synthesisCommand);
+            try {
+                return await this.runCommand(synthesisCommand.command);
+            } finally {
+                synthesisCommand.dispose();
+            }
         }
     
         protected onCommandStart(): void {
             ToolchainStage.logger.logToBoth(`Starting Synthesys with Yosys (${edition})`);
+            if (usesVhdl(this.projectFile)) {
+                ToolchainStage.logger.logToBoth('    VHDL frontend: GHDL');
+            }
         }
     
         protected onCommandEnd(): void {

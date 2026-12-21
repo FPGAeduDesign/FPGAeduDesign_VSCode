@@ -4,7 +4,7 @@ import { gowinDeviceInfo } from "../utils/device-info";
 
 export class GowinPackStage extends ToolchainStage {
     public async runProg(previousStage: ToolchainStage | undefined): Promise<number | null> {
-        const gowinPackPath = path.join(ToolchainStage.ossCadSuiteBinPath, 'gowin_pack');
+        const gowinPackPath = ToolchainStage.overrides['gowinPack'] || path.join(ToolchainStage.ossCadSuiteBinPath, 'gowin_pack');
         const inputPath = previousStage?.getFilesCreated()[0];
         if (!inputPath) {
             ToolchainStage.logger.logToBoth('    Error: no routed netlist file');

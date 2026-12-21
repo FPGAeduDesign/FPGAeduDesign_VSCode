@@ -1,4 +1,169 @@
+# v0.14.2 · MUX legible y proporción de compuertas agrupadas · 2026-11-23
+
+- **Compuertas agrupadas** ajusta el cuerpo y reparte los terminales con una separación regular. La altura crece con las entradas y el ancho conserva la proporción de las primitivas originales. AND, OR y XOR de dos entradas, registros, puertos e instancias mantienen sus símbolos originales. Las etapas con funciones diferentes permanecen separadas.
+- **MUX compacto** presenta entradas alineadas y controles con sus nombres HDL, incluidos índices reales de bus. Las condiciones breves quedan visibles; las largas se abrevian y conservan el detalle completo bajo el puntero.
+- **Tipo de selección** identifica selección binaria completa, cadenas de prioridad, operadores one-hot y árboles condicionales a partir de la estructura conservada en el análisis.
+- **Buses** muestra el ancho en los terminales de datos del MUX y omite la marca externa duplicada del mismo canal.
+- **Seguimiento** resalta el terminal concreto del MUX conectado a la ruta seleccionada. Ctrl+clic y Ctrl+Enter consultan el HDL correspondiente; Esc limpia el seguimiento y la referencia.
+- **Verificación de dimensiones** compara las plantillas originales y los elementos renderizados con v0.14.1. Las agrupaciones y los ajustes de disposición pertenecen al dibujo del resultado de análisis.
+
+# v0.14.1 · Proporción de compuertas y referencias de rutas · 2026-11-23
+
+- **Compuertas compactas** amplía un 50 % el cuerpo de AND, OR, XOR, NAND, NOR y XNOR de varias entradas, con la altura y separación de terminales de la propuesta aprobada. Las curvas, la burbuja y los anclajes se calculan con el nuevo ancho.
+- **Seguimiento de rutas** conserva el resaltado del cable, sus ramas y sus extremos. Se retira el recuadro fijo y el nombre queda disponible al pasar el puntero. Se mantiene el anuncio accesible de la selección.
+- **Origen HDL** incorpora Ctrl+clic y Ctrl+Enter sobre una ruta. Las entradas apuntan a su declaración y las señales internas o de salida a los controladores que conservan un origen verificado. Los buses mantienen los orígenes por bit y las ubicaciones múltiples se eligen en el selector nativo. Las referencias se comprueban contra el proyecto y la revisión actuales.
+- **Vistas** ofrece Compuertas cuando su circuito difiere de Arquitectura en el módulo inspeccionado. Las referencias de origen y el orden de las propiedades del netlist no producen opciones duplicadas. Un acceso anterior a una vista redundante recupera Arquitectura.
+- **Avisos** permite consultar HDL durante una operación y descarta acciones concurrentes que ya estaban bloqueadas. Los avisos antiguos se limpian al cambiar de contexto, iniciar un trabajo o recibir un resultado válido. Las consultas de origen usan la barra de estado y Output; los errores actuales de análisis conservan su indicador y acceso al detalle.
+
+# v0.14.0 · RTL compacto y seguimiento de conexiones · 2026-11-23
+
+- **Vista Compacta** representa cadenas privadas de AND, OR y XOR con compuertas de varias entradas, también para operaciones bit a bit entre buses del mismo ancho. Incluye NAND, NOR y XNOR cuando la inversión pertenece a la salida del grupo. Las señales intermedias declaradas, las conexiones compartidas, los cambios de ancho y los límites de módulo conservan su representación individual.
+- **Multiplexores** agrupa árboles privados en un símbolo con sus condiciones de selección. Los selectores S0, S1 y sucesivos identifican cada entrada de control y sus condiciones exactas. Los multiplexores paralelos se identifican como one-hot. Los grupos se limitan a 32 entradas lógicas y 8 alternativas de datos para mantener la lectura.
+- **Conexiones** permite seleccionar un cable con clic o teclado, resalta sus ramificaciones y extremos y muestra una etiqueta discreta con su nombre y ancho. El seguimiento distingue identidades eléctricas y bits de bus. Esc o el fondo limpia la selección.
+- **Navegación HDL** conserva los orígenes de los elementos reunidos. El acceso al código y la exportación siguen disponibles en la nueva vista.
+- **Renderizado** serializa las peticiones al motor de esquemas para mantener los símbolos correctos al alternar vistas. Las agrupaciones se construyen en la proyección del dibujo.
+
+# v0.13.3 · Identidad y presentación de FPGAeduDesign · 2026-11-23
+
+- **Marketplace** adopta el nombre FPGAeduDesign HDL Workbench y la identidad `fpgaedudesign.fpgaedudesign`. Se incorpora a Roly Sandro Gutierrez Benito en los metadatos de autor y a **@rsgb24** en la presentación.
+- **Marca visible** utiliza FPGAeduDesign en Output, ajustes, barra de estado y mensajes del simulador.
+- **Presentación** reúne las funciones de la extensión, los pasos de uso, las herramientas externas necesarias y los canales de soporte.
+- **Empaquetado** comprueba el nombre y editor declarados, y genera los archivos con la marca completa.
+- **Instalación** documenta la transición desde la identidad de las versiones de prueba y la preparación de las sesiones bajo la nueva identidad.
+
+# v0.13.2 · Proyectos y jerarquía de Diseño · 2026-11-23
+
+- **Proyectos** incorpora el icono × para quitar una entrada del explorador. El cierre se recuerda incluso para proyectos detectados dentro de la carpeta de trabajo. Abrir de nuevo su archivo de proyecto recupera la entrada.
+- **Proyecto activo** pasa a otro proyecto disponible cuando se quita el actual. Al quitar el último, se cierra su sesión de resultados y se limpia la selección de la barra de estado.
+- **Diseño** presenta el Top como primera raíz desplegada y anida las instancias con su entidad y nombre. Las FSM aparecen dentro de su módulo. Otros diseños se agrupan al final.
+- **Jerarquía** muestra dependencias declaradas antes del análisis y las instancias elaboradas después. Cada aparición tiene su propio identificador y los hijos se cargan al desplegar la rama.
+
+# v0.13.1 · Desglose y mediciones en Waves · 2026-11-17
+
+- **Buses** muestra los bits desde la flecha junto al nombre o con doble clic, tanto en Testbench como en Interactivo. El modo compacto conserva ese acceso y pagina de 32 en 32 cuando hace falta.
+- **Selección** resalta la fila sin remontar el gráfico. Al medir, el diagrama se reemplaza completo para mantener la posición vertical.
+- **Cursores** permite ocultar A o B desde su marcador y recuperarlo desde su botón de tiempo. La medición Δt queda disponible con ambos visibles.
+- **Exportación** está accesible en la barra principal. PNG y SVG conservan los marcadores visibles y sus tiempos en una franja inferior adaptada al tema del editor.
+
+# v0.13.0 · Simulación en milisegundos y FSM inicializadas · 2026-11-16
+
+- **Waves** conserva el desplazamiento temporal en modo simple. La configuración admite tiempos de testbench en ns, µs y ms. En modo interactivo se muestra la duración de la ventana según el paso y los intervalos.
+- **Estímulos** incorpora generación aleatoria para entradas escalares y buses, reloj con semiperiodo en intervalos, edición de bus con doble clic y desglose por bits. El editor de valores usa el formato seleccionado y valida el ancho.
+- **Recálculo** muestra el estado en un icono fijo del visor y utiliza la revisión HDL guardada. Los mensajes de simulación quedan en Waves y su detalle se consulta en Output. El análisis al guardar agrupa cambios con una espera de 180 ms.
+- **Trazas largas** agrupa visualmente transiciones densas al alejarse. La vista integrada indica cuando alcanza su límite y permite guardar el archivo completo.
+- **RTL** muestra el ancho con una marca diagonal en los buses de interfaz y en los conductores externos de la arquitectura. El menú de opciones usa iconos alineados.
+- **FSM** recupera registros VHDL enumerados e inicializados con un `case` cuando la heurística de Yosys los omite en el flujo GHDL a Verilog. La recuperación trabaja en la vista de análisis.
+
+# v0.12.0 · Diseño, análisis al guardar y visor adaptable · 2026-11-16
+
+- **Diseño** ejecuta el bitstream y la programación en SRAM directamente. Flash y detección están en el menú. Output recibe el detalle de la herramienta. La barra de estado muestra la etapa del bitstream y el porcentaje de escritura cuando lo informa el programador.
+- **Analizar al guardar** reanaliza el Top al guardar una fuente. Agrupa guardados, cede el paso a las operaciones manuales y conserva el diagrama anterior si falla el análisis.
+- **RTL** concentra la navegación y el ajuste. La selección resalta las líneas de HDL y Esc limpia el resaltado. Conserva la leyenda y usa una nota breve para orígenes aproximados. El dibujo combina inversores privados de un bit con sus compuertas y corrige el relleno de OR, NOR, XOR y XNOR.
+- **FSM** identifica el Top cuando no se detectan máquinas. Abre por primera vez el visor en el análisis manual de un Top con una única FSM propia. En RTL hay acceso directo a las máquinas detectadas en toda la jerarquía.
+- **Waves** pasa al modo simple en paneles angostos y recupera la depuración, los cursores y la escala al ensancharse. Agrupa flancos, seguimiento, formatos y estímulos, y muestra la salida del simulador en Output.
+- **Pines** permite elegir un puerto desde un pin libre o elegir el pin de un puerto desde su fila. Las opciones eléctricas quedan plegadas y Ctrl+S guarda la asignación.
+
+# v0.11.0 · Alta de proyectos con selectores nativos · 2026-11-16
+
+- **Añadir proyecto** reúne vacío, ejemplo y abrir existente en el selector de VS Code. Crear o activar un proyecto deja el editor actual en su sitio. Se heredan las rutas de herramientas activas y las rutas de proyectos abiertos se recuerdan.
+- El árbol gestiona Sources, Testbenches, Top y pines. La ficha queda como **Detalles del proyecto HDL** en su menú contextual. Las acciones de Implementación y Programación pasan al menú de Diseño.
+- **Analizar RTL** comprueba el Top y muestra el esquema al terminar. Las declaraciones VHDL sin arquitectura muestran la interfaz. La cancelación deja el editor en su sitio.
+- Cambiar el modo, módulo, testbench o tiempos de simulación actualiza la barra lateral. **Ejecutar simulación** abre Waves y los resultados tienen acceso directo desde el árbol. Se retiran los accesos duplicados en las cabeceras.
+
+# v0.10.0 · Crear desde cero, Top visible y estados en Waves · 2026-11-04
+
+- Crear proyecto HDL inicia en **Vacío**: configuración, restricciones sin asignaciones y .gitignore; ninguna fuente/testbench de demostración. **Ejemplo** conserva controller/demo_top/demo_tb de forma explícita. Los proyectos nuevos usan listas de archivos explícitas y no incorporan vecinos del disco.
+- Sources y Testbenches reciben acciones separadas **Crear archivo** y **Añadir existente**, disponibles en esos grupos y en el proyecto. Se crea un archivo del lenguaje seleccionado en la carpeta del proyecto, se registra únicamente su referencia y se abre en el editor nativo. No se sobrescriben archivos ni se admiten rutas en el nombre. El testbench base debe completarse con señales y DUT.
+- Fila **Top** visible dentro del proyecto. El contexto de una fuente y los diseños declarados permiten seleccionarlo. La primera entidad única se establece automáticamente; con varias candidatas se ofrece un selector. Quitar todas las referencias vuelve a un proyecto vacío sin borrar los archivos físicos. Se rechazan nombres de síntesis que solo se parecen al nombre real de una entidad.
+- Antes de analizar/implementar se comprueba el Top: un demo_top obsoleto se corrige a la única entidad existente, o se solicita una elección si hay varias. La preparación interactiva usa solo objetivos declarados. Se invalidan resultados cuando cambian fuentes/Top.
+- El asistente conserva la ventana y el workspace actuales, incluso si el destino está fuera de sus carpetas. Activa la barra FPGAeduDesign, muestra el nuevo proyecto y cierra el asistente al terminar. Se elimina la llamada automática a Abrir carpeta.
+- Herramientas guarda la búsqueda y rutas propias en `toolchain` del proyecto. Se mantiene el uso de PATH, bin y ejecutables individuales, también sin workspace abierto. Los proyectos legados heredan los ajustes del workspace hasta guardar sus herramientas. Cambiar rutas conserva la firma del diseño y la sesión retenida; el bitstream sí queda obsoleto.
+- Waves dibuja únicamente guías verticales principales adaptadas al zoom; las marcas menores quedan en la regla superior. Se retiran las líneas horizontales y el fondo de celdas de edición. Un relleno tenue marca los intervalos digitales conocidos en 1.
+- Formatos **Auto** y **Estados** con mapas explícitos `waveformStates`. La presentación puede mostrar uno/dos/tres y volver a Bin/Hex sin modificar valores ni simular de nuevo. No se infieren nombres desde una recodificación de síntesis. X/Z conservan su representación.
+- Ejemplos de estados en VHDL, Verilog y SystemVerilog, con testbench que verifica diez flancos. VHDL conserva GHW y expone state_view como espejo digital para el visor integrado. Los ejemplos incluyen mapas de etiquetas y documentación de su alcance.
+- Regresiones de creación vacía, no incorporación de archivos vecinos, creación sin sobrescribir, cambios de Top, recuperación de demo_top, foco sin Abrir carpeta, herramientas por proyecto y formato de estados. Simulaciones y RTL reales de los tres ejemplos; regresión interactiva de 64 intervalos de 10 ns.
+
+# v0.9.0 · Flancos directos, pines centrados y proyecto sin duplicados · 2026-11-04
+
+- Waves sustituye el desplegable de flancos por botones ↑/↓ independientes, reloj visible y navegación anterior/siguiente. El indicador A/B y el subrayado de los tipos activos usan el color del cursor seleccionado. Subida+bajada recorre ambos tipos; sin tipos activos, las flechas se deshabilitan. La medición Δt y Ajustar A–B se conservan; este último pasa a icono con ayuda.
+- El editor CST/PCF/LPF usa centros de pads en una escena común de 600 px. Los marcadores son botones nativos centrados, independientes del tamaño interno del Toolkit. Se mantiene la numeración de los perfiles de placa. Ajustar muestra su porcentaje efectivo; las escalas fijas son 50/75/100/150/200 %, con 100 % = 1:1. Imagen y hitboxes se escalan juntos y permiten desplazamiento. La placa del proyecto aparece como texto legible, sin un selector deshabilitado.
+- Las pestañas Proyecto, Crear proyecto HDL, RTL, FSM, Waves, Herramientas, Implementación, Programación y el editor de pines reciben sus iconos correspondientes en variantes clara/oscura. Los iconos proceden del mismo conjunto Codicons usado en las acciones.
+- Ondas pasa a Waves; Fuentes pasa a Sources; Preparación de simulación pasa a Configuración. Los IDs de comandos, vistas, archivos de proyecto y estados guardados se conservan.
+- Proyecto se convierte en ficha de propiedades: placa, Top, testbench activo, restricciones, orden de compilación y apertura de su JSON. Se eliminan los accesos repetidos de analizar, simular, crear/abrir, implementar y programar. La barra lateral mantiene la gestión y ejecución.
+- Crear proyecto HDL mantiene un asistente independiente Proyecto → Placa → Herramientas, con resumen de nombre, lenguaje, ubicación, placa y búsqueda de ejecutables antes de crear. Se retiran el panel antiguo de proyecto y mensajes redundantes de estas dos vistas.
+- Se añaden regresiones para filtros de flancos y cursor B, ficha de configuración e iconos de pestañas. La revisión de navegador mide centros sobre el PNG original y verifica escalas, temas y anchos de 320–1040 px.
+
+# v0.8.0 · Preparación lateral y visores de resultados
+
+Logo nuevo con transparencia, cabeceras más amplias e iconos de acciones con títulos breves. Proyectos con grupos virtuales de fuentes/testbenches, añadir/quitar referencias, orden de compilación, selección de Top y testbench activo. Preparación de simulación desde el árbol y nuevo catálogo nativo de señales. El visor de ondas deja los formularios de preparación y concentra navegación, medición, flancos, formatos, edición y exportación en una barra compacta y menús. Se conservan cursores y zoom al gestionar señales y al utilizar Herramientas. La preparación inicial respeta los tiempos elegidos y genera el reloj para todos los intervalos. Pines con placa visible, selección directa, Ajustar/100 %, puntos legibles en ambos temas y tabla nativa sin filas duplicadas; se corrigen índices de inserción para las ediciones. Se mantiene la validación del manifiesto y se excluye dist del VSIX.
+
+# v0.7.1 · Registro del explorador
+
+Corrige el ID del contenedor de la barra de actividad: `fpgaedu.explorer` → `fpgaedu-explorer`. Los cuatro IDs de las vistas y el estado de los grupos se conservan. Se añade validación de contenedores, vistas y eventos antes de compilar/empaquetar y sobre cada VSIX. Las pruebas de árboles ahora comprueban sus registros contra el manifiesto real.
+
+# v0.7.0 · Explorador nativo
+
+Logo en la barra de actividad con árboles de Proyectos, Diseño, Simulación y Herramientas. Grupos plegables, Contraer todo y expansión persistida por espacio de trabajo. Pestañas independientes y sesiones retenidas al abrir/cerrar la configuración. Asistente Proyecto → Placa → Entorno con selección nativa de carpeta, validación y creación sin sobrescribir. Formularios y diagramas adaptados a tema claro/oscuro; FSM petróleo/turquesa. Selección RTL/FSM con latido sobre el contorno real, sin marcos añadidos; Escape o fondo deseleccionan. Puertos de interfaz clásicos, incluido inout. Implementación y programación separadas con estado real de etapa, detección por openFPGALoader, RAM/Flash explícitos y comprobación de vigencia del bitstream. La implementación admite PATH sin exigir un directorio de OSS CAD y descubre nextpnr-himbaechel en PATH.
+
+# v0.6.0 · Jerarquía didáctica y cursor activo
+
+Vista inicial de interfaz de entidad con puertos, disponible antes de la arquitectura. Cajas de instancia grandes y diferenciadas, con entidad e instancia identificadas; navegación de niveles por doble clic. La vista de arquitectura conserva las celdas FSM reales anteriores a fsm_map como bloques amarillos que abren su máquina, junto a la opción de compuertas mapeadas. FSM seleccionada con contorno propio y latido, respetando movimiento reducido. Enlaces al HDL para puertos, instancias y elementos generados, con selección de usos para constantes compartidas y referencias explícitas de declaración/señal cuando corresponde. Ondas con grupos de herramientas, flancos ascendentes/descendentes/ambos en ambas direcciones y lecturas/transporte sobre el cursor activo. Ejercicio de entidad sin arquitectura y pruebas reales de los tres lenguajes.
+
+# v0.5.2 · Diagramas y temas
+
+Colores de controles emparejados con el tema de VS Code, incluido el modo claro y los controles deshabilitados. Selección con contorno, halo y destello breve en RTL/FSM. FSM pequeñas con rutas curvas hacia el exterior y carriles opuestos; modo de edición visual para mover estados, curvaturas y etiquetas, con restauración y persistencia por revisión del diseño. Zoom con Ctrl+rueda en RTL/FSM/Ondas; regla con divisiones principales/secundarias y guías horizontales opcionales. Exportación local PNG/SVG con colores resueltos; los GHW/VCD originales se conservan por separado. La paleta de circuito predeterminada no cambia: tres propuestas se entregan en imágenes.
+
+# v0.5.1 · Formatos, navegación y zoom
+
+Formato por señal o global con valores X/Z preservados, decimal con signo y persistencia por modo. Zoom de ondas por debajo de Ajustar y mayor acercamiento; los diagramas conservan el zoom manual al cambiar de vista o tamaño. FSM con espacio reservado para etiquetas y bucles, referencias conservadas antes de la extracción y soporte de más formatos de posición GHDL/Yosys. Salto al código con selección y revealRange explícitos. Análisis VHDL automático por la ruta GHDL con marcadores originales; bitstream sin cambios. Barra superior nativa como navegación principal, con pestañas internas opcionales.
+
+# v0.5.0 · Nativo compacto
+
+Barra nativa de VS Code con RTL/FSM/Ondas/Pines/Herramientas. Navegación por instancias de módulos con ruta, volver y top estructural; skin Clásico legible de 0.4.0 conservado. Editor visual de restricciones de Lushay integrado, pines sobre imágenes y descubrimiento de puertos en PATH/bin. FSM con referencias a fuentes verificadas, recuperación de marcadores GHDL y nombres de estados cuando existen. Dos cursores visibles A/B, Δt, ajuste a eventos, mano y resumen temporal con extremos ajustables. Herramientas y selección de vistas conservan las sesiones de simulación.
+
+# v0.4.0 · Señales y dos modos de simulación
+
+Navegador jerárquico de señales con búsqueda, añadir/insertar/quitar/reordenar y estado independiente por modo. Interacción real con entradas digitales y buses mediante testbench temporal y GHDL/Icarus, con revisiones para descartar resultados obsoletos. Selección nativa de archivo testbench y top, exportación GHW/VCD y tipografía adaptada a VS Code. Ejemplos y pruebas reales para los tres lenguajes.
+
+# v0.3.0 · Clásico legible
+
+Editor nativo a la izquierda y RTL/FSM/Ondas a la derecha. Skin clásico para la netlist real de Yosys, selección de celdas y enlaces a posiciones de código cuando existen. Panel de herramientas con PATH/bin/overrides que conserva la sesión. Logo FPGAeduDesign y valores por defecto de cuatro espacios y guías para HDL. El motor de simulación mantiene el alcance de v0.2.
+
+# 0.2.0 · FPGAedu HDL Workbench
+
+- Asistente para un proyecto VHDL, Verilog o SystemVerilog y nueve perfiles de placa heredados.
+- Ejemplos con jerarquía, reset, FSM de tres estados y testbench con assertions.
+- Esquemático RTL por módulos con netlistsvg; extracción real de FSM y KISS2 con Yosys.
+- GHDL para simulación VHDL; Icarus para Verilog/SystemVerilog; visor VCD con cursor y pasos.
+- Frontend VHDL auto: integrado, plugin o GHDL --synth hacia Verilog.
+- Informe de módulos/puertos, invalidación al guardar cambios y cancelación de operaciones.
+- Pruebas de interfaz y flujo HDL, CI de referencia y VSIX Linux/Windows x64.
+- No incluye proyectos mixtos, breakpoints/control del simulador en vivo ni captura de señales de hardware.
+
 # Change Log
+
+## 0.1.0 (fork)
+
+- Add Windows/Linux GitHub Actions VSIX builds, artifact checks and tag releases.
+- Set fork package metadata from the GitHub repository owner during CI.
+- Support an explicit external toolchain binary directory, including MSYS2.
+- Preserve the host environment for synthesis, routing and pin discovery.
+- Add a gowin_pack executable override.
+
+## VHDL integration
+
+### Added
+
+- Local VHDL synthesis through the GHDL Yosys frontend, with ordered source
+  files, configurable frontend options and plugin location.
+- VHDL-aware pin checking and top-level port discovery in the constraints editor.
+- A Tang Nano 9K VHDL example and optional real-toolchain regression tests.
+
+### Changed
+
+- Source discovery includes `.vhd` and `.vhdl`, excluding VHDL testbenches.
+- Unsupported VHDL cloud, mixed-language and iVerilog operations report errors.
+- Verilator diagnostics are skipped for VHDL projects.
 
 ## [0.0.21]
 

@@ -151,7 +151,7 @@ function referenceFor(project: HdlProject, analysis: Analysis, module: string, n
 
 /** Synthesis-made names (GHDL n52_o, Yosys $auto$…) say nothing to a student. */
 export function isInternalNet(name: string): boolean {
-    return name.startsWith('$') || /^n\d+_[oq]$/.test(name) || /^\\?\$/.test(name);
+    return name.startsWith('$') || /^n\d+(?:_[oq])?$/.test(name) || /^\\?\$/.test(name);
 }
 
 /** The source-named signal a cell drives, if any: "MUX → next_state", "Registro → count". */

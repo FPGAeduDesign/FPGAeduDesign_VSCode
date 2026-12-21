@@ -6,7 +6,7 @@ export function createSignalNamer(module: any): (bits: Bit[]) => string | undefi
     const exact = new Map<string, string>(), byBit = new Map<Bit, NamedSignal[]>();
     // GHDL names an instance output "<instance>_<port>" (u_fsm_lit) and registers "n102_q": the design's own name wins.
     const pinNames = new Set(Object.entries<any>(module.cells || {}).flatMap(([cell, value]) => Object.keys(value.connections || {}).map(pin => cell + '_' + pin)));
-    const synthetic = (name: string) => pinNames.has(name) || /^n\d+_[oq]$/.test(name);
+    const synthetic = (name: string) => pinNames.has(name) || /^n\d+(?:_[oq])?$/.test(name);
     const named = [...Object.entries<any>(module.ports || {}), ...Object.entries<any>(module.netnames || {})];
     // Inside a module the design's signal (count) names a wire before the port it also drives (lit).
     const ports = new Set(Object.keys(module.ports || {}));

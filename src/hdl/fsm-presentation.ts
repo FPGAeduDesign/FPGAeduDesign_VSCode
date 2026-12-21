@@ -47,13 +47,13 @@ export function remapGhdlSources(project: HdlProject, netlist: any, converted: {
     // names even if someone intentionally used the same naming convention.
     const identifiers = new Set<string>();
     for (const file of project.includedFilePaths) {
-        for (const name of sourceMask(fs.readFileSync(file, 'utf8'), true).toLowerCase().matchAll(/\b(n\d+_o)\b/g)) {
+        for (const name of sourceMask(fs.readFileSync(file, 'utf8'), true).toLowerCase().matchAll(/\b(n\d+(?:_[oq])?)\b/g)) {
             identifiers.add(name[1]);
         }
     }
     for (const module of Object.values(netlist.modules || {}) as any[]) {
         for (const [name, net] of Object.entries(module.netnames || {}) as [string, any][]) {
-            if (/^n\d+_o$/.test(name) && !identifiers.has(name)) {
+            if (/^n\d+(?:_[oq])?$/.test(name) && !identifiers.has(name)) {
                 net.attributes = { ...net.attributes, fpgaedu_generated: '1' };
             }
         }
@@ -158,12 +158,12 @@ export function enrichFsm(project: HdlProject, fsm: Fsm, module: any, converted?
         }
     }
     const scalarName = (bit: any): string => {
-        const candidates = nets.filter(([name, net]) => !name.startsWith('$') && net.bits.includes(bit)).sort(([a], [b]) => (/^n\d+_[oq]$/.test(a) ? 1 : 0) - (/^n\d+_[oq]$/.test(b) ? 1 : 0) || a.length - b.length);
+        const candidates = nets.filter(([name, net]) => !name.startsWith('$') && net.bits.includes(bit)).sort(([a], [b]) => (/^n\d+(?:_[oq])?$/.test(a) ? 1 : 0) - (/^n\d+(?:_[oq])?$/.test(b) ? 1 : 0) || a.length - b.length);
         const found = candidates[0]; return found ? found[0] + (found[1].bits.length > 1 ? `[${found[1].bits.indexOf(bit) + (found[1].offset || 0)}]` : '') : `net${bit}`;
     };
     const vectorName = (bits: any[]): string => {
         const value = binary(bits); if (value !== undefined) { return BigInt('0b' + value).toString(); }
-        return nets.filter(([name, net]) => !name.startsWith('$') && equal(net.bits, bits)).sort(([a], [b]) => (/^n\d+_[oq]$/.test(a) ? 1 : 0) - (/^n\d+_[oq]$/.test(b) ? 1 : 0) || a.length - b.length)[0]?.[0] || (bits?.length === 1 ? scalarName(bits[0]) : 'bus');
+        return nets.filter(([name, net]) => !name.startsWith('$') && equal(net.bits, bits)).sort(([a], [b]) => (/^n\d+(?:_[oq])?$/.test(a) ? 1 : 0) - (/^n\d+(?:_[oq])?$/.test(b) ? 1 : 0) || a.length - b.length)[0]?.[0] || (bits?.length === 1 ? scalarName(bits[0]) : 'bus');
     };
     const describe = (bit: any): { label: string; source?: SourceLocation } => {
         const driver = cells.find(c => c.type !== '$fsm' && c.port_directions?.Y === 'output' && c.connections?.Y?.length === 1 && c.connections.Y[0] === bit), location = source(driver);

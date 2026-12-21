@@ -62,7 +62,7 @@ if (-not (Test-Path $nextpnr)) {
 foreach ($root in @((Join-Path $env:USERPROFILE 'oss-cad-suite'), 'C:\oss-cad-suite')) {
     if (-not (Test-Path (Join-Path $root 'bin\gowin_pack.exe'))) { continue }
     $py = Get-ChildItem $root -Recurse -Depth 2 -Include 'python3.exe', 'python.exe' -File -ErrorAction SilentlyContinue | Sort-Object { $_.Name -ne 'python3.exe' } | Select-Object -First 1
-    if (-not $py) { Write-Host "  ! No se encontró el Python de $root: se omiten los aceleradores de Apicula." -ForegroundColor Yellow; continue }
+    if (-not $py) { Write-Host "  ! No se encontró el Python de ${root}: se omiten los aceleradores de Apicula." -ForegroundColor Yellow; continue }
     Say "Aceleradores de Apicula (numpy, msgspec, fastcrc) en $($py.FullName)"
     $env:PATH = (Join-Path $root 'bin') + ';' + (Join-Path $root 'lib') + ';' + $env:PATH
     & $py.FullName -m pip install --disable-pip-version-check --only-binary=:all: numpy msgspec fastcrc 2>&1 | ForEach-Object { Write-Host "  $_" }

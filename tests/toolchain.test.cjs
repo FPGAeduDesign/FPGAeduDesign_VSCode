@@ -77,8 +77,11 @@ test('the Python behind gowin_pack: a script shebang, a pip .exe launcher, or th
         fs.writeFileSync(script, '#!/usr/bin/env python3\n');
         assert.equal(pythonForTool(script, 'linux'), 'python3');
         const launcher = path.join(dir, 'gowin_pack.exe');
-        fs.writeFileSync(launcher, Buffer.concat([Buffer.from([0x4d, 0x5a, 0, 1, 2]), Buffer.from('\0\0#!C:\\msys64\\ucrt64\\bin\\python.exe\r\nPK\x03\x04', 'latin1')]));
-        assert.equal(pythonForTool(launcher, 'win32'), 'C:\\msys64\\ucrt64\\bin\\python.exe');
+        // On Windows the embedded interpreter must exist; elsewhere a Windows path is not absolute and is kept as is.
+        const embedded = process.platform === 'win32' ? path.join(dir, 'python.exe') : 'C:\\msys64\\ucrt64\\bin\\python.exe';
+        if (process.platform === 'win32') { fs.writeFileSync(embedded, ''); }
+        fs.writeFileSync(launcher, Buffer.concat([Buffer.from([0x4d, 0x5a, 0, 1, 2]), Buffer.from('\0\0#!' + embedded + '\r\nPK\x03\x04', 'latin1')]));
+        assert.equal(pythonForTool(launcher, 'win32'), embedded);
         const oss = path.join(dir, 'oss'); fs.mkdirSync(path.join(oss, 'bin'), { recursive: true }); fs.mkdirSync(path.join(oss, 'lib'));
         fs.writeFileSync(path.join(oss, 'bin', 'gowin_pack.exe'), 'MZ native launcher');
         fs.writeFileSync(path.join(oss, 'lib', 'python3.exe'), '');
@@ -98,4 +101,13 @@ test('Apicula accelerator warnings become a single note in Output', () => {
     assert.equal(stage.filterRaw(raw), 'real line\n');
     stage.onCommandEnd();
     assert.ok(logged.some(line => /Apicula funciona sin sus aceleradores opcionales \(fastcrc, numpy\)/.test(line)));
+});
+
+test('PowerShell installers: no "$name:" inside double quotes (PowerShell reads it as a scoped variable and the whole script fails to parse)', () => {
+    const fs = require('node:fs'), path = require('node:path');
+    for (const file of fs.readdirSync(path.join(__dirname, '..', 'scripts')).filter(name => name.endsWith('.ps1'))) {
+        const text = fs.readFileSync(path.join(__dirname, '..', 'scripts', file), 'utf8');
+        const bad = [...text.matchAll(/"[^"\n]*\$(?!env:|script:|global:|local:|using:)([A-Za-z_]\w*):[^"\n]*"/g)].map(match => match[0]);
+        assert.deepEqual(bad, [], file);
+    }
 });

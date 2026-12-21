@@ -36,7 +36,7 @@ Los paquetes de esta entrega son para Windows x64 y Linux x64. Cada proyecto uti
 
 Instala los ejecutables que necesites y configura su búsqueda desde **Herramientas**, mediante PATH, un directorio bin o rutas individuales. VHDL conserva el archivo GHW y usa una traza digital para el visor integrado. Verilog y SystemVerilog utilizan VCD.
 
-La [guía de la v0.14.2](GUIA_v0.14.2.md) explica la proporción de las compuertas agrupadas y el MUX compacto. Las guías anteriores detallan [referencias HDL y vistas](GUIA_v0.14.1.md), [vista Compacta](GUIA_v0.14.0.md), [instalación e identidad](GUIA_v0.13.3.md), [simulación y RTL](GUIA_v0.13.0.md), [mediciones y exportación](GUIA_v0.13.1.md) y [proyectos y jerarquía](GUIA_v0.13.2.md). Consulta el [historial de versiones](CHANGELOG.md) para conocer los cambios.
+La [guía de la v0.14.2](GUIA_v0.14.2.md) explica la proporción de las compuertas agrupadas y el MUX compacto. Las guías anteriores detallan [referencias HDL y vistas](docs/historial/GUIA_v0.14.1.md), [vista Compacta](docs/historial/GUIA_v0.14.0.md), [instalación e identidad](docs/historial/GUIA_v0.13.3.md), [simulación y RTL](docs/historial/GUIA_v0.13.0.md), [mediciones y exportación](docs/historial/GUIA_v0.13.1.md) y [proyectos y jerarquía](docs/historial/GUIA_v0.13.2.md). Consulta el [historial de versiones](CHANGELOG.md) para conocer los cambios.
 
 **Creación y dirección del proyecto, desarrollo e integración**
 

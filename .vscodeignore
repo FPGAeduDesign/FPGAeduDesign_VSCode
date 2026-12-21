@@ -16,6 +16,7 @@ examples/**
 config-examples/**
 VERIFICACION/**
 package-lock.json
-GUIA_GITHUB_Y_MSYS2.md
+docs/GUIA_GITHUB_Y_MSYS2.md
+docs/historial/**
 
 dist/**

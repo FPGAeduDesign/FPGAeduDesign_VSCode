@@ -19,7 +19,7 @@ export function toolchainEnvironment(
     platform: NodeJS.Platform = process.platform
 ): NodeJS.ProcessEnv {
     if (!binPath.trim()) { return { ...inherited }; }
-    const paths = platform === 'win32' ? path.win32 : path;
+    const paths = platform === 'win32' ? path.win32 : path.posix;
     const separator = platform === 'win32' ? ';' : ':';
     const root = paths.resolve(binPath, '..');
     const environment = { ...inherited };

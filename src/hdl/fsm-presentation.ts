@@ -11,6 +11,12 @@ const escapePattern = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\
 const normalize = (value: unknown) => String(value || '').replace(/^\$fsm\$oldstate/, '').replace(/^\\/, '');
 
 /** Accept both original VHDL marker formats, without treating generated declarations as source. */
+/** Same file once resolved; Windows paths ignore case and slash style. */
+function sameFile(a: string, b: string): boolean {
+    const normal = (file: string) => process.platform === 'win32' ? path.resolve(file).toLowerCase() : path.resolve(file);
+    return normal(a) === normal(b);
+}
+
 export function remapGhdlSources(project: HdlProject, netlist: any, converted: { file: string; text: string }): void {
     const locations: (string | undefined)[] = [];
     const lookup = createSourceLookup(project);
@@ -29,7 +35,7 @@ export function remapGhdlSources(project: HdlProject, netlist: any, converted: {
         if (value.attributes?.src) {
             value.attributes.src = [...new Set(String(value.attributes.src).split('|').flatMap(part => {
                 const match = part.match(/^(.+):(\d+)\.(\d+)(?:-(\d+)\.(\d+))?$/);
-                if (!match || path.resolve(project.basePath, match[1]) !== converted.file) { return [part]; }
+                if (!match || !sameFile(path.resolve(project.basePath, match[1]), converted.file)) { return [part]; }
                 const mapped = locations[Number(match[2]) - 1];
                 return mapped ? [mapped] : [];
             }))].join('|');

@@ -35,7 +35,7 @@ export function remapGhdlSources(project: HdlProject, netlist: any, converted: {
         if (value.attributes?.src) {
             value.attributes.src = [...new Set(String(value.attributes.src).split('|').flatMap(part => {
                 const match = part.match(/^(.+):(\d+)\.(\d+)(?:-(\d+)\.(\d+))?$/);
-                if (!match || !sameFile(path.resolve(project.basePath, match[1]), converted.file)) { return [part]; }
+                if (!match || !sameFile(path.resolve(project.basePath, match[1]), path.resolve(project.basePath, converted.file))) { return [part]; }
                 const mapped = locations[Number(match[2]) - 1];
                 return mapped ? [mapped] : [];
             }))].join('|');

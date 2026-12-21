@@ -106,7 +106,7 @@ jobs:
           $env:HDL_TOOLCHAIN_BIN = 'C:\msys64\ucrt64\bin'; $env:HDL_SKIP_BITSTREAM = '1'
           node --test tests/hdl-integration.test.cjs *>&1 | Tee-Object rtl.log
           $code = $LASTEXITCODE
-          $summary = (Get-Content rtl.log | Where-Object { $_ -match '^\s*(✖|ℹ (pass|fail))|AssertionError|actual:' } | Select-Object -First 30) -join '%0A'
+          $summary = (Get-Content rtl.log | Where-Object { $_ -notmatch '^\s+at ' -and $_ -notmatch '^\s*✔' -and $_.Trim() } | Select-Object -Last 70 | ForEach-Object { $_ -replace '%', '%25' }) -join '%0A'
           Write-Output "::notice title=Windows · referencias RTL/FSM::$summary"
           exit $code
       - name: Apicula accelerators (the extension's own detection)

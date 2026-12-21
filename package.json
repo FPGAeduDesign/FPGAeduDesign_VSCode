@@ -81,7 +81,9 @@
     "onCommand:fpgaedu.hdl.layoutSimulation",
     "onCommand:fpgaedu.hdl.wavesWindow",
     "onCommand:fpgaedu.hdl.verifyTools",
-    "onCommand:fpgaedu.hdl.installTools"
+    "onCommand:fpgaedu.hdl.installTools",
+    "onView:fpgaedu.waves",
+    "onCommand:fpgaedu.hdl.exportWaves"
   ],
   "publisher": "fpgaedudesign",
   "main": "./out/extension.js",
@@ -92,6 +94,13 @@
           "id": "fpgaedu-explorer",
           "title": "FPGAeduDesign",
           "icon": "resources/hdl/logo.png"
+        }
+      ],
+      "panel": [
+        {
+          "id": "fpgaedu-waves",
+          "title": "Ondas",
+          "icon": "resources/hdl/icons/pulse-dark.svg"
         }
       ]
     },
@@ -121,6 +130,14 @@
           "id": "fpgaedu.tools",
           "name": "Herramientas",
           "visibility": "collapsed"
+        }
+      ],
+      "fpgaedu-waves": [
+        {
+          "type": "webview",
+          "id": "fpgaedu.waves",
+          "name": "Ondas",
+          "when": "config.fpgaedudesign.waves.location != editor"
         }
       ]
     },
@@ -445,6 +462,12 @@
         "title": "Instalar herramientas HDL que faltan",
         "category": "FPGAeduDesign",
         "icon": "$(cloud-download)"
+      },
+      {
+        "command": "fpgaedu.hdl.exportWaves",
+        "title": "Exportar imagen de las ondas",
+        "category": "FPGAeduDesign",
+        "icon": "$(export)"
       }
     ],
     "configuration": [
@@ -510,6 +533,19 @@
             "type": "boolean",
             "default": false,
             "description": "Mostrar en Output · FPGAeduDesign toda la salida de openFPGALoader (-v) al programar. Por defecto se muestra un resumen; si falla, siempre se muestra completa."
+          },
+          "fpgaedudesign.waves.location": {
+            "type": "string",
+            "enum": [
+              "panel",
+              "editor"
+            ],
+            "enumDescriptions": [
+              "Pestaña «Ondas» en el panel inferior, junto a Output, Terminal y Debug Console.",
+              "Pestaña de editor en un grupo inferior (formato anterior a la v0.16.0)."
+            ],
+            "default": "panel",
+            "description": "Dónde se abren las ondas de simulación."
           }
         }
       }
@@ -612,7 +648,7 @@
         },
         {
           "command": "fpgaedu.hdl.wavesWindow",
-          "when": "activeWebviewPanelId == 'fpgaedu.hdl.waves'",
+          "when": "activeWebviewPanelId == 'fpgaedu.hdl.waves' && config.fpgaedudesign.waves.location == editor",
           "group": "navigation@1"
         }
       ],
@@ -689,12 +725,12 @@
         },
         {
           "command": "fpgaedu.hdl.layoutSimulation",
-          "when": "view == fpgaedu.simulation",
+          "when": "view == fpgaedu.simulation && config.fpgaedudesign.waves.location == editor",
           "group": "navigation@9"
         },
         {
           "command": "fpgaedu.hdl.wavesWindow",
-          "when": "view == fpgaedu.simulation",
+          "when": "view == fpgaedu.simulation && config.fpgaedudesign.waves.location == editor",
           "group": "navigation@10"
         },
         {
@@ -705,6 +741,16 @@
         {
           "command": "fpgaedu.hdl.installTools",
           "when": "view == fpgaedu.tools",
+          "group": "navigation@2"
+        },
+        {
+          "command": "fpgaedu.hdl.exportWaves",
+          "when": "view == fpgaedu.waves",
+          "group": "navigation@1"
+        },
+        {
+          "command": "fpgaedu.hdl.wavesWindow",
+          "when": "view == fpgaedu.waves",
           "group": "navigation@2"
         }
       ],
@@ -788,6 +834,12 @@
           "command": "fpgaedu.hdl.open",
           "when": "view == fpgaedu.projects && viewItem == fpgaedu.project",
           "group": "1_project@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "fpgaedu.hdl.exportWaves",
+          "when": "false"
         }
       ]
     },

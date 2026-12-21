@@ -540,3 +540,16 @@ test('openFPGALoader: a short summary by default, one automatic retry when Windo
         assert.equal(calls.length,2,'never more than one retry');assert.match(env.output.join(''),/No se pudo abrir el programador USB/);assert.match(env.output.join(''),/usb_open\(\) failed/,'the raw output is kept when it fails');
     }finally{processTool.execute=originalExecute;x.close()}
 });
+
+test('cursor times show the decimals the zoom resolves, never float noise such as 272.653 ps',()=>{
+    const x=ui('waves'),saved=Object.getOwnPropertyDescriptor(x.w.HTMLElement.prototype,'clientWidth');
+    Object.defineProperty(x.w.HTMLElement.prototype,'clientWidth',{configurable:true,get(){return 1300}});
+    try{
+        x.send({type:'project',project});
+        x.send({type:'simulation',mode:'testbench',trace:{timescale:'1 ps',end:322640,signals:[{name:'tb.clk',width:1,changes:[[0,'0'],[5000,'1']]}]}});
+        const d=x.d;d.querySelector('#cursorTime').value='0.272652690';d.querySelector('#gotoCursor').click();
+        d.querySelector('#cursorB').click();d.querySelector('#cursorTime').value='253.0001';d.querySelector('#gotoCursor').click();
+        assert.equal(d.querySelector('#timeA').textContent,'0.3 ns');assert.equal(d.querySelector('#timeB').textContent,'253 ns');
+        assert.equal(d.querySelector('#deltaTime').textContent,'Δt 252.7 ns');
+    }finally{if(saved)Object.defineProperty(x.w.HTMLElement.prototype,'clientWidth',saved);x.dom.window.close()}
+});

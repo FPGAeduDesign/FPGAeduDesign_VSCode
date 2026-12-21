@@ -37,6 +37,12 @@
         const index = afterTime(signal.changes, ns / factor(trace) + 1e-8);
         return index ? signal.changes[index - 1][1] : 'x'.repeat(signal.width);
     };
+    // A "nice" step (1, 10, 100… in ns) no finer than one pixel of the visible span.
+    const pixelStep = nsPerPixel => Number.isFinite(nsPerPixel) && nsPerPixel > 0 ? 10 ** Math.floor(Math.log10(Math.max(nsPerPixel, 1e-6))) : 1e-3;
+    const snapTime = (ns, nsPerPixel) => { const step = pixelStep(nsPerPixel); return Number((Math.round(ns / step) * step).toPrecision(12)); };
+    // Cursor times with the decimals the zoom can resolve: 0.3 ns instead of 272.653 ps.
+    const cursorText = (ns, nsPerPixel) => { const step = pixelStep(nsPerPixel), units = [['s',1e9],['ms',1e6],['µs',1e3],['ns',1],['ps',1e-3],['fs',1e-6]], unit = units.find(([,v]) => Math.max(Math.abs(ns), step * 100) >= v) || ['fs',1e-6]; const decimals = Math.max(0, Math.min(6, Math.ceil(-Math.log10(step / unit[1]) - 1e-9))); return Number((snapTime(ns, nsPerPixel) / unit[1]).toFixed(decimals)) + ' ' + unit[0]; };
+    const cursorValue = (ns, nsPerPixel) => { const decimals = Math.max(0, Math.min(6, Math.ceil(-Math.log10(pixelStep(nsPerPixel)) - 1e-9))); return Number(snapTime(ns, nsPerPixel).toFixed(decimals)); };
     const time = ns => { const units = [['s',1e9],['ms',1e6],['µs',1e3],['ns',1],['ps',1e-3],['fs',1e-6]], unit = units.find(([,v]) => Math.abs(ns) >= v) || ['ns',1]; return Number((ns / unit[1]).toPrecision(6)) + ' ' + unit[0]; };
     const editRadices = { bin: 2, oct: 8, dec: 10, signed: 10, hex: 16 };
     const animationFrame = callback => {
@@ -438,7 +444,7 @@
             if (!g) { return undefined; }
             const x = event.clientX - rect.left, y = event.clientY - rect.top + host.scrollTop;
             const index = Math.floor((y - g.top) / g.row);
-            const ns = Math.max(0, Math.min(this.end(), g.start + (x - g.label) / g.plot * g.span));
+            const ns = snapTime(Math.max(0, Math.min(this.end(), g.start + (x - g.label) / g.plot * g.span)), g.span / g.plot);
             return { x, y, ns, signal: this.rows?.[index], g };
         }
         doubleClick(event) {
@@ -637,7 +643,7 @@
                     if(editable&&!s.parent&&s.width===1&&x2-x>g.font*1.7)svgEl('text',{x:(x+x2)/2,y:y+g.row*.55,'text-anchor':'middle',class:'wave-cell-value'},bits,svg);
                 }
             });
-            const difference = time(Math.abs(v.cursor - v.cursorB));
+            const resolution = this.geo ? this.geo.span / this.geo.plot : this.end() / 1000, difference = cursorText(Math.abs(v.cursor - v.cursorB), resolution);
             const cursors = this.end() > 0 ? [['A',v.cursor,'--cursor-a'],['B',v.cursorB,'--cursor-b']].filter(([name]) => this.cursorShown(name)) : [];
             const times = cursors.filter(([,ns]) => ns >= g.start && ns <= g.start + g.span);
             const close = times.length === 2 && Math.abs(v.cursor - v.cursorB) / g.span * g.plot < 27;
@@ -656,8 +662,8 @@
             // Swap the complete diagram so the scroll container never collapses during a render.
             host.replaceChildren(svg);
             $('cursorTime').max=this.end();$('cursor').max=this.end();$('cursor').value=this.readTime();$('time').textContent=time(this.readTime());$('wavePan').max=Math.max(0,this.end()-g.span);$('wavePan').value=v.start;$('waveWindow').textContent=time(g.start)+' – '+time(g.start+g.span);
-            $('readCursorLabel').textContent=v.hiddenCursors[v.active] ? 'Cursores ocultos' : 'Valores en '+v.active+' · '+time(this.readTime());if(document.activeElement!==$('cursorTime'))$('cursorTime').value=Number(this.readTime().toPrecision(10));
-            $('timeA').textContent=time(v.cursor);$('timeB').textContent=time(v.cursorB);$('deltaTime').textContent='Δt '+difference;
+            $('readCursorLabel').textContent=v.hiddenCursors[v.active] ? 'Cursores ocultos' : 'Valores en '+v.active+' · '+cursorText(this.readTime(), resolution);if(document.activeElement!==$('cursorTime'))$('cursorTime').value=cursorValue(this.readTime(), resolution);
+            $('timeA').textContent=cursorText(v.cursor, resolution);$('timeB').textContent=cursorText(v.cursorB, resolution);$('deltaTime').textContent='Δt '+difference;
             if (!this.simple) { this.overview(); }
             $('waveZoomValue').textContent=Number((v.zoom*100).toFixed(1))+' %';
             this.updateSelection();

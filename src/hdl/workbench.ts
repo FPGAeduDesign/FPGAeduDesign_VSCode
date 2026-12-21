@@ -82,7 +82,7 @@ export class HdlWorkbench implements vscode.Disposable {
     constructor(private context: vscode.ExtensionContext, private select: (project?: HdlProject) => void) {
         this.projectPath = context.workspaceState.get<string>('fpgaedu.project');
         context.subscriptions.push(this, this.output);
-        context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => { if (affectsSetting(event, 'ui.internalTabs')) { this.sendUiSettings(); } if (affectsToolSettings(event)) { this.updateToolStatus(); this.invalidateBuild(); this.sendToolSettings(); } }));
+        context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => { if (affectsSetting(event, 'ui.internalTabs')) { this.sendUiSettings(); } if (affectsSetting(event, 'waves.location')) { void this.moveWaves().catch(error => this.log('No se pudieron mover las ondas: ' + String(error))); } if (affectsToolSettings(event)) { this.updateToolStatus(); this.invalidateBuild(); this.sendToolSettings(); } }));
         context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(document => this.documentSaved(document.uri.fsPath)));
         const register = (name: string, handler: (...args: any[]) => any) => context.subscriptions.push(vscode.commands.registerCommand('fpgaedu.hdl.' + name, async (...args: any[]) => {
             try { return await handler(...args); } catch (error) { await vscode.window.showErrorMessage(String(error)); }
@@ -94,10 +94,15 @@ export class HdlWorkbench implements vscode.Disposable {
         register('removeProject', (node: ExplorerNode) => this.removeProject(node));
         register('layoutDesign', () => this.applyLayout('design'));
         register('wavesWindow', async () => {
+            if (this.wavesInPanel()) { await this.openView('waves'); await vscode.commands.executeCommand('workbench.action.toggleMaximizedPanel'); return; }
             await this.openView('waves');
             await vscode.commands.executeCommand('workbench.action.moveEditorToNewWindow');
         });
-        register('layoutSimulation', async () => { await this.applyLayout('simulation'); await this.openView('waves'); });
+        register('layoutSimulation', async () => { await this.applyLayout(this.wavesInPanel() ? 'design' : 'simulation'); await this.openView('waves'); });
+        register('exportWaves', () => this.chooseImageFormat('waves'));
+        if (typeof vscode.window.registerWebviewViewProvider === 'function') {
+            context.subscriptions.push(vscode.window.registerWebviewViewProvider('fpgaedu.waves', { resolveWebviewView: view => this.resolveWavesView(view) }, { webviewOptions: { retainContextWhenHidden: true } }));
+        }
         register('refresh', () => this.explorer?.discover());
         register('view', (view: string, options?: any) => this.navigate(view, options));
         register('file', async (file: string) => { const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(file)); await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One, preview: false }); });
@@ -215,43 +220,15 @@ export class HdlWorkbench implements vscode.Disposable {
         if (view === 'project') { await vscode.commands.executeCommand('fpgaedu.projects.focus'); return; }
         if (!viewTitles[view]) { return; }
         await this.ensureProject();
+        if (view === 'waves' && this.wavesInPanel()) { await this.openWavesPanel(); return; }
         let panel = this.panels.get(view);
         const createdNow = !panel;
         if (!panel) {
             await this.prepareLayout(view);
             const resources = vscode.Uri.joinPath(this.context.extensionUri, 'resources', 'hdl');
-            panel = vscode.window.createWebviewPanel('fpgaedu.hdl.' + view, 'FPGAeduDesign · ' + viewTitles[view], { viewColumn: viewColumn(view), preserveFocus: false }, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [resources, vscode.Uri.joinPath(this.context.extensionUri, 'node_modules', '@vscode', 'codicons', 'dist')] });
+            panel = vscode.window.createWebviewPanel('fpgaedu.hdl.' + view, 'FPGAeduDesign · ' + viewTitles[view], { viewColumn: viewColumn(view), preserveFocus: false }, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: this.webviewRoots() });
             panel.iconPath = editorIcon(this.context.extensionUri, viewIcons[view]);
-            const created = panel;
-            this.panels.set(view, created);
-            let readyResolve!: () => void;
-            this.ready.set(view, new Promise(resolve => { readyResolve = resolve; }));
-            const nonce = randomBytes(18).toString('base64');
-            let html = fs.readFileSync(path.join(resources.fsPath, 'index.html'), 'utf8').replace(/__NONCE__/g, nonce).replace(/__CSP__/g, created.webview.cspSource).replace('__VIEW__', view);
-            for (const [token, file] of Object.entries({ script: 'workbench.js', waves: 'waves.js', graphics: 'graphics.js', workflow: 'workflow.js', resultLayout: 'result-layout.js', style: 'workbench.css', logo: 'logo.png' })) { html = html.replace('__' + (token === 'resultLayout' ? 'RESULT_LAYOUT' : token.toUpperCase()) + '__', created.webview.asWebviewUri(vscode.Uri.joinPath(resources, file)).toString()); }
-            html = html.replace('__ICONS__', created.webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'node_modules', '@vscode', 'codicons', 'dist', 'codicon.css')).toString());
-            created.onDidDispose(() => { readyResolve(); this.ready.delete(view); this.hydrated.delete(view); this.panels.delete(view); if (this.panel === created) { this.panel = undefined; } });
-            created.onDidChangeViewState(event => { if (event.webviewPanel.active) { this.panel = created; if (view !== 'tools') { this.previousView = view; } } });
-            created.webview.onDidReceiveMessage(async message => {
-                if (!message || typeof message.type !== 'string') { return; }
-                if (message.type === 'ready') {
-                    this.hydrated.add(view); this.sendProject(); this.sendToolSettings();
-                    void created.webview.postMessage({ type: 'viewContext', view });
-                    for (const [key, cached] of this.cached) { if (this.messageFor(view, cached)) { void created.webview.postMessage(cached); } }
-                    if (view === 'waves') { void created.webview.postMessage({ type: 'waveControl', action: 'configure', ...this.simulationConfig() }); }
-                    readyResolve(); return;
-                }
-                const projectPath = this.projectPath;
-                try { await this.message(message, view); }
-                catch (error) {
-                    this.log(String(error));
-                    if (this.projectPath !== projectPath) { return; }
-                    const summary = (error instanceof Error ? error.message : String(error)).split(/\r?\n/)[0].slice(0, 180);
-                    if (['source', 'fsmSource', 'netSource'].includes(message.type)) { this.showOperation('$(info) ' + summary, true); }
-                    else { void created.webview.postMessage({ type: 'error', text: summary, action: message.type, projectPath }); }
-                }
-            });
-            created.webview.html = html;
+            this.attachWebview(view, panel, resources);
         }
         this.panel = panel; if (view !== 'tools') { this.previousView = view; }
         // An existing viewer stays wherever the user moved it.
@@ -259,9 +236,99 @@ export class HdlWorkbench implements vscode.Disposable {
         await this.ready.get(view);
     }
 
+
+    private webviewRoots(): vscode.Uri[] {
+        return [vscode.Uri.joinPath(this.context.extensionUri, 'resources', 'hdl'), vscode.Uri.joinPath(this.context.extensionUri, 'node_modules', '@vscode', 'codicons', 'dist')];
+    }
+
+    /** Loads the workbench page into an editor panel or the bottom-panel waves view and wires its messages. */
+    private attachWebview(view: string, created: vscode.WebviewPanel, resources: vscode.Uri, host: 'editor' | 'panel' = 'editor'): void {
+        this.panels.set(view, created);
+        let readyResolve!: () => void;
+        this.ready.set(view, new Promise(resolve => { readyResolve = resolve; }));
+        const nonce = randomBytes(18).toString('base64');
+        let html = fs.readFileSync(path.join(resources.fsPath, 'index.html'), 'utf8').replace(/__NONCE__/g, nonce).replace(/__CSP__/g, created.webview.cspSource).replace('__VIEW__', view).replace('__HOST__', host);
+        for (const [token, file] of Object.entries({ script: 'workbench.js', waves: 'waves.js', graphics: 'graphics.js', workflow: 'workflow.js', resultLayout: 'result-layout.js', style: 'workbench.css', logo: 'logo.png' })) { html = html.replace('__' + (token === 'resultLayout' ? 'RESULT_LAYOUT' : token.toUpperCase()) + '__', created.webview.asWebviewUri(vscode.Uri.joinPath(resources, file)).toString()); }
+        html = html.replace('__ICONS__', created.webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'node_modules', '@vscode', 'codicons', 'dist', 'codicon.css')).toString());
+        created.onDidDispose(() => { readyResolve(); if (this.panels.get(view) !== created) { return; } this.ready.delete(view); this.hydrated.delete(view); this.panels.delete(view); if (this.panel === created) { this.panel = undefined; } });
+        created.onDidChangeViewState(event => { if (event.webviewPanel.active) { this.panel = created; if (view !== 'tools') { this.previousView = view; } } });
+        created.webview.onDidReceiveMessage(async message => {
+            if (!message || typeof message.type !== 'string') { return; }
+            if (message.type === 'ready') {
+                this.hydrated.add(view); this.sendProject(); this.sendToolSettings();
+                void created.webview.postMessage({ type: 'viewContext', view });
+                for (const [key, cached] of this.cached) { if (this.messageFor(view, cached)) { void created.webview.postMessage(cached); } }
+                if (view === 'waves') { void created.webview.postMessage({ type: 'waveControl', action: 'configure', ...this.simulationConfig() }); }
+                readyResolve(); return;
+            }
+            const projectPath = this.projectPath;
+            try { await this.message(message, view); }
+            catch (error) {
+                this.log(String(error));
+                if (this.projectPath !== projectPath) { return; }
+                const summary = (error instanceof Error ? error.message : String(error)).split(/\r?\n/)[0].slice(0, 180);
+                if (['source', 'fsmSource', 'netSource'].includes(message.type)) { this.showOperation('$(info) ' + summary, true); }
+                else { void created.webview.postMessage({ type: 'error', text: summary, action: message.type, projectPath }); }
+            }
+        });
+        created.webview.html = html;
+    }
+
+    /** Waves live in the bottom panel (next to Output and Terminal) unless fpgaedudesign.waves.location is "editor". */
+    private wavesInPanel(): boolean {
+        return getSetting<string>('waves.location', 'panel') !== 'editor' && typeof vscode.window.registerWebviewViewProvider === 'function';
+    }
+
+    private resolveWavesView(webviewView: vscode.WebviewView): void {
+        webviewView.webview.options = { enableScripts: true, localResourceRoots: this.webviewRoots() };
+        const listeners: ((event: { webviewPanel: vscode.WebviewPanel }) => void)[] = [];
+        // The rest of the workbench speaks to editor panels: the view answers the same members.
+        const host = {
+            webview: webviewView.webview, viewType: 'fpgaedu.waves', title: 'Ondas', viewColumn: undefined, options: {},
+            get visible() { return webviewView.visible; }, get active() { return webviewView.visible; },
+            reveal: (_column?: vscode.ViewColumn, preserveFocus?: boolean) => webviewView.show(preserveFocus),
+            dispose: () => { /* The user closes panel views; the extension only hides them. */ },
+            onDidDispose: webviewView.onDidDispose,
+            onDidChangeViewState: (listener: (event: { webviewPanel: vscode.WebviewPanel }) => void) => { listeners.push(listener); return { dispose() { listeners.splice(listeners.indexOf(listener), 1); } }; }
+        } as unknown as vscode.WebviewPanel;
+        webviewView.onDidChangeVisibility(() => { for (const listener of [...listeners]) { listener({ webviewPanel: host }); } });
+        const previous = this.panels.get('waves');
+        if (previous && previous !== host) { previous.dispose(); }
+        this.attachWebview('waves', host, vscode.Uri.joinPath(this.context.extensionUri, 'resources', 'hdl'), 'panel');
+        this.wavesViewResolved?.();
+    }
+    private wavesViewResolved?: () => void;
+
+    /** fpgaedudesign.waves.location changed: let go of the waves in the old place and show them in the new one. */
+    private async moveWaves(): Promise<void> {
+        const host = this.panels.get('waves');
+        // Hiding the panel view (its "when" clause) may dispose it before this event: reopen while there are waves to show.
+        if (!host) { if (this.waveFiles.size) { await this.openView('waves'); } return; }
+        const inPanel = host.viewColumn === undefined;
+        if (inPanel === this.wavesInPanel()) { return; }
+        if (inPanel) { this.panels.delete('waves'); this.ready.delete('waves'); this.hydrated.delete('waves'); if (this.panel === host) { this.panel = undefined; } }
+        else { host.dispose(); }
+        await this.openView('waves');
+    }
+
+    private async openWavesPanel(): Promise<void> {
+        let host = this.panels.get('waves');
+        if (host && host.viewColumn !== undefined) { host.dispose(); host = undefined; }   // an editor tab from the "editor" setting
+        if (!host) {
+            const resolved = new Promise<void>(resolve => { this.wavesViewResolved = resolve; });
+            await vscode.commands.executeCommand('fpgaedu.waves.focus');
+            await Promise.race([resolved, new Promise(resolve => setTimeout(resolve, 5000))]);
+            this.wavesViewResolved = undefined;
+            host = this.panels.get('waves');
+            if (!host) { throw new Error('No se pudo abrir la pestaña Ondas del panel inferior.'); }
+        } else { host.reveal(undefined, false); }
+        this.panel = host; this.previousView = 'waves';
+        await this.ready.get('waves');
+    }
+
     /** Adds the bottom group the first time waves open, unless the user already has three or more groups. */
     private async prepareLayout(view: string): Promise<void> {
-        if (view !== 'waves' || (vscode.window.tabGroups?.all.length ?? 0) >= 3) { return; }
+        if (view !== 'waves' || this.wavesInPanel() || (vscode.window.tabGroups?.all.length ?? 0) >= 3) { return; }
         await this.applyLayout('simulation');
     }
 

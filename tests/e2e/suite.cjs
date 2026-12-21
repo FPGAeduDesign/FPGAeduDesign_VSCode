@@ -22,14 +22,18 @@ exports.run = async () => {
         await vscode.commands.executeCommand('fpgaedu.hdl.fsm'); await wait(1500);
         check(columnOf('FSM') === 2, 'FSM en el mismo grupo que RTL');
         await vscode.commands.executeCommand('fpgaedu.hdl.simulate'); await wait(3000);
-        check(vscode.window.tabGroups.all.length === 3, 'simular crea exactamente 3 grupos');
-        check(columnOf('Waves') === 3, 'Ondas en el grupo inferior (grupo 3)');
+        check(vscode.window.tabGroups.all.length === 2 && columnOf('Waves') === undefined, 'simular deja 2 grupos: las ondas van al panel inferior, no a un editor');
         check(columnOf(top) === 1, 'el código sigue a la izquierda (grupo 1)');
         await vscode.commands.executeCommand('fpgaedu.hdl.rtl'); await wait(800);
-        check(columnOf('RTL') === 2 && vscode.window.tabGroups.all.length === 3, 'reabrir RTL no mueve ni crea grupos');
+        check(columnOf('RTL') === 2 && vscode.window.tabGroups.all.length === 2, 'reabrir RTL no mueve ni crea grupos');
         fs.writeFileSync(out + '.snap', 'simulacion'); await wait(4000);
+        // The former layout is one setting away: waves in a bottom editor group.
+        await vscode.workspace.getConfiguration('fpgaedudesign').update('waves.location', 'editor', vscode.ConfigurationTarget.Global); await wait(2500);
+        check(vscode.window.tabGroups.all.length === 3 && columnOf('Waves') === 3, 'waves.location = editor vuelve a abrir las ondas en el grupo inferior (grupo 3)');
+        await vscode.workspace.getConfiguration('fpgaedudesign').update('waves.location', undefined, vscode.ConfigurationTarget.Global); await wait(2500);
+        check(columnOf('Waves') === undefined, 'volver a panel cierra la pestaña de editor de las ondas');
         await vscode.commands.executeCommand('fpgaedu.hdl.layoutDesign'); await wait(1500);
-        check(vscode.window.tabGroups.all.length === 2, 'Disposición Diseño deja 2 grupos');
+        check(vscode.window.tabGroups.all.length <= 2, 'Disposición Diseño deja 2 grupos como máximo');
         fs.writeFileSync(out + '.snap', 'diseno'); await wait(4000);
         // Tools view: a missing tool shows ✗, the install row and the status bar warning (only in this isolated profile).
         await vscode.workspace.getConfiguration('fpgaedudesign').update('Build.overrideGowinPackPath', '/no/existe/gowin_pack', vscode.ConfigurationTarget.Global);

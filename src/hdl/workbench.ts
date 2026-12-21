@@ -765,6 +765,21 @@ export class HdlWorkbench implements vscode.Disposable {
         if (request === this.sourceRequest && this.projectPath === project.projectPath && this.analysis === result && this.signature === this.fingerprint(loadProject(project.projectPath))) { await this.revealSource(location); }
     }
 
+    /**
+     * The group for HDL opened from a view: never the group of the view that asked (RTL, FSM, Waves), or revealing that
+     * view again would cover the source. The file's own group if it is visible, else the first group with code, else beside.
+     */
+    private sourceColumn(file: string): vscode.ViewColumn {
+        const own = this.panel?.viewColumn, same = (a: string, b: string) => process.platform === 'win32' ? path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase() : path.resolve(a) === path.resolve(b);
+        const visible = vscode.window.visibleTextEditors.find(editor => editor.viewColumn !== undefined && editor.viewColumn !== own && same(editor.document.uri.fsPath, file));
+        if (visible?.viewColumn) { return visible.viewColumn; }
+        const groups = vscode.window.tabGroups?.all || [];
+        const code = groups.find(group => group.viewColumn !== own && group.tabs.some(tab => typeof (tab.input as { uri?: unknown } | undefined)?.uri === 'object' && !(tab.input as { viewType?: string }).viewType));
+        if (code) { return code.viewColumn; }
+        if (own === undefined || own !== vscode.ViewColumn.One) { return vscode.ViewColumn.One; }
+        return vscode.ViewColumn.Beside;
+    }
+
     private async revealSource(location: SourceLocation): Promise<void> {
         const request = ++this.sourceRequest;
         const document = await vscode.workspace.openTextDocument(vscode.Uri.file(location.file));
@@ -772,7 +787,7 @@ export class HdlWorkbench implements vscode.Disposable {
         const start = document.validatePosition(new vscode.Position(location.line, location.column));
         const end = document.validatePosition(new vscode.Position(location.endLine, location.endColumn));
         const range = new vscode.Range(start, end.isBefore(start) ? start : end);
-        const editor = await vscode.window.showTextDocument(document, { viewColumn: vscode.ViewColumn.One, preserveFocus: true, preview: false, selection: range });
+        const editor = await vscode.window.showTextDocument(document, { viewColumn: this.sourceColumn(location.file), preserveFocus: true, preview: false, selection: range });
         if (request !== this.sourceRequest) { return; }
         if (typeof vscode.window.createTextEditorDecorationType === 'function') {
             this.sourceDecoration ??= vscode.window.createTextEditorDecorationType({

@@ -1,3 +1,7 @@
+# Sin publicar
+
+- Al hacer clic en un bloque del RTL o en un estado de la FSM, el HDL ya no se abre debajo de la vista y desaparece: se abre en el grupo del código o, si la vista está sola, a su lado.
+
 # v0.15.1 · Barrido de LEDs como ejemplo de la placa · 2026-12-21
 
 - **Ejemplo por defecto de la placa: barrido de LEDs** (Tang Nano 9K), en VHDL, Verilog y SystemVerilog. Diseño estructural: `led_sweep_top` solo conecta `reset_gen`, `tick_gen` (0,15 s por paso), la FSM `sweep_fsm` (`FILL_LEFT` → `ALL_OFF` → `FILL_RIGHT`) y `led_pattern` (polaridad de la placa). Con 4 LEDs: `1000 1100 1110 1111 0000 0001 0011 0111 1111` y se repite; en la 9K, con sus 6 LEDs. El testbench verifica dos vueltas completas. Sirve para validar todo el flujo abierto, de RTL a la placa. Autor: Roly S. Gutierrez Benito.

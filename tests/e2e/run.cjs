@@ -1,4 +1,5 @@
 'use strict';
+// Hardware flow (programs the board in SRAM, never Flash): npm run test:e2e:flow
 // Local UI test: opens VS Code with the extension, runs real commands and checks where each tab lands.
 // npm run test:e2e                   → current compiled source
 // E2E_VSIX=dist/x.vsix npm run ...   → a packaged VSIX
@@ -12,8 +13,11 @@ const outDir = path.join(__dirname, '.out');
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'fpgaedu-e2e-'));
 fs.rmSync(outDir, { recursive: true, force: true }); fs.mkdirSync(outDir, { recursive: true });
 const result = path.join(outDir, 'result.json');
+const flow = process.env.E2E_SUITE === 'flow';
 
 const ws = path.join(work, 'ws');
+fs.mkdirSync(path.join(work, 'user', 'User'), { recursive: true });
+fs.writeFileSync(path.join(work, 'user', 'User', 'settings.json'), JSON.stringify({ 'files.simpleDialog.enable': true, 'workbench.startupEditor': 'none' }));
 fs.cpSync(path.join(repo, 'examples/hdl/demo-vhdl'), path.join(ws, 'demo-vhdl'), { recursive: true, filter: p => !p.includes('.fpgaedu_hdl') });
 
 let extension = repo;
@@ -38,13 +42,19 @@ const timer = setInterval(() => {
 runTests({
     vscodeExecutablePath: process.env.CODE_PATH,
     extensionDevelopmentPath: extension,
-    extensionTestsPath: path.join(__dirname, 'suite.cjs'),
-    extensionTestsEnv: { E2E_OUT: result },
+    extensionTestsPath: path.join(__dirname, flow ? 'flow.cjs' : 'suite.cjs'),
+    extensionTestsEnv: { E2E_OUT: result, E2E_WS: ws },
     launchArgs: [ws, '--user-data-dir', path.join(work, 'user'), '--extensions-dir', path.join(work, 'exts'),
         '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-extensions']
 }).then(() => 0, () => 1).then(code => {
     clearInterval(timer);
-    const summary = fs.existsSync(result) ? JSON.parse(fs.readFileSync(result, 'utf8')).results : ['FAIL sin resultado'];
+    const data = fs.existsSync(result) ? JSON.parse(fs.readFileSync(result, 'utf8')) : {};
+    const summary = data.results || (data.steps || []).map(s => (s.ok ? 'PASS ' : 'FAIL ') + s.name + ' · ' + (s.ms / 1000).toFixed(1) + ' s' + (s.note ? ' · ' + s.note : '')) ;
+    if (!summary.length) { summary.push('FAIL sin resultado'); }
+    const logs = path.join(work, 'user', 'logs');
+    const walk = d => fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]) : [];
+    for (const file of walk(logs).filter(f => /FPGAeduDesign\.log$/.test(f))) { fs.copyFileSync(file, path.join(outDir, 'output-fpgaedudesign.log')); }
+    if (flow && data.exampleDir) { fs.cpSync(path.dirname(data.exampleDir), path.join(outDir, 'proyectos'), { recursive: true }); }
     console.log(summary.join('\n'));
     if (canShoot) { console.log('Capturas: ' + outDir); }
     fs.rmSync(work, { recursive: true, force: true });

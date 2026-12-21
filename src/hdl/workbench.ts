@@ -44,6 +44,11 @@ class MissingToolsError extends Error {
     }
 }
 
+/** Same file: on Windows VS Code says c:\\… and Node C:\\…, so compare without case. */
+function samePath(a: string, b: string): boolean {
+    return process.platform === 'win32' ? path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase() : path.resolve(a) === path.resolve(b);
+}
+
 export class HdlWorkbench implements vscode.Disposable {
     private panel?: vscode.WebviewPanel;
     private projectPath?: string;
@@ -609,14 +614,14 @@ export class HdlWorkbench implements vscode.Disposable {
 
     private async openFsmSource(message: any): Promise<void> {
         if (!this.analysis || !this.projectPath || this.signature !== this.fingerprint(loadProject(this.projectPath))) { throw new Error('Analiza las fuentes actuales antes de navegar por la FSM.'); }
-        if (vscode.workspace.textDocuments.some(document => document.isDirty && loadProject(this.projectPath!).includedFilePaths.includes(document.uri.fsPath))) { throw new Error('Guarda las fuentes y vuelve a analizar para actualizar las posiciones de la FSM.'); }
+        if (vscode.workspace.textDocuments.some(document => document.isDirty && loadProject(this.projectPath!).includedFilePaths.some(file => samePath(file, document.uri.fsPath)))) { throw new Error('Guarda las fuentes y vuelve a analizar para actualizar las posiciones de la FSM.'); }
         const fsm = Number.isInteger(message.machine) ? this.analysis.fsms[message.machine] : undefined;
         if (!fsm) { return; }
         const locations: SourceLocation[] = typeof message.state === 'string' ? [fsm.stateInfo?.[message.state]?.source].filter(Boolean) as SourceLocation[] : Array.isArray(message.transitions) ? message.transitions.filter((i: unknown) => Number.isInteger(i)).flatMap((i: number) => fsm.transitions[i]?.sources || []).slice(0, 32) : [];
         if (locations.length) {
             await this.revealSource(locations[0]);
-            const editor = vscode.window.visibleTextEditors.find(item => item.document.uri.fsPath === locations[0].file);
-            if (editor) { editor.selections = locations.filter(item => item.file === locations[0].file).map(item => { const line = editor.document.lineAt(Math.min(item.line, editor.document.lineCount - 1)); return new vscode.Selection(line.range.start, line.range.end); }); }
+            const editor = vscode.window.visibleTextEditors.find(item => samePath(item.document.uri.fsPath, locations[0].file));
+            if (editor) { editor.selections = locations.filter(item => samePath(item.file, locations[0].file)).map(item => { const line = editor.document.lineAt(Math.min(item.line, editor.document.lineCount - 1)); return new vscode.Selection(line.range.start, line.range.end); }); }
         } else {
             const location = fsm.source || moduleSource(loadProject(this.projectPath), fsm.module, this.analysis);
             if (location) { await this.revealSource(location); }
@@ -806,7 +811,7 @@ export class HdlWorkbench implements vscode.Disposable {
         } else {
             const module = typeof message.module === 'string' ? message.module : project.top || 'top';
             if (typeof message.cell === 'string') {
-                if (vscode.workspace.textDocuments.some(document => document.isDirty && project.includedFilePaths.includes(document.uri.fsPath))) { throw new Error('Guarda las fuentes para actualizar las referencias de código.'); }
+                if (vscode.workspace.textDocuments.some(document => document.isDirty && project.includedFilePaths.some(file => samePath(file, document.uri.fsPath)))) { throw new Error('Guarda las fuentes para actualizar las referencias de código.'); }
                 if (message.view === 'interface' && (!this.analysis || this.signature !== this.fingerprint(project))) {
                     const unit = findDeclaredUnit(declaredUnits(project), module);
                     location = message.cell === interfaceCell ? unit?.source : unit?.ports.find(port => port.name.toLowerCase() === message.cell.toLowerCase())?.source;
@@ -829,7 +834,7 @@ export class HdlWorkbench implements vscode.Disposable {
     private async openNetSource(message: any): Promise<void> {
         if (!this.projectPath || message.projectPath && message.projectPath !== this.projectPath) { return; }
         const project = loadProject(this.projectPath), result = this.analysis;
-        if (vscode.workspace.textDocuments.some(document => document.isDirty && project.includedFilePaths.includes(document.uri.fsPath))) { throw new Error('Guarda las fuentes para actualizar las referencias de código.'); }
+        if (vscode.workspace.textDocuments.some(document => document.isDirty && project.includedFilePaths.some(file => samePath(file, document.uri.fsPath)))) { throw new Error('Guarda las fuentes para actualizar las referencias de código.'); }
         if (!result || this.signature !== this.fingerprint(project)) { throw new Error('Analiza las fuentes actuales para localizar esta ruta.'); }
         const module = typeof message.module === 'string' ? message.module : result.top;
         if (!result.modules.some(item => item.name === module) || !Array.isArray(message.bits) || !message.bits.length || message.bits.length > 16384 || message.bits.some((bit: unknown) => !Number.isSafeInteger(bit) || Number(bit) < 0)) { return; }
@@ -852,7 +857,7 @@ export class HdlWorkbench implements vscode.Disposable {
      * view again would cover the source. The file's own group if it is visible, else the first group with code, else beside.
      */
     private sourceColumn(file: string): vscode.ViewColumn {
-        const own = this.panel?.viewColumn, same = (a: string, b: string) => process.platform === 'win32' ? path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase() : path.resolve(a) === path.resolve(b);
+        const own = this.panel?.viewColumn, same = samePath;
         const visible = vscode.window.visibleTextEditors.find(editor => editor.viewColumn !== undefined && editor.viewColumn !== own && same(editor.document.uri.fsPath, file));
         if (visible?.viewColumn) { return visible.viewColumn; }
         const groups = vscode.window.tabGroups?.all || [];

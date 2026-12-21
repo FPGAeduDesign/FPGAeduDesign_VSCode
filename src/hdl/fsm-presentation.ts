@@ -148,6 +148,7 @@ export function enrichFsm(project: HdlProject, fsm: Fsm, module: any, converted?
             }
         }
     }
+    nameFromDeclarations(fsm, region.map(row => row.text), project.language === 'vhdl', [registerName, ...aliases.map(normalize), ...(originalState ? [normalize(originalState[0])] : [])]);
     if (originalSource) {
         for (const info of Object.values(fsm.stateInfo)) {
             if (info.source) { continue; }
@@ -168,7 +169,7 @@ export function enrichFsm(project: HdlProject, fsm: Fsm, module: any, converted?
         const driver = cells.find(c => c.type !== '$fsm' && c.port_directions?.Y === 'output' && c.connections?.Y?.length === 1 && c.connections.Y[0] === bit), location = source(driver);
         const operators: Record<string, string> = { $eq: '=', $ne: '≠', $lt: '<', $le: '≤', $gt: '>', $ge: '≥' };
         if (driver && (operators[driver.type] || driver.type === '$logic_not')) {
-            const original = location ? lineAt(location).trim().match(/^(?:if|elsif)\s+(.+?)\s+then\s*$/i)?.[1] : undefined;
+            const original = location ? lineAt(location).trim().match(/^(?:if|elsif)\s+(.+?)\s+then\s*$/i)?.[1] || writtenComparison(lineAt(location), location) : undefined;
             const operation = driver.type === '$logic_not' ? vectorName(driver.connections.A) + ' = 0'
                 : `${vectorName(driver.connections.A)} ${operators[driver.type]} ${vectorName(driver.connections.B)}`;
             return { label: original || operation, source: location };
@@ -190,7 +191,95 @@ export function enrichFsm(project: HdlProject, fsm: Fsm, module: any, converted?
             const input = controls[i]; terms.push(value === '1' ? input.label : `¬(${input.label})`); if (input.source) { locations.push(input.source); }
         });
         transition.condition = terms.join(' ∧ ') || 'siempre';
-        transition.sources = locations.filter((item, i) => locations.findIndex(other => other.file === item.file && other.line === item.line) === i);
+        const positive = [...transition.input].reverse().map((value, i) => value === '1' ? controls[i] : undefined).filter(Boolean) as { label: string; source?: SourceLocation }[];
+        const registers = [...new Set([registerName, ...aliases.map(normalize), ...(originalState ? originals.filter(([, net]) => equal(net.bits, originalState[1].bits)).map(([name]) => normalize(name)) : [])])].filter(name => IDENT.test(name));
+        const targeted = originalSource ? transitionTarget(fsm, transition, positive, linesOf(originalSource.file), originalSource, project.language === 'vhdl', registers) : undefined;
+        // With the transition's own line known, only the conditions that hold (tick, count = N) are worth showing next to it.
+        const held = positive.map(item => item.source).filter((item): item is SourceLocation => Boolean(item));
+        const chosen = targeted ? [...targeted, ...held.filter(item => !targeted.outside || !targeted.outside(item))] : locations;
+        transition.sources = chosen.filter((item, i) => chosen.findIndex(other => other.file === item.file && other.line === item.line) === i);
     }
     return fsm;
+}
+
+const IDENT = /^[A-Za-z_]\w*$/;
+
+/** The comparison as written at a compiler position (`count = N`, `count == N`), not as synthesized (`lit = 6`). */
+function writtenComparison(line: string, location: SourceLocation): string | undefined {
+    if (location.endLine === location.line && location.endColumn > location.column + 2 && location.endColumn < line.length - 1) {
+        const exact = line.slice(location.column, location.endColumn).trim();
+        if (/(?:==|!=|\/=|<=|>=|[=<>])/.test(exact) && !/[;]/.test(exact)) { return exact.replace(/^\(\s*(.*?)\s*\)$/, '$1'); }
+    }
+    const comparisons = [...line.matchAll(/([A-Za-z_][\w.]*(?:\([^()]*\))?)\s*(==|!=|\/=|>=|<=|(?<![<>:\/!=])=(?!=)|<|>)\s*([A-Za-z_0-9][\w']*(?:\s*[-+*]\s*[A-Za-z_0-9]\w*)*)/g)]
+        .filter(match => !/^(?:next_)?state$/i.test(match[1]) || !/^[A-Z_]\w*$/.test(match[3]));
+    const near = comparisons.sort((a, b) => Math.abs((a.index || 0) - location.column) - Math.abs((b.index || 0) - location.column))[0];
+    return near ? `${near[1]} ${near[2]} ${near[3]}` : undefined;
+}
+
+/**
+ * State names from the design's own declarations: Verilog `localparam` values, or the position of a VHDL enumeration
+ * literal (how GHDL encodes it). Applied only when every state is covered and nothing disagrees with a name already
+ * proved by a comparison; a constant counts only if the source compares the state with it or uses it as a case label.
+ */
+function nameFromDeclarations(fsm: Fsm, lines: string[], vhdl: boolean, registers: string[]): void {
+    const width = fsm.states[0]?.length || 0, text = lines.join('\n'), declared = new Map<string, string>();
+    const names = registers.filter(name => IDENT.test(name));
+    if (!width || !names.length) { return; }
+    const used = (literal: string) => new RegExp(`^\\s*(?:when\\s+)?${literal}\\s*(?::|=>)|\\b(?:${names.join('|')})\\s*(?:===?|!=|\\/=|=)\\s*${literal}\\b`, vhdl ? 'im' : 'm').test(text);
+    if (vhdl) {
+        if (/\benum_encoding\b|\bfsm_state\b/i.test(text)) { return; }
+        const type = text.match(new RegExp(`\\bsignal\\s+[\\w\\s,]*\\b(?:${names.join('|')})\\b[\\w\\s,]*:\\s*(\\w+)`, 'i'))?.[1];
+        const literals = type ? text.match(new RegExp(`\\btype\\s+${type}\\s+is\\s*\\(([^)]*)\\)`, 'i'))?.[1].split(',').map(item => item.trim()) : undefined;
+        literals?.forEach((literal, index) => { if (IDENT.test(literal) && used(literal)) { declared.set(index.toString(2).padStart(width, '0'), literal); } });
+    } else {
+        for (const statement of text.matchAll(/\b(?:localparam|parameter)\b([^;]*)/g)) {
+            for (const entry of statement[1].matchAll(/([A-Za-z_]\w*)\s*=\s*(?:(\d*)\s*'\s*[sS]?([bBdDhHoO])\s*([0-9a-fA-F_]+)|(\d+))/g)) {
+                const [, name, , base, digits, decimal] = entry;
+                const radix = base ? ({ b: '0b', h: '0x', o: '0o', d: '' } as Record<string, string>)[base.toLowerCase()] : '';
+                let value: bigint; try { value = BigInt(decimal ?? radix + digits.replace(/_/g, '')); } catch { continue; }
+                const encoding = value.toString(2).padStart(width, '0');
+                if (encoding.length === width && used(name)) { declared.set(encoding, name); }
+            }
+        }
+    }
+    if (!fsm.states.every(state => declared.has(state)) || new Set(fsm.states.map(state => declared.get(state))).size !== fsm.states.length) { return; }
+    const info = fsm.stateInfo!;
+    if (Object.entries(info).some(([state, item]) => item?.label && declared.has(state) && declared.get(state)!.toLowerCase() !== item.label.toLowerCase())) { return; }
+    for (const state of fsm.states) { if (!info[state]?.label) { info[state] = { ...info[state], label: declared.get(state)! }; } }
+}
+
+/**
+ * Where a transition is written: a reset/enable guard that assigns the register directly, else the line in the source
+ * state's branch that assigns the destination (the branch line itself for staying). Also says which condition positions
+ * belong to other branches (a comparison shared by several branches), so they are not offered for this one.
+ */
+function transitionTarget(fsm: Fsm, transition: { from: string; to: string }, positive: { label: string; source?: SourceLocation }[], lines: string[], region: SourceLocation, vhdl: boolean, registers: string[]): (SourceLocation[] & { outside?: (item: SourceLocation) => boolean }) | undefined {
+    const info = fsm.stateInfo || {}, from = info[transition.from], to = info[transition.to]?.label;
+    const code = (line: number) => (lines[line] || '').replace(vhdl ? /--.*$/ : /\/\/.*$/, '');
+    const at = (line: number): SourceLocation => ({ file: region.file, line, column: 0, endLine: line, endColumn: (lines[line] || '').length });
+    const assigns = (line: number, target: string) => new RegExp(`\\b\\w+\\s*(?:<=|(?<![=!<>])=(?!=))\\s*${target}\\b`, vhdl ? 'i' : '').test(code(line));
+    // A guard that assigns the register itself (reset) wins: it does not depend on any branch.
+    if (to && registers.length) {
+        const register = '(?:' + registers.join('|') + ')';
+        for (const guard of positive) {
+            if (!guard.source || guard.source.file !== region.file) { continue; }
+            for (let line = guard.source.line; line < Math.min(lines.length, guard.source.line + 6); line++) {
+                if (line > guard.source.line && /^\s*(?:end\b|else\b|elsif\b|\})/i.test(code(line))) { break; }
+                if (new RegExp(`\\b${register}\\s*<=\\s*${to}\\b`, vhdl ? 'i' : '').test(code(line))) { return line === guard.source.line ? [guard.source] : [guard.source, at(line)]; }
+            }
+        }
+    }
+    const starts = fsm.states.map(state => info[state]?.source?.file === region.file ? info[state]!.source!.line : undefined).filter((line): line is number => line !== undefined).sort((a, b) => a - b);
+    if (!from?.source || from.source.file !== region.file || !to) { return undefined; }
+    const begin = from.source.line;
+    let end = begin + 1;
+    while (end < lines.length && !starts.includes(end) && !/^\s*(?:end\s+case\b|endcase\b|default\b|when\s+others\b)/i.test(code(end))) { end++; }
+    let caseEnd = starts.length ? starts[starts.length - 1] : begin;
+    while (caseEnd < lines.length - 1 && !/^\s*(?:end\s+case\b|endcase\b)/i.test(code(caseEnd))) { caseEnd++; }
+    const inOther = (item: SourceLocation) => item.file === region.file && starts.length > 0 && item.line >= starts[0] && item.line <= caseEnd && (item.line < begin || item.line >= end);
+    let result: SourceLocation[] | undefined;
+    if (transition.to === transition.from) { result = [at(begin)]; }
+    else { for (let line = begin; line < end; line++) { if (assigns(line, to)) { result = [at(line)]; break; } } }
+    if (!result) { return undefined; }
+    return Object.assign(result, { outside: inOther });
 }

@@ -10,11 +10,13 @@ import { interfaceCell, schematicModule, RtlView } from './schematic-view';
 export interface SourceLocation { file: string; line: number; column: number; endLine: number; endColumn: number; }
 
 /** Resolve source markers only within declared project files, caching each file per lookup. */
-export function createSourceLookup(project: HdlProject): (attribute: unknown) => SourceLocation[] {
+export function createSourceLookup(project: HdlProject, platform: NodeJS.Platform = process.platform): (attribute: unknown) => SourceLocation[] {
     const allowed = new Set<string>();
     const documents = new Map<string, string[] | undefined>();
+    // Windows tools may write c:\…, C:/… or /c/… for the same file VS Code calls c:\…: compare canonical keys.
+    const canonical = (file: string) => { let real = file; try { real = (fs.realpathSync.native || fs.realpathSync)(file); } catch { /* keep the path */ } return platform === 'win32' ? path.resolve(real).toLowerCase() : real; };
     for (const file of project.includedFilePaths) {
-        if (fs.existsSync(file)) { allowed.add(fs.realpathSync(file)); }
+        if (fs.existsSync(file)) { allowed.add(canonical(file)); }
     }
     return attribute => {
         if (typeof attribute !== 'string') { return []; }
@@ -22,9 +24,10 @@ export function createSourceLookup(project: HdlProject): (attribute: unknown) =>
         for (const part of attribute.split('|')) {
             const match = part.match(/^(.+):(\d+)[.:](\d+)(?:-(\d+)[.:](\d+))?$/) || part.match(/^(.+):(\d+)$/);
             if (!match) { continue; }
-            const file = path.resolve(project.basePath, match[1]);
+            const written = platform === 'win32' ? match[1].replace(/^\/([a-zA-Z])\//, '$1:/') : match[1];
+            const file = path.resolve(project.basePath, written);
             if (!documents.has(file)) {
-                documents.set(file, fs.existsSync(file) && allowed.has(fs.realpathSync(file)) ? fs.readFileSync(file, 'utf8').split(/\r?\n/) : undefined);
+                documents.set(file, fs.existsSync(file) && allowed.has(canonical(file)) ? fs.readFileSync(file, 'utf8').split(/\r?\n/) : undefined);
             }
             const lines = documents.get(file);
             if (!lines) { continue; }
@@ -135,6 +138,13 @@ function referenceFor(project: HdlProject, analysis: Analysis, module: string, n
     }
     const declaration = lookup(selected?.netnames?.[name]?.attributes?.src)[0];
     if (declaration) { return { location: declaration, kind: 'declaration' }; }
+    // Synthesis-made logic (e.g. Yosys fsm_map) has no source marker: borrow it from the nearest connected cell
+    // or named wire that has one, rather than falling back to the module declaration.
+    const signal = cell && REGISTER_TYPES.test(cell.type || '') ? drivenSignal(selected || mapped, cell) : undefined;
+    const assigned = signal && unit ? assignmentIn({ ...unit.source, endLine: Number.MAX_SAFE_INTEGER }, signal, project.language === 'vhdl', true) : undefined;
+    if (assigned) { return { location: assigned, kind: 'related' }; }
+    const nearby = cell ? nearestSource(selected, cell, lookup) : undefined;
+    if (nearby) { return { location: nearby, kind: 'related' }; }
     const fallback = unit?.source || moduleSource(project, module, analysis);
     return { location: fallback, kind: fallback ? 'module' : 'none' };
 }
@@ -173,17 +183,36 @@ function associationIn(instance: SourceLocation, pin: string, vhdl: boolean): So
     return undefined;
 }
 
+/** Breadth-first over shared wires (at most three hops) to the closest cell or named net with a source marker. */
+function nearestSource(module: any, start: any, lookup: ReturnType<typeof createSourceLookup>): SourceLocation | undefined {
+    const cells = Object.values<any>(module?.cells || {}), nets = Object.entries<any>(module?.netnames || {});
+    const bitsOf = (cell: any) => new Set(Object.values<unknown[]>(cell.connections || {}).flat().filter(bit => typeof bit === 'number'));
+    let frontier = [start]; const seen = new Set([start]);
+    for (let hop = 0; hop < 3 && frontier.length; hop++) {
+        const wires = new Set<unknown>(); for (const cell of frontier) { for (const bit of bitsOf(cell)) { wires.add(bit); } }
+        // Cells first; never the module's ports, since clock and reset touch almost everything.
+        const next = cells.filter(cell => !seen.has(cell) && [...bitsOf(cell)].some(bit => wires.has(bit)));
+        for (const cell of next) { const location = lookup(cell.attributes?.src)[0]; if (location) { return location; } seen.add(cell); }
+        for (const [netName, net] of nets) {
+            if (net.hide_name === 1 || netName.startsWith('$') || module?.ports?.[netName] || !net.bits?.some((bit: unknown) => wires.has(bit))) { continue; }
+            const location = lookup(net.attributes?.src)[0]; if (location) { return location; }
+        }
+        frontier = next;
+    }
+    return undefined;
+}
+
 const REGISTER_TYPES = /^\$(?:a|s|al)?dff|^\$sdffc?e|^\$dffsre?$/;
 
 /** The first assignment to `signal` inside the clocked block that starts at `start` (VHDL process, Verilog always). */
-function assignmentIn(start: SourceLocation, signal: string, vhdl: boolean): SourceLocation | undefined {
+function assignmentIn(start: SourceLocation, signal: string, vhdl: boolean, wholeUnit = false): SourceLocation | undefined {
     let text: string; try { text = fs.readFileSync(start.file, 'utf8'); } catch { return undefined; }
     const lines = text.split(/\r?\n/), escaped = signal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const assign = new RegExp('(^|[^\\w.])(' + escaped + ')\\s*(?:\\([^)]*\\)|\\[[^\\]]*\\])?\\s*' + (vhdl ? '<=' : '<?=(?!=)'), vhdl ? 'i' : '');
-    const last = Math.min(lines.length - 1, Math.max(start.endLine, start.line + 60));
+    const last = Math.min(lines.length - 1, wholeUnit ? lines.length - 1 : Math.max(start.endLine, start.line + 60));
     for (let line = start.line; line <= last; line++) {
         const code = lines[line].replace(vhdl ? /--.*$/ : /\/\/.*$/, '');
-        if (line > start.line && (vhdl ? /^\s*end\s+process\b/i : /^\s*(?:endmodule\b|always\b|assign\b)/).test(code)) { break; }
+        if (line > start.line && (wholeUnit ? (vhdl ? /^\s*end\s+architecture\b/i : /^\s*endmodule\b/) : (vhdl ? /^\s*end\s+process\b/i : /^\s*(?:endmodule\b|always\b|assign\b)/)).test(code)) { break; }
         const match = assign.exec(code);
         if (match) { const column = match.index + match[1].length; return { file: start.file, line, column, endLine: line, endColumn: code.trimEnd().length }; }
     }

@@ -97,6 +97,18 @@ jobs:
       - uses: actions/setup-node@v5
         if: always()
         with: { node-version: 20 }
+      - name: RTL and FSM source references with real Windows paths
+        if: always()
+        shell: pwsh
+        run: |
+          npm ci --no-audit --no-fund *> $null; npm run -s compile
+          $env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"
+          $env:HDL_TOOLCHAIN_BIN = 'C:\msys64\ucrt64\bin'; $env:HDL_SKIP_BITSTREAM = '1'
+          node --test tests/hdl-integration.test.cjs *>&1 | Tee-Object rtl.log
+          $code = $LASTEXITCODE
+          $summary = (Get-Content rtl.log | Where-Object { $_ -match '^\s*(✖|ℹ (pass|fail))|AssertionError|actual:' } | Select-Object -First 30) -join '%0A'
+          Write-Output "::notice title=Windows · referencias RTL/FSM::$summary"
+          exit $code
       - name: Apicula accelerators (the extension's own detection)
         if: always()
         shell: pwsh

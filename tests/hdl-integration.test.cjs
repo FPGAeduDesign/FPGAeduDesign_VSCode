@@ -12,6 +12,8 @@ const { getBuildStages } = require('../out/stages');
 const { toolchainEnvironment } = require('../out/utils/toolchain-environment');
 
 const bin = process.env.HDL_TOOLCHAIN_BIN;
+// Windows CI: MSYS2 has the analysis/simulation tools; its bitstream flow is checked by the install workflow.
+const skipBitstream = Boolean(process.env.HDL_SKIP_BITSTREAM);
 test('real HDL flow: elaborate, extract FSM, render hierarchy, simulate and generate bitstreams', { skip: !bin, timeout: 300000 }, async t => {
     const parent = process.env.HDL_ARTIFACT_DIR || os.tmpdir(); fs.mkdirSync(parent, { recursive: true });
     const root = fs.mkdtempSync(path.join(parent, 'FPGAedu HDL [test] $value '));
@@ -29,6 +31,7 @@ test('real HDL flow: elaborate, extract FSM, render hierarchy, simulate and gene
                 assert.match(sim.output, /PASS: 24 flancos verificados/);
                 assert.ok(sim.trace.signals.some(signal => /state_view/.test(signal.name)));
                 assert.ok(sim.trace.signals.some(signal => /\.led$/.test(signal.name) && signal.changes.some(([, value]) => value === '1')));
+                if (skipBitstream) return;
                 ToolchainStage.initialize(bin, { logToBoth: log, logToRaw: log, logToSummary: () => {}, writeToBoth: log }, {});
                 let previous;
                 for (const Stage of getBuildStages(project)) {
@@ -44,6 +47,20 @@ test('real HDL flow: elaborate, extract FSM, render hierarchy, simulate and gene
                 const result = await analyze(project, tools, log);
                 assert.equal(result.modules.length, 5, result.modules.map(module => module.name).join());
                 assert.equal(result.fsms.length, 1); assert.equal(result.fsms[0].states.length, 3);
+                // Every state carries its name and opens its own branch; every transition opens the line that makes it.
+                const fsm = result.fsms[0], text = location => fs.readFileSync(location.file, 'utf8').split(/\r?\n/)[location.line];
+                const named = Object.fromEntries(fsm.states.map(state => [fsm.stateInfo?.[state]?.label, fsm.stateInfo?.[state]?.source]));
+                assert.deepEqual(Object.keys(named).sort(), ['ALL_OFF', 'FILL_LEFT', 'FILL_RIGHT']);
+                for (const [label, source] of Object.entries(named)) { assert.ok(source, label + ' has a source'); assert.match(text(source), new RegExp('^\\s*(?:when\\s+)?' + label + '\\s*(?::|=>)', 'i')); }
+                const code = Object.fromEntries(fsm.states.map(state => [state, fsm.stateInfo[state].label]));
+                for (const transition of fsm.transitions) {
+                    const first = transition.sources?.[0]; assert.ok(first, `${code[transition.from]} → ${code[transition.to]} has a source`);
+                    const line = text(first), from = code[transition.from], to = code[transition.to];
+                    if (/^reset$/.test(transition.condition)) assert.match(line, /reset/, 'a reset transition opens its guard');
+                    else if (from === to) assert.match(line, new RegExp('\\b' + from + '\\b'), 'staying opens the branch');
+                    else assert.match(line, new RegExp('\\b' + from + '\\b.*\\bnext_state\\s*<?=\\s*' + to + '\\b'), `${from} → ${to} opens the assignment in its branch`);
+                    assert.doesNotMatch(transition.condition, /\blit\b|= 6\b/, 'conditions read as written in the source');
+                }
                 for (const module of result.modules) { assert.match(await schematic(result, module.name), /<svg/); }
                 const fsmModule = result.modules.find(module => module.label === 'sweep_fsm').name;
                 const cells = describeCells(project, result, fsmModule);
@@ -52,8 +69,17 @@ test('real HDL flow: elaborate, extract FSM, render hierarchy, simulate and gene
                 const target = cellReference(project, result, fsmModule, register.name).location;
                 assert.match(fs.readFileSync(target.file, 'utf8').split(/\r?\n/)[target.line], /count\s*<=/, 'a register opens where its signal is assigned');
                 assert.ok(!cells.some(cell => /^\$/.test(cell.label)), 'every cell type is translated');
+                // Clicking any digital element opens code about that element, never just the entity/module declaration.
+                const fallbacks = [];
+                for (const module of result.modules) for (const view of ['logic', 'gates', 'compact']) for (const cell of describeCells(project, result, module.name, view)) {
+                    if (cell.kind === 'port' || cell.type === '$fsm') continue; // the FSM block opens the state register's declaration
+                    const reference = cellReference(project, result, module.name, cell.name, view);
+                    if (!['exact', 'related'].includes(reference.kind)) fallbacks.push(`${module.label}/${view}: ${cell.label || cell.name} → ${reference.kind}`);
+                }
+                assert.deepEqual(fallbacks, [], 'every cell has its own source position');
                 const sim = await simulate(project, tools, log);
                 assert.match(sim.output, /PASS: 26 pasos del barrido verificados/);
+                if (skipBitstream) return;
                 ToolchainStage.initialize(bin, { logToBoth: log, logToRaw: log, logToSummary: () => {}, writeToBoth: log }, {});
                 let previous;
                 for (const Stage of getBuildStages(project)) {

@@ -23,6 +23,13 @@ import { editProjectFiles, setProjectTop, setSimulationLimit, createHdlFile } fr
 import { interactiveStep, simulationTime, timeLabel } from './simulation-time';
 
 const viewTitles: Record<string, string> = { project: 'Proyecto', schematic: 'RTL', fsm: 'FSM', waves: 'Waves', tools: 'Herramientas' };
+/** Code stays in group 1; viewers open top-right; waves get the full-width bottom group. */
+const viewColumn = (view: string): vscode.ViewColumn => view === 'waves' ? vscode.ViewColumn.Three : vscode.ViewColumn.Two;
+type LayoutKind = 'design' | 'simulation';
+const editorLayouts: Record<LayoutKind, object> = {
+    design: { orientation: 0, groups: [{ size: 0.5 }, { size: 0.5 }] },
+    simulation: { orientation: 1, groups: [{ size: 0.62, groups: [{ size: 0.5 }, { size: 0.5 }] }, { size: 0.38 }] }
+};
 const viewIcons: Record<string, string> = { project: 'project', schematic: 'circuit-board', fsm: 'type-hierarchy', waves: 'pulse', tools: 'settings-gear' };
 type SimulationConfig = Pick<SimulationUi, 'mode' | 'target' | 'stepNs' | 'steps'>;
 
@@ -74,6 +81,8 @@ export class HdlWorkbench implements vscode.Disposable {
         register('chooseProject', () => this.choose());
         register('activateProject', (file: string) => this.useProject(file, false));
         register('removeProject', (node: ExplorerNode) => this.removeProject(node));
+        register('layoutDesign', () => this.applyLayout('design'));
+        register('layoutSimulation', async () => { await this.applyLayout('simulation'); await this.openView('waves'); });
         register('refresh', () => this.explorer?.discover());
         register('view', (view: string, options?: any) => this.navigate(view, options));
         register('file', async (file: string) => { const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(file)); await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One, preview: false }); });
@@ -184,9 +193,11 @@ export class HdlWorkbench implements vscode.Disposable {
         if (!viewTitles[view]) { return; }
         await this.ensureProject();
         let panel = this.panels.get(view);
+        const createdNow = !panel;
         if (!panel) {
+            await this.prepareLayout(view);
             const resources = vscode.Uri.joinPath(this.context.extensionUri, 'resources', 'hdl');
-            panel = vscode.window.createWebviewPanel('fpgaedu.hdl.' + view, 'FPGAeduDesign · ' + viewTitles[view], { viewColumn: vscode.ViewColumn.Two, preserveFocus: false }, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [resources, vscode.Uri.joinPath(this.context.extensionUri, 'node_modules', '@vscode', 'codicons', 'dist')] });
+            panel = vscode.window.createWebviewPanel('fpgaedu.hdl.' + view, 'FPGAeduDesign · ' + viewTitles[view], { viewColumn: viewColumn(view), preserveFocus: false }, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [resources, vscode.Uri.joinPath(this.context.extensionUri, 'node_modules', '@vscode', 'codicons', 'dist')] });
             panel.iconPath = editorIcon(this.context.extensionUri, viewIcons[view]);
             const created = panel;
             this.panels.set(view, created);
@@ -220,8 +231,19 @@ export class HdlWorkbench implements vscode.Disposable {
             created.webview.html = html;
         }
         this.panel = panel; if (view !== 'tools') { this.previousView = view; }
-        panel.reveal(vscode.ViewColumn.Two, false);
+        // An existing viewer stays wherever the user moved it.
+        panel.reveal(createdNow ? viewColumn(view) : undefined, false);
         await this.ready.get(view);
+    }
+
+    /** Adds the bottom group the first time waves open, unless the user already has three or more groups. */
+    private async prepareLayout(view: string): Promise<void> {
+        if (view !== 'waves' || (vscode.window.tabGroups?.all.length ?? 0) >= 3) { return; }
+        await this.applyLayout('simulation');
+    }
+
+    private async applyLayout(kind: LayoutKind): Promise<void> {
+        await vscode.commands.executeCommand('vscode.setEditorLayout', editorLayouts[kind]);
     }
 
     private async message(message: any, view: string): Promise<void> {
@@ -709,7 +731,7 @@ export class HdlWorkbench implements vscode.Disposable {
         }
         editor.selection = new vscode.Selection(range.start, range.start);
         editor.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
-        this.panel?.reveal(vscode.ViewColumn.Two, true);
+        this.panel?.reveal(undefined, true);
     }
 
     private clearSource(): void {

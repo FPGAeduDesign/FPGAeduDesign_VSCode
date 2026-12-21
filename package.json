@@ -76,7 +76,9 @@
     "onCommand:fpgaedu.hdl.selectSignal",
     "onCommand:fpgaedu.hdl.signalClock",
     "onCommand:fpgaedu.hdl.signalPulse",
-    "onCommand:fpgaedu.hdl.useTestbench"
+    "onCommand:fpgaedu.hdl.useTestbench",
+    "onCommand:fpgaedu.hdl.layoutDesign",
+    "onCommand:fpgaedu.hdl.layoutSimulation"
   ],
   "publisher": "fpgaedudesign",
   "main": "./out/extension.js",
@@ -407,6 +409,20 @@
         "title": "Alternar análisis al guardar",
         "icon": "$(save)",
         "category": "FPGAeduDesign"
+      },
+      {
+        "command": "fpgaedu.hdl.layoutDesign",
+        "title": "Disposición: Diseño (código | RTL)",
+        "shortTitle": "Diseño",
+        "category": "FPGAeduDesign",
+        "icon": "$(layout-sidebar-right)"
+      },
+      {
+        "command": "fpgaedu.hdl.layoutSimulation",
+        "title": "Disposición: Simulación (ondas abajo)",
+        "shortTitle": "Simulación",
+        "category": "FPGAeduDesign",
+        "icon": "$(layout-panel)"
       }
     ],
     "configuration": [
@@ -633,6 +649,16 @@
           "command": "fpgaedu.hdl.logs",
           "when": "view == fpgaedu.design && fpgaedu.hasSources",
           "group": "2_flow@4"
+        },
+        {
+          "command": "fpgaedu.hdl.layoutDesign",
+          "when": "view == fpgaedu.design",
+          "group": "navigation@9"
+        },
+        {
+          "command": "fpgaedu.hdl.layoutSimulation",
+          "when": "view == fpgaedu.simulation",
+          "group": "navigation@9"
         }
       ],
       "view/item/context": [

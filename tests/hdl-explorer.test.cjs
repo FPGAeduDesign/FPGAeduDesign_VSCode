@@ -5,7 +5,7 @@ const {createProject}=require('../out/hdl/templates');
 class Emitter{listeners=[];event=(fn)=>{this.listeners.push(fn);return{dispose:()=>this.listeners=this.listeners.filter(x=>x!==fn)}};fire(value){for(const fn of this.listeners)fn(value)}dispose(){this.listeners=[]}}
 const disposable=()=>({dispose(){}});let env;
 const uri=file=>({scheme:'file',fsPath:file,toString:()=>file});
-const fake={EventEmitter:Emitter,TreeItem:class{constructor(label,collapsibleState){this.label=label;this.collapsibleState=collapsibleState}},ThemeIcon:class{constructor(id){this.id=id}},TreeItemCollapsibleState:{None:0,Collapsed:1,Expanded:2},ConfigurationTarget:{Workspace:2},ViewColumn:{One:1,Two:2},TextEditorRevealType:{InCenterIfOutsideViewport:1},Uri:{file:uri,joinPath:(root,...parts)=>uri(path.join(root.fsPath,...parts))},Position:class{constructor(line,character){this.line=line;this.character=character}isBefore(other){return this.line<other.line||this.line===other.line&&this.character<other.character}},Range:class{constructor(start,end){this.start=start;this.end=end}},Selection:class{constructor(start,end){this.start=start;this.end=end}},
+const fake={EventEmitter:Emitter,TreeItem:class{constructor(label,collapsibleState){this.label=label;this.collapsibleState=collapsibleState}},ThemeIcon:class{constructor(id){this.id=id}},TreeItemCollapsibleState:{None:0,Collapsed:1,Expanded:2},ConfigurationTarget:{Workspace:2},ViewColumn:{One:1,Two:2,Three:3},TextEditorRevealType:{InCenterIfOutsideViewport:1},Uri:{file:uri,joinPath:(root,...parts)=>uri(path.join(root.fsPath,...parts))},Position:class{constructor(line,character){this.line=line;this.character=character}isBefore(other){return this.line<other.line||this.line===other.line&&this.character<other.character}},Range:class{constructor(start,end){this.start=start;this.end=end}},Selection:class{constructor(start,end){this.start=start;this.end=end}},
 workspace:{isTrusted:true,get workspaceFolders(){return env.noWorkspace?undefined:[{uri:uri(env.dir)}]},textDocuments:[],onDidChangeConfiguration:disposable,onDidSaveTextDocument:disposable,onDidChangeWorkspaceFolders:disposable,createFileSystemWatcher:()=>({dispose(){},onDidCreate:disposable,onDidDelete:disposable,onDidChange:disposable}),findFiles:async()=>[],saveAll:async()=>true,getConfiguration:()=>({get:(key,fallback)=>env.config[key]??fallback,update:async(key,value)=>env.config[key]=value}),openTextDocument:async value=>{const file=typeof value==='string'?value:value.fsPath;const lines=fs.readFileSync(file,'utf8').split('\n');return {uri:uri(file),validatePosition:p=>p,lineCount:lines.length,lineAt:n=>({range:{start:{line:n,character:0},end:{line:n,character:lines[n].length}}})}}},
 commands:{registerCommand:(name,handler)=>{env.commands.set(name,handler);return disposable()},executeCommand:async(...args)=>env.executed.push(args)},
 window:{visibleTextEditors:[],createOutputChannel:()=>({append(text){env.output.push(text);},show(){env.outputVisible=true;},dispose(){}}),createTreeView:(id,options)=>{assert.ok(declaredViews.has(id),'Native view must be declared in the shipped manifest: '+id);const expand=new Emitter(),collapse=new Emitter();const tree={id,options,onDidExpandElement:expand.event,onDidCollapseElement:collapse.event,expand,collapse,dispose(){}};env.trees.push(tree);return tree},showErrorMessage:async error=>env.errors.push(error),showInputBox:async options=>{env.inputOptions=options;return env.inputs?.shift()},showQuickPick:async (items,options)=>{env.choices=items;env.quickPickTitles.push(options?.title);const selection=env.picks?env.picks.shift():env.pick;return items.find(item=>typeof item==='string'?item===selection:['label','action','language','id'].some(key=>item[key]===selection&&selection!==undefined))},showOpenDialog:async options=>{env.dialogOptions=options;return env.folders},showTextDocument:async document=>{env.openedDocuments.push(document.uri.fsPath);return{document,revealRange(){}}},createWebviewPanel:(type,title,column,options)=>{const messages=new Emitter(),state=new Emitter(),dispose=new Emitter(),panel={type,title,column,options,out:[],disposed:false,onDidDispose:dispose.event,onDidChangeViewState:state.event,reveal(){this.reveals=(this.reveals||0)+1;state.fire({webviewPanel:{active:true}})},dispose(){this.disposed=true;dispose.fire()},incoming:messages.fire.bind(messages)};panel.webview={cspSource:'self',asWebviewUri:u=>u,onDidReceiveMessage:messages.event,postMessage:async m=>panel.out.push(m),set html(value){panel.html=value;queueMicrotask(()=>messages.fire({type:'ready'}))}};env.panels.push(panel);return panel}}
@@ -430,4 +430,23 @@ test('openFPGALoader percentages survive split and colored chunks, and ignore er
     progress('Erasing FLASH 95%\rLoad SRAM [xx   ] 1');
     progress('5.80%\r\x1b[32mLoad SRAM [xxxxx] 100%\x1b[0m\r');
     assert.deepEqual(values, [15,100]);
+});
+test('waves open in a full-width bottom group, viewers top-right, and an existing grid is respected',async()=>{
+    const x=setup();
+    try {
+        const layouts=()=>env.executed.filter(([command])=>command==='vscode.setEditorLayout');
+        await x.wb.openView('schematic');
+        assert.equal(x.wb.panels.get('schematic').column.viewColumn,2);
+        assert.equal(layouts().length,0);
+        await x.wb.openView('waves');
+        assert.equal(x.wb.panels.get('waves').column.viewColumn,3);
+        assert.equal(layouts().length,1);
+        assert.equal(layouts()[0][1].orientation,1);
+        x.wb.panels.get('waves').dispose();
+        fake.window.tabGroups={all:[{},{},{}]};
+        await x.wb.openView('waves');
+        assert.equal(layouts().length,1);
+        await env.commands.get('fpgaedu.hdl.layoutDesign')();
+        assert.equal(layouts().at(-1)[1].orientation,0);
+    } finally { delete fake.window.tabGroups; x.close(); }
 });

@@ -16,7 +16,7 @@ import { PROJECT_GLOB } from '../utils/project-files';
 import { ToolchainStage } from '../stages/stage';
 import { getBuildStages, requiredBuildTools, RequiredTool } from '../stages';
 import { findExecutable, forgetToolDirectories } from '../utils/tool-search';
-import { describeCells, moduleSource, cellReference, netReference, SourceLocation } from './presentation';
+import { describeCells, focusColumns, moduleSource, cellReference, netReference, SourceLocation } from './presentation';
 import { designTargets, testbenchTops, prepareInteractive, runInteractive, defaultStimuli, validateStimuli, InteractiveSession } from './interactive';
 import { decodeDiagramImage, ImageFormat } from './image-export';
 import { interfacePreview, RtlView, interfaceCell, hasGateView } from './schematic-view';
@@ -69,6 +69,7 @@ export class HdlWorkbench implements vscode.Disposable {
     private operationStatus?: vscode.StatusBarItem;
     private statusTimer?: NodeJS.Timeout;
     private sourceDecoration?: vscode.TextEditorDecorationType;
+    private sourceFocus?: vscode.TextEditorDecorationType;
     private sourceEditor?: vscode.TextEditor;
     private sourceRequest = 0;
     private autoTimer?: NodeJS.Timeout;
@@ -178,7 +179,7 @@ export class HdlWorkbench implements vscode.Disposable {
         this.cancellation?.cancel();
         this.resetAutomatic();
         this.clearSource();
-        this.sourceDecoration?.dispose();
+        this.sourceDecoration?.dispose(); this.sourceFocus?.dispose();
         if (this.statusTimer) { clearTimeout(this.statusTimer); }
         this.operationStatus?.dispose();
         for (const panel of [...this.panels.values()]) { panel.dispose(); }
@@ -862,8 +863,15 @@ export class HdlWorkbench implements vscode.Disposable {
             this.sourceDecoration ??= vscode.window.createTextEditorDecorationType({
                 isWholeLine: true, backgroundColor: new vscode.ThemeColor('editor.rangeHighlightBackground')
             });
-            this.sourceEditor?.setDecorations(this.sourceDecoration, []);
+            this.sourceFocus ??= vscode.window.createTextEditorDecorationType({
+                backgroundColor: new vscode.ThemeColor('editor.findMatchHighlightBackground'), borderStyle: 'solid', borderWidth: '1px', borderRadius: '2px',
+                borderColor: new vscode.ThemeColor('editor.findMatchBorder')
+            });
+            this.sourceEditor?.setDecorations(this.sourceDecoration, []); this.sourceEditor?.setDecorations(this.sourceFocus, []);
             editor.setDecorations(this.sourceDecoration, [range]);
+            // Box the exact operator or expression the RTL element stands for, inside the softly lit line.
+            const columns = start.line === end.line ? focusColumns(document.lineAt(start.line).text, start.character, end.character) : undefined;
+            editor.setDecorations(this.sourceFocus, columns ? [new vscode.Range(start.line, columns[0], start.line, columns[1])] : []);
             this.sourceEditor = editor;
         }
         editor.selection = new vscode.Selection(range.start, range.start);
@@ -874,6 +882,7 @@ export class HdlWorkbench implements vscode.Disposable {
     private clearSource(): void {
         this.sourceRequest++;
         if (this.sourceDecoration) { this.sourceEditor?.setDecorations(this.sourceDecoration, []); }
+        if (this.sourceFocus) { this.sourceEditor?.setDecorations(this.sourceFocus, []); }
         this.sourceEditor = undefined;
     }
 

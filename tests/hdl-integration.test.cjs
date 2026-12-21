@@ -6,6 +6,7 @@ const path = require('node:path');
 const { createProject } = require('../out/hdl/templates');
 const { loadProject } = require('../out/hdl/model');
 const { analyze, simulate, schematic } = require('../out/hdl/engine');
+const { describeCells, cellReference } = require('../out/hdl/presentation');
 const { ToolchainStage } = require('../out/stages/stage');
 const { getBuildStages } = require('../out/stages');
 const { toolchainEnvironment } = require('../out/utils/toolchain-environment');
@@ -44,6 +45,13 @@ test('real HDL flow: elaborate, extract FSM, render hierarchy, simulate and gene
                 assert.equal(result.modules.length, 5, result.modules.map(module => module.name).join());
                 assert.equal(result.fsms.length, 1); assert.equal(result.fsms[0].states.length, 3);
                 for (const module of result.modules) { assert.match(await schematic(result, module.name), /<svg/); }
+                const fsmModule = result.modules.find(module => module.label === 'sweep_fsm').name;
+                const cells = describeCells(project, result, fsmModule);
+                const register = cells.find(cell => cell.label === 'Registro → count');
+                assert.ok(register, cells.map(cell => cell.label).join(' | '));
+                const target = cellReference(project, result, fsmModule, register.name).location;
+                assert.match(fs.readFileSync(target.file, 'utf8').split(/\r?\n/)[target.line], /count\s*<=/, 'a register opens where its signal is assigned');
+                assert.ok(!cells.some(cell => /^\$/.test(cell.label)), 'every cell type is translated');
                 const sim = await simulate(project, tools, log);
                 assert.match(sim.output, /PASS: 26 pasos del barrido verificados/);
                 ToolchainStage.initialize(bin, { logToBoth: log, logToRaw: log, logToSummary: () => {}, writeToBoth: log }, {});

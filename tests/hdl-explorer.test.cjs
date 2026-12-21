@@ -553,3 +553,15 @@ test('cursor times show the decimals the zoom resolves, never float noise such a
         assert.equal(d.querySelector('#deltaTime').textContent,'Δt 252.7 ns');
     }finally{if(saved)Object.defineProperty(x.w.HTMLElement.prototype,'clientWidth',saved);x.dom.window.close()}
 });
+
+test('the source box surrounds the exact expression: Yosys ranges as given, GHDL operators with their operands',()=>{
+    const {focusColumns,CELL_TYPE_LABELS,isInternalNet}=require('../out/hdl/presentation');
+    const vhdl='            if (phase = "01" and i >= N - lit) or (phase = "10" and i < lit) then pattern(i) <= \'1\'; end if;';
+    const box=(line,start,end)=>{const r=focusColumns(line,start,end);return r&&line.slice(r[0],r[1]);};
+    assert.equal(box(vhdl,22,vhdl.length-1),'phase = "01"');assert.equal(box(vhdl,70,vhdl.length-1),'i < lit');
+    const verilog='            if ((phase == 2\'b01 && i >= N - lit) || (phase == 2\'b10 && i < lit)) pattern[i] = 1\'b1;';
+    assert.equal(box(verilog,35,47),'i >= N - lit');
+    assert.equal(box('    count <= 1;',4,15),undefined,'a whole statement needs no box');
+    for(const type of ['$ge','$lt','$logic_or','$reduce_or','$shl','$adffe','$dlatch'])assert.ok(CELL_TYPE_LABELS[type],type);
+    assert.ok(isInternalNet('n52_o'));assert.ok(isInternalNet('$auto$opt.cc:1'));assert.ok(!isInternalNet('count'));
+});

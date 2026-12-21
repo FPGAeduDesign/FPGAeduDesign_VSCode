@@ -97,6 +97,11 @@ function referenceFor(project: HdlProject, analysis: Analysis, module: string, n
     if (name === interfaceCell && view === 'interface') { return { location: unit?.source || moduleSource(project, module, analysis), kind: 'declaration' }; }
     if (cell?.type === '$fsm') { const machine = analysis.fsms?.find(fsm => fsm.module === module && fsm.cell === name); if (machine?.source) { return { location: machine.source, kind: 'declaration' }; } }
     const direct = lookup(cell?.attributes?.src);
+    if (direct.length && REGISTER_TYPES.test(cell?.type || '')) {
+        // A register's src is its clocked process ("if rising_edge(clk)"): show where its signal is assigned instead.
+        const signal = drivenSignal(selected || mapped, cell), assignment = signal ? assignmentIn(direct[0], signal, project.language === 'vhdl') : undefined;
+        if (assignment) { return { location: assignment, kind: 'exact', alternatives: [assignment, direct[0]] }; }
+    }
     if (direct.length) { return { location: direct[0], kind: 'exact', alternatives: direct.length > 1 ? direct : undefined }; }
     if (cell && analysis.modules.some(item => item.name === cell.type) && unit) {
         const text = fs.readFileSync(unit.source.file, 'utf8'), mask = sourceMask(text, project.language === 'vhdl'), escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -125,16 +130,89 @@ function referenceFor(project: HdlProject, analysis: Analysis, module: string, n
     const fallback = unit?.source || moduleSource(project, module, analysis);
     return { location: fallback, kind: fallback ? 'module' : 'none' };
 }
+/** Student-facing names for Yosys cell types. */
+export const CELL_TYPE_LABELS: Record<string, string> = {
+    $and: 'AND', $or: 'OR', $xor: 'XOR', $not: 'NOT', $nand: 'NAND', $nor: 'NOR', $xnor: 'XNOR',
+    $logic_and: 'AND lógico', $logic_or: 'OR lógico', $logic_not: 'NOT lógico',
+    $reduce_and: 'AND de todos los bits', $reduce_or: 'OR de todos los bits', $reduce_xor: 'Paridad (XOR)', $reduce_xnor: 'Paridad (XNOR)', $reduce_bool: '¿Distinto de 0?',
+    $add: 'Sumador', $sub: 'Restador', $mul: 'Multiplicador', $div: 'Divisor', $mod: 'Módulo', $neg: 'Negación', $pos: 'Buffer',
+    $eq: 'Comparador =', $ne: 'Comparador ≠', $eqx: 'Comparador =', $nex: 'Comparador ≠', $lt: 'Comparador <', $le: 'Comparador ≤', $gt: 'Comparador >', $ge: 'Comparador ≥',
+    $shl: 'Desplazamiento ←', $sshl: 'Desplazamiento ←', $shr: 'Desplazamiento →', $sshr: 'Desplazamiento → (con signo)', $shift: 'Desplazamiento', $shiftx: 'Selección de bits',
+    $mux: 'MUX', $pmux: 'MUX', $bmux: 'MUX', $demux: 'DEMUX', $tribuf: 'Buffer triestado',
+    $dff: 'Registro', $dffe: 'Registro', $adff: 'Registro', $adffe: 'Registro', $sdff: 'Registro', $sdffe: 'Registro', $sdffce: 'Registro', $aldff: 'Registro', $aldffe: 'Registro', $dffsr: 'Registro', $dffsre: 'Registro',
+    $dlatch: 'Latch', $adlatch: 'Latch', $sr: 'Latch SR', $mem: 'Memoria', $mem_v2: 'Memoria', $memrd: 'Lectura de memoria', $memrd_v2: 'Lectura de memoria', $memwr: 'Escritura de memoria', $memwr_v2: 'Escritura de memoria'
+};
+
+/** Synthesis-made names (GHDL n52_o, Yosys $auto$…) say nothing to a student. */
+export function isInternalNet(name: string): boolean {
+    return name.startsWith('$') || /^n\d+_[oq]$/.test(name) || /^\\?\$/.test(name);
+}
+
+/** The source-named signal a cell drives, if any: "MUX → next_state", "Registro → count". */
+function drivenSignal(module: any, cell: any): string | undefined {
+    const outputs = Object.entries<string>(cell.port_directions || {}).filter(([, direction]) => direction === 'output').flatMap(([port]) => (cell.connections?.[port] || []) as unknown[]);
+    const bits = new Set(outputs.filter(bit => typeof bit === 'number'));
+    if (!bits.size) { return undefined; }
+    let best: { name: string; overlap: number; port: boolean } | undefined;
+    for (const [name, net] of Object.entries<any>(module?.netnames || {})) {
+        if (net.hide_name || isInternalNet(name)) { continue; }
+        const overlap = (net.bits as unknown[]).filter(bit => bits.has(bit)).length;
+        // On a tie the design's own signal (count) beats the port it also feeds (lit).
+        const port = Boolean(module?.ports?.[name]);
+        if (overlap && (!best || overlap > best.overlap || (overlap === best.overlap && (best.port && !port || best.port === port && name.length < best.name.length)))) { best = { name, overlap, port }; }
+    }
+    return best?.name;
+}
+
+const REGISTER_TYPES = /^\$(?:a|s|al)?dff|^\$sdffc?e|^\$dffsre?$/;
+
+/** The first assignment to `signal` inside the clocked block that starts at `start` (VHDL process, Verilog always). */
+function assignmentIn(start: SourceLocation, signal: string, vhdl: boolean): SourceLocation | undefined {
+    let text: string; try { text = fs.readFileSync(start.file, 'utf8'); } catch { return undefined; }
+    const lines = text.split(/\r?\n/), escaped = signal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const assign = new RegExp('(^|[^\\w.])(' + escaped + ')\\s*(?:\\([^)]*\\)|\\[[^\\]]*\\])?\\s*' + (vhdl ? '<=' : '<?=(?!=)'), vhdl ? 'i' : '');
+    const last = Math.min(lines.length - 1, Math.max(start.endLine, start.line + 60));
+    for (let line = start.line; line <= last; line++) {
+        const code = lines[line].replace(vhdl ? /--.*$/ : /\/\/.*$/, '');
+        if (line > start.line && (vhdl ? /^\s*end\s+process\b/i : /^\s*(?:endmodule\b|always\b|assign\b)/).test(code)) { break; }
+        const match = assign.exec(code);
+        if (match) { const column = match.index + match[1].length; return { file: start.file, line, column, endLine: line, endColumn: code.trimEnd().length }; }
+    }
+    return undefined;
+}
+
 export function describeCells(project: HdlProject, analysis: Analysis, module: string, view: RtlView = 'logic'): any[] {
     const selected = schematicModule(analysis, module, view), units = declaredUnits(project), lookup = createSourceLookup(project);
     const cells = Object.entries(selected?.cells || {}).map(([name, value]) => {
         const cell = value as any, child = analysis.modules.find(item => item.name === cell.type), fsmIndex = cell.type === '$fsm' ? analysis.fsms?.findIndex(item => item.module === module && item.cell === name) : -1;
         const reference = referenceFor(project, analysis, module, name, view, units, selected, lookup), title = child ? findDeclaredUnit(units, cell.type, analysis.netlist.modules[cell.type]?.attributes)?.name || cell.type : undefined;
-        const simpleTypes: Record<string, string> = { $and: 'AND', $or: 'OR', $xor: 'XOR', $not: 'NOT', $nand: 'NAND', $nor: 'NOR', $xnor: 'XNOR', $add: 'Sumador', $sub: 'Restador', $eq: 'Comparador =', $ne: 'Comparador ≠', $mux: 'MUX', $pmux: 'MUX', $dff: 'Registro', $adff: 'Registro', $sdff: 'Registro' };
+        const simpleTypes = CELL_TYPE_LABELS;
         const gateLabel = cell.fpgaeduView?.label || simpleTypes[cell.type] || /^\$_(AND|OR|XOR|NOT|NAND|NOR|XNOR)_$/.exec(cell.type)?.[1] || cell.type;
-        const label = child ? name + ' · ' + title : fsmIndex !== undefined && fsmIndex >= 0 ? 'FSM · ' + analysis.fsms[fsmIndex].states.length + ' estados' : name.startsWith('$') ? gateLabel : name + ' · ' + gateLabel;
+        const drives = name.startsWith('$') ? drivenSignal(selected, cell) : undefined;
+        const label = child ? name + ' · ' + title : fsmIndex !== undefined && fsmIndex >= 0 ? 'FSM · ' + analysis.fsms[fsmIndex].states.length + ' estados' : name.startsWith('$') ? gateLabel + (drives ? ' → ' + drives : '') : name + ' · ' + gateLabel;
         return { name, label, type: cell.type, ports: Object.entries(cell.connections || {}).map(([port, bits]) => `${port} [${(bits as unknown[]).length}]`), source: !!reference.location && reference.kind !== 'module', sourceKind: reference.kind, sourceFallback: reference.kind === 'module', childModule: child?.name, entity: title, kind: child ? 'instance' : fsmIndex !== undefined && fsmIndex >= 0 ? 'fsm' : 'cell', fsmIndex: fsmIndex !== undefined && fsmIndex >= 0 ? fsmIndex : undefined };
     });
     const ports = Object.entries(selected?.ports || {}).filter(([name]) => !cells.some(cell => cell.name === name)).map(([name, port]: [string, any]) => { const reference = referenceFor(project, analysis, module, name, view, units, selected, lookup); return { name, label: name + ' · ' + port.direction, type: 'Puerto ' + port.direction, kind: 'port', ports: [`${port.bits.length} bit`], source: !!reference.location && reference.kind !== 'module', sourceKind: reference.kind, sourceFallback: reference.kind === 'module' }; });
     return [...cells, ...ports];
+}
+
+/**
+ * The part of a line worth boxing: the given columns when they end well before the line does (Yosys gives exact
+ * ranges); otherwise (GHDL points at the operator and runs to the end of the line) the operator with its two
+ * neighbouring operands, such as phase = "01". Undefined when the location already covers the whole statement.
+ */
+export function focusColumns(line: string, start: number, end: number): [number, number] | undefined {
+    const first = line.search(/\S/), last = line.trimEnd().length;
+    if (start <= first || start >= last) { return undefined; }
+    if (end > start && end < last - 2) { return [start, end]; }
+    const operand = /^(?:[A-Za-z_][\w.]*(?:\([^()]*\))?|\d[\w.']*|'[^']*'|"[^"]*")/;
+    const operator = /^(?:[<>=\/:+\-*&|!~^?]+|(?:and|or|xor|nand|nor|xnor|not|mod|rem)\b)/i;
+    const rest = line.slice(start), symbol = operator.exec(rest);
+    if (!symbol) { const token = operand.exec(rest); return token ? [start, start + token[0].length] : undefined; }
+    let from = start, to = start + symbol[0].length;
+    const before = /([A-Za-z_][\w.]*(?:\([^()]*\))?|\d[\w.']*|'[^']*'|"[^"]*")\s*$/.exec(line.slice(0, start));
+    if (before) { from = before.index; }
+    const after = /^\s*/.exec(line.slice(to))![0].length, next = operand.exec(line.slice(to + after));
+    if (next) { to += after + next[0].length; }
+    return [from, to];
 }

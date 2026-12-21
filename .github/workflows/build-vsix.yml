@@ -80,7 +80,7 @@ jobs:
           set +e
           npm run test:ci 2>&1 | tee test.log
           status=${PIPESTATUS[0]}
-          grep -E '^✖|Error|expected|actual|\+ |- ' test.log | grep -v '^ℹ' | head -40 | while IFS= read -r line; do echo "::error title=test-windows::$line"; done
+          { grep -E '^✖ ' test.log | sort -u; grep -A12 -E 'AssertionError' test.log; } | head -60 | while IFS= read -r line; do echo "::error title=test-windows::$line"; done
           exit $status
 
   release:

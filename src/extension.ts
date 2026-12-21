@@ -17,6 +17,8 @@ import { ModuleDebuggerWebviewContentProvider } from './panels/module-debugger';
 import { usesVhdl } from './utils/yosys-command';
 import { HdlWorkbench } from './hdl/workbench';
 import { resolveToolchainBinPath, toolchainEnvironment } from './utils/toolchain-environment';
+import { getSetting, migrateLegacySettings, pendingLegacySettings, SETTINGS_SECTION, updateSetting } from './utils/settings';
+import { PROJECT_GLOB, preferCurrentFormat, projectNameFromFile, withProjectSuffix } from './utils/project-files';
 
 let myStatusBarItem: vscode.StatusBarItem;
 let projectStatusBarItem: vscode.StatusBarItem;
@@ -33,7 +35,7 @@ let rawOutputPanel: vscode.OutputChannel | undefined;
 async function refreshDiagnostics(doc: vscode.TextDocument, verilogDiagnostics: vscode.DiagnosticCollection) {
     const diagnostics: Record<string, vscode.Diagnostic[]> = {};
     if (!selectedProject) {
-        const projectFiles = await vscode.workspace.findFiles('**/*.lushay.json');
+        const projectFiles = await vscode.workspace.findFiles(PROJECT_GLOB);
         if (projectFiles.length > 0) {
             verilogDiagnostics.clear();
             return;
@@ -180,6 +182,8 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(projectStatusBarItem);
     context.subscriptions.push(vscode.commands.registerCommand(SELECT_PROJECT_CMD_ID, selectProjectFile));
     projectStatusBarItem.show();
+    context.subscriptions.push(vscode.commands.registerCommand('fpgaedu.migrateSettings', () => copyLegacySettings(true)));
+    void offerSettingsMigration(context);
 
     context.subscriptions.push(vscode.window.onDidChangeActiveTextEditor((editor) => {
         updateStatusBarItem();
@@ -224,13 +228,12 @@ export async function activate(context: vscode.ExtensionContext) {
 }
 
 async function getConfigOverrides(): Promise<Record<string, string>> {
-    const config = vscode.workspace.getConfiguration('lushay');
     return {
-        yosys: config.Build.overrideYosysPath,
-        ghdl: config.get<string>('Build.overrideGhdlPath') || '',
-        nextpnr: config.Build.overrideNextpnrPath,
-        openFPGALoader: config.Build.overrideOpenFpgaLoaderPath,
-        gowinPack: config.get<string>('Build.overrideGowinPackPath') || ''
+        yosys: getSetting<string>('Build.overrideYosysPath', ''),
+        ghdl: getSetting<string>('Build.overrideGhdlPath', ''),
+        nextpnr: getSetting<string>('Build.overrideNextpnrPath', ''),
+        openFPGALoader: getSetting<string>('Build.overrideOpenFpgaLoaderPath', ''),
+        gowinPack: getSetting<string>('Build.overrideGowinPackPath', '')
     }
 }
 
@@ -239,7 +242,7 @@ async function selectProjectFile(): Promise<void> {
         vscode.window.showErrorMessage('No workspace open');
         return;
     }
-    const projectFiles = await vscode.workspace.findFiles('**/*.lushay.json');
+    const projectFiles = (await vscode.workspace.findFiles(PROJECT_GLOB)).filter((file, _index, all) => preferCurrentFormat(all.map(item => item.fsPath)).includes(file.fsPath));
     const projectMap: Record<string, string> = {};
     const projectFullMap: Record<string, string> = {};
     let useFullMap = false;
@@ -273,11 +276,9 @@ async function selectProjectFile(): Promise<void> {
         let name = await vscode.window.showInputBox({title: 'Project file Name', ignoreFocusOut: true});
         if (!name) {return;}
 
-        if (!name.endsWith('.lushay.json')) {
-            name = name + '.lushay.json';
-        }
+        name = withProjectSuffix(name);
         const fullPath = path.isAbsolute(name) ? name : path.join(vscode.workspace.workspaceFolders[0].uri.fsPath, name);
-        writeFileSync(fullPath, JSON.stringify({name: name.replace(/\.lushay\.json$/, ''), includedFiles: 'all'}, undefined, 4));
+        writeFileSync(fullPath, JSON.stringify({name: projectNameFromFile(name), includedFiles: 'all'}, undefined, 4));
         projectStatusBarItem.text = name;
         selectedProject = {name, path: fullPath};
         const pFile = await vscode.workspace.openTextDocument(fullPath);
@@ -327,8 +328,7 @@ async function setupOssCadSuitePath(): Promise<void> {
             vscode.window.showErrorMessage('Could not locate binaries at that path');
             return;
         }
-        const config = vscode.workspace.getConfiguration('lushay');
-        await config.update('OssCadSuite.path', ossCadPath, vscode.ConfigurationTarget.Global);
+        await updateSetting('OssCadSuite.path', ossCadPath, vscode.ConfigurationTarget.Global);
         vscode.window.showInformationMessage('Path Set Successfuly');
     } else {
         vscode.window.showErrorMessage('Path not set');
@@ -353,12 +353,11 @@ async function setupLogs(): Promise<void> {
 }
 
 async function getOssCadSuitePath(): Promise<string | undefined> {
-    const config = vscode.workspace.getConfiguration('lushay');
     const ossCadPath = resolveToolchainBinPath(
-        config.get<string>('Toolchain.binPath'), config.get<string>('OssCadSuite.path')
+        getSetting<string>('Toolchain.binPath', ''), getSetting<string>('OssCadSuite.path', '')
     );
     if (!ossCadPath) {
-        const selection = await vscode.window.showErrorMessage('Set lushay.Toolchain.binPath for external tools or configure OSS CAD Suite', 'Setup Now', 'Get OSS Cad Suite');
+        const selection = await vscode.window.showErrorMessage(`Set ${SETTINGS_SECTION}.Toolchain.binPath for external tools or configure OSS CAD Suite`, 'Setup Now', 'Get OSS Cad Suite');
         if (selection === 'Setup Now') {
             setupOssCadSuitePath();
         }
@@ -380,7 +379,6 @@ async function getOssCadSuitePath(): Promise<string | undefined> {
 
 async function clickedPanelButton(): Promise<void> {
     await setupLogs();
-    const config = vscode.workspace.getConfiguration('lushay');
     const ossCadPath = await getOssCadSuitePath();
     if (!ossCadPath) {
         logToBoth('Error: configure an existing toolchain binary directory in settings');
@@ -393,8 +391,7 @@ async function clickedPanelButton(): Promise<void> {
         logToSummary,
         writeToBoth
     }
-    const apiKey = config.Build.cloudApiKey || '';
-    console.log(config.Build);
+    const apiKey = getSetting<string>('Build.cloudApiKey', '');
 
     ToolchainStage.initialize(
         ossCadPath,
@@ -454,7 +451,7 @@ async function clickedPanelButton(): Promise<void> {
     }
 
     logToBoth('Starting FPGA Toolchain');
-    const toolchain = config.has('Build') ? config.Build.toolchain : 'open-source';
+    const toolchain = getSetting<'open-source' | 'cloud'>('Build.toolchain', 'open-source');
 
     const validSettings = await validateProjectFileAndOption(projectFile, option as CommandOption);
     if (!validSettings) {
@@ -686,6 +683,27 @@ function closeCurrentConnection(): Promise<void> {
             resolve();
         })
     });
+}
+
+const SETTINGS_PROMPT_KEY = 'fpgaedudesign.settingsMigration.dismissed';
+
+async function copyLegacySettings(reportNothing: boolean): Promise<void> {
+    const copied = await migrateLegacySettings();
+    if (copied) {
+        vscode.window.showInformationMessage(`Se copiaron ${copied} ajuste(s) a ${SETTINGS_SECTION}.*. Los ajustes antiguos se conservan para versiones anteriores.`);
+    } else if (reportNothing) {
+        vscode.window.showInformationMessage(`No hay ajustes lushay.* ni fpgaedu.* pendientes de copiar a ${SETTINGS_SECTION}.*.`);
+    }
+}
+
+async function offerSettingsMigration(context: vscode.ExtensionContext): Promise<void> {
+    if (context.globalState.get<boolean>(SETTINGS_PROMPT_KEY) || !pendingLegacySettings().length) { return; }
+    const copy = 'Copiar ajustes', never = 'No volver a preguntar';
+    const choice = await vscode.window.showInformationMessage(
+        `FPGAeduDesign ahora guarda sus ajustes en ${SETTINGS_SECTION}.*. Tus ajustes lushay.* siguen funcionando; ¿quieres copiarlos al nombre nuevo?`,
+        copy, 'Ahora no', never);
+    if (choice === copy) { await copyLegacySettings(false); }
+    if (choice === never) { await context.globalState.update(SETTINGS_PROMPT_KEY, true); }
 }
 
 export function deactivate() {}

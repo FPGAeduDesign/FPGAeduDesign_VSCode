@@ -5,6 +5,7 @@ import { spawnSync } from 'child_process';
 import { Uri } from 'vscode';
 import * as fs from 'fs';
 import * as os from 'os';
+import { PROJECT_GLOB } from '../utils/project-files';
 
 type ModuleDebuggerInput = {
     name: string;
@@ -101,7 +102,7 @@ export class ModuleDebuggerWebviewContentProvider implements vscode.WebviewViewP
             return;
         }
         const selectedProject = ModuleDebuggerWebviewContentProvider.selectedProject?.();
-        const numLushayFiles = (await vscode.workspace.findFiles('**/*.lushay.json'));
+        const numLushayFiles = (await vscode.workspace.findFiles(PROJECT_GLOB));
         if (!selectedProject && numLushayFiles.length > 1) {
             this._view?.webview.postMessage({
                 command: 'updatedCurrentModules',

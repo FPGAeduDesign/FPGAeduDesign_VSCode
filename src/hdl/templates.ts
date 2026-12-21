@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { boards, constraints, HdlProject, Language } from './model';
+import { PROJECT_SUFFIX } from '../utils/project-files';
 
 export function projectNameError(parent: string, name: string): string | undefined {
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(name)) { return 'Empieza el nombre con una letra o un número. Usa hasta 64 letras, números, guiones o guiones bajos.'; }
@@ -25,7 +26,7 @@ export function createProject(
     const ext = language === 'vhdl' ? 'vhd' : language === 'systemverilog' ? 'sv' : 'v';
     const sources = example ? (language === 'vhdl' ? vhdl(tick) : verilog(tick, language === 'systemverilog')) : {};
     const pinFile = constraints(board);
-    const projectFile = `${name}.lushay.json`;
+    const projectFile = `${name}${PROJECT_SUFFIX}`;
     const project = {
         name, language, board: boardId, top: example ? 'demo_top' : '',
         includedFiles: example ? [`controller.${ext}`, `demo_top.${ext}`] : [], constraintsFile: pinFile.name,

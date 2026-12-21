@@ -38,7 +38,7 @@ test('real HDL flow: elaborate, extract FSM, render hierarchy, simulate and gene
             });
         }
         await t.test('VHDL auto falls back to GHDL --synth when the plugin is absent', async () => {
-            const project = loadProject(path.join(root, 'vhdl/vhdl.lushay.json'));
+            const project = loadProject(path.join(root, 'vhdl/vhdl.fpgaedudesign.json'));
             project.ghdlPlugin = 'fpgaedu_nonexistent_plugin';
             const result = await analyze(project, tools, log);
             assert.equal(result.fsms[0].states.length, 3);

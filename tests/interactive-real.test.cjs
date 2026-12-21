@@ -7,7 +7,7 @@ test('GHDL/Icarus: real interactive inputs, buses, registers, GHW and file testb
  if(process.env.HDL_ARTIFACT_DIR)fs.mkdirSync(process.env.HDL_ARTIFACT_DIR,{recursive:true});
  const dir=fs.mkdtempSync(path.join(process.env.HDL_ARTIFACT_DIR||os.tmpdir(),'fpgaedu-interactive-'));const tools={...Object.fromEntries(['ghdl','yosys','iverilog','vvp'].map(tool=>[tool,path.join(bin,tool)])),env:{...process.env}};const log=s=>fs.appendFileSync(path.join(dir,'tools.log'),s+'\n');
  for(const language of ['vhdl','verilog','systemverilog'])await t.test(language,async()=>{
-  const exampleRoot=path.join(__dirname,'../examples/interactive/demo-'+language),copy=path.join(dir,'example-'+language);fs.cpSync(exampleRoot,copy,{recursive:true,filter:p=>!p.includes('.fpgaedu_hdl')});const example=loadProject(path.join(copy,'demo-'+language+'.lushay.json'));const exampleSim=await simulate(example,tools,log);assert.match(exampleSim.output,/PASS: entradas, bus y registro/);
+  const exampleRoot=path.join(__dirname,'../examples/interactive/demo-'+language),copy=path.join(dir,'example-'+language);fs.cpSync(exampleRoot,copy,{recursive:true,filter:p=>!p.includes('.fpgaedu_hdl')});const example=loadProject(path.join(copy,'demo-'+language+'.fpgaedudesign.json'));const exampleSim=await simulate(example,tools,log);assert.match(exampleSim.output,/PASS: entradas, bus y registro/);
   const file=createProject(dir,language,language,'tangnano9k'),project=loadProject(file);
   const tb=await simulate(project,tools,log);assert.match(tb.output,/PASS: 24 flancos verificados/);assert.ok(fs.statSync(tb.waveFile).size>40);assert.equal(path.extname(tb.waveFile),language==='vhdl'?'.ghw':'.vcd');
   const ext=language==='vhdl'?'vhd':language==='systemverilog'?'sv':'v';

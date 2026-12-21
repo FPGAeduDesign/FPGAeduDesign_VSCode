@@ -9,6 +9,12 @@ import { createProject, projectNameError } from './templates';
 import { Analysis, analyze, schematic, simulate, Tools } from './engine';
 import { Cancellation, execute, programmingProgress } from './process';
 import { resolveToolchainBinPath, toolchainEnvironment } from '../utils/toolchain-environment';
+import { affectsSetting, affectsToolSettings, getSetting, SETTINGS_SECTION, updateSetting } from '../utils/settings';
+import { isLegacyProjectFile, migratedProjectPath, PROJECT_GLOB, PROJECT_SUFFIX, preferCurrentFormat } from '../utils/project-files';
+
+const MIGRATION_DISMISSED_KEY = 'fpgaedudesign.projectMigration.dismissed';
+/** workspaceState keys that are suffixed with a project path and must follow a renamed project. */
+const PROJECT_STATE_PREFIXES = ['fpgaedu.simulation.', 'fpgaedu.tb.', 'fpgaedu.autoAnalyze.'];
 import { ToolchainStage } from '../stages/stage';
 import { getStagesForOption } from '../stages';
 import { CommandOption } from '../utils/command-options';
@@ -63,7 +69,7 @@ export class HdlWorkbench implements vscode.Disposable {
     constructor(private context: vscode.ExtensionContext, private select: (project?: HdlProject) => void) {
         this.projectPath = context.workspaceState.get<string>('fpgaedu.project');
         context.subscriptions.push(this, this.output);
-        context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => { if (event.affectsConfiguration('fpgaedu.ui.internalTabs')) { this.sendUiSettings(); } if (event.affectsConfiguration('lushay')) { this.invalidateBuild(); this.sendToolSettings(); } }));
+        context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => { if (affectsSetting(event, 'ui.internalTabs')) { this.sendUiSettings(); } if (affectsToolSettings(event)) { this.invalidateBuild(); this.sendToolSettings(); } }));
         context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(document => this.documentSaved(document.uri.fsPath)));
         const register = (name: string, handler: (...args: any[]) => any) => context.subscriptions.push(vscode.commands.registerCommand('fpgaedu.hdl.' + name, async (...args: any[]) => {
             try { return await handler(...args); } catch (error) { await vscode.window.showErrorMessage(String(error)); }
@@ -73,6 +79,7 @@ export class HdlWorkbench implements vscode.Disposable {
         register('chooseProject', () => this.choose());
         register('activateProject', (file: string) => this.useProject(file, false));
         register('removeProject', (node: ExplorerNode) => this.removeProject(node));
+        register('migrateProject', (target?: string | ExplorerNode) => this.migrateProject(typeof target === 'string' ? target : target?.projectPath));
         register('refresh', () => this.explorer?.discover());
         register('view', (view: string, options?: any) => this.navigate(view, options));
         register('file', async (file: string) => { const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(file)); await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One, preview: false }); });
@@ -163,9 +170,9 @@ export class HdlWorkbench implements vscode.Disposable {
 
     private async ensureProject(): Promise<void> {
         if (this.projectPath && fs.existsSync(this.projectPath)) { return; }
-        const found = await vscode.workspace.findFiles('**/*.lushay.json', '**/{node_modules,.fpgaedu_hdl}/**', 100);
-        const files = found.filter(file => !this.explorer?.isHidden(file.fsPath));
-        if (files.length === 1) { await this.useProject(files[0].fsPath, false); }
+        const found = await vscode.workspace.findFiles(PROJECT_GLOB, '**/{node_modules,.fpgaedu_hdl}/**', 100);
+        const files = preferCurrentFormat(found.map(file => file.fsPath)).filter(file => !this.explorer?.isHidden(file));
+        if (files.length === 1) { await this.useProject(files[0], false); }
     }
 
     private async navigate(view: string, options?: any): Promise<void> {
@@ -246,7 +253,7 @@ export class HdlWorkbench implements vscode.Disposable {
         if (this.busy) { return; }
         if (message.type === 'create') { await this.addProject(); }
         else if (message.type === 'choose') { await this.choose(); }
-        else if (message.type === 'settings') { await vscode.commands.executeCommand('workbench.action.openSettings', 'lushay'); }
+        else if (message.type === 'settings') { await vscode.commands.executeCommand('workbench.action.openSettings', SETTINGS_SECTION); }
         else if (message.type === 'toolSettings') { this.sendToolSettings(); }
         else if (message.type === 'saveToolSettings') { await this.saveToolSettings(message); }
         else if (message.type === 'constraints') { await this.openConstraints(); }
@@ -407,7 +414,7 @@ export class HdlWorkbench implements vscode.Disposable {
         if (this.busy) { throw new Error('Espera a que termine la operación.'); }
         const selected = file || this.projectPath;
         if (!selected) { throw new Error('Abre un proyecto HDL.'); }
-        if (vscode.workspace.textDocuments.some(document => document.uri.fsPath === selected && document.isDirty)) { throw new Error('Guarda primero el archivo .lushay.json para conservar tus cambios.'); }
+        if (vscode.workspace.textDocuments.some(document => document.uri.fsPath === selected && document.isDirty)) { throw new Error('Guarda primero el archivo del proyecto para conservar tus cambios.'); }
         return loadProject(selected);
     }
 
@@ -502,6 +509,7 @@ export class HdlWorkbench implements vscode.Disposable {
         if (this.busy) { throw new Error('Espera a que termine la operación antes de cambiar de proyecto.'); }
         const project = loadProject(file);
         this.explorer?.rememberProject(file);
+        void this.offerProjectMigration(file);
         if (this.projectPath === file) { this.sendProject(); return; }
         this.resetAutomatic(); this.clearSource();
         this.post({ type: 'projectReset' });
@@ -516,6 +524,54 @@ export class HdlWorkbench implements vscode.Disposable {
         void this.panels.get('waves')?.webview.postMessage({ type: 'waveControl', action: 'configure', ...this.simulationConfig() });
         const location = revealTop ? moduleSource(project, project.top || 'top') : undefined;
         if (location) { await this.revealSource(location); }
+    }
+
+    private readonly migrationOffered = new Set<string>();
+
+    /** Asks once per session; the user can also silence it per project. */
+    private async offerProjectMigration(file: string): Promise<void> {
+        if (!isLegacyProjectFile(file) || this.migrationOffered.has(file) || typeof vscode.window.showInformationMessage !== 'function') { return; }
+        if (this.context.workspaceState.get<string[]>(MIGRATION_DISMISSED_KEY, []).includes(file)) { return; }
+        this.migrationOffered.add(file);
+        const migrate = 'Migrar', never = 'No volver a preguntar';
+        const choice = await vscode.window.showInformationMessage(
+            `El proyecto ${path.basename(file)} usa el formato antiguo .lushay.json. ¿Renombrarlo a ${path.basename(migratedProjectPath(file))}? Su contenido no cambia.`,
+            migrate, 'Ahora no', never);
+        if (choice === migrate) {
+            try { await this.migrateProject(file); } catch (error) { await vscode.window.showErrorMessage(String(error)); }
+        } else if (choice === never) {
+            await this.context.workspaceState.update(MIGRATION_DISMISSED_KEY, [...this.context.workspaceState.get<string[]>(MIGRATION_DISMISSED_KEY, []), file]);
+        }
+    }
+
+    /** Renames <name>.lushay.json to <name>.fpgaedudesign.json and carries its saved session state along. */
+    private async migrateProject(file?: string): Promise<string | undefined> {
+        const source = file || this.projectPath;
+        if (!source) { throw new Error('Abre un proyecto HDL.'); }
+        if (!isLegacyProjectFile(source)) {
+            void vscode.window.showInformationMessage?.(`${path.basename(source)} ya usa el formato ${PROJECT_SUFFIX}.`);
+            return source;
+        }
+        if (this.busy) { throw new Error('Espera a que termine la operación antes de migrar el proyecto.'); }
+        const target = migratedProjectPath(source);
+        if (fs.existsSync(target)) { throw new Error(`Ya existe ${path.basename(target)} junto a ${path.basename(source)}. Revisa cuál conservar antes de migrar.`); }
+        if (vscode.workspace.textDocuments.some(document => document.uri.fsPath === source && document.isDirty)) { throw new Error('Guarda primero el archivo del proyecto antes de migrarlo.'); }
+        fs.renameSync(source, target);
+        const state = this.context.workspaceState;
+        for (const prefix of PROJECT_STATE_PREFIXES) {
+            const value = state.get(prefix + source);
+            if (value !== undefined) { await state.update(prefix + target, value); await state.update(prefix + source, undefined); }
+        }
+        if (this.projectPath === source) {
+            this.projectPath = target;
+            await state.update('fpgaedu.project', target);
+            this.invalidateBuild();
+            this.select(loadProject(target));
+            this.sendProject();
+        }
+        await this.explorer?.renameProject(source, target);
+        void vscode.window.showInformationMessage?.(`Proyecto migrado a ${path.basename(target)}.`);
+        return target;
     }
 
     private async removeProject(node?: ExplorerNode): Promise<void> {
@@ -567,7 +623,7 @@ export class HdlWorkbench implements vscode.Disposable {
     private async choose(): Promise<void> {
         if (this.busy) { throw new Error('Espera a que termine la operación antes de cambiar de proyecto.'); }
         const files = await vscode.window.showOpenDialog({
-            canSelectMany: false, openLabel: 'Abrir proyecto HDL', filters: { ['Proyecto FPGAeduDesign (.lushay.json)']: ['json'] },
+            canSelectMany: false, openLabel: 'Abrir proyecto HDL', filters: { ['Proyecto FPGAeduDesign (.fpgaedudesign.json, .lushay.json)']: ['json'] },
             defaultUri: this.projectPath ? vscode.Uri.file(path.dirname(this.projectPath)) : undefined
         });
         if (files?.[0]) {
@@ -613,7 +669,7 @@ export class HdlWorkbench implements vscode.Disposable {
 
     private readonly toolSettings: Record<string, string> = { yosys: 'overrideYosysPath', ghdl: 'overrideGhdlPath', iverilog: 'overrideIverilogPath', vvp: 'overrideVvpPath', nextpnr: 'overrideNextpnrPath', gowinPack: 'overrideGowinPackPath', openFPGALoader: 'overrideOpenFpgaLoaderPath' };
 
-    private sendUiSettings(): void { this.post({ type: 'uiSettings', internalTabs: vscode.workspace.getConfiguration('fpgaedu').get<boolean>('ui.internalTabs', false) }); }
+    private sendUiSettings(): void { this.post({ type: 'uiSettings', internalTabs: getSetting<boolean>('ui.internalTabs', false) }); }
 
     private sendToolSettings(): void {
         this.sendUiSettings();
@@ -631,10 +687,9 @@ export class HdlWorkbench implements vscode.Disposable {
             fs.writeFileSync(project.projectPath,JSON.stringify(raw,null,4)+'\n');this.invalidateBuild();this.sendToolSettings();this.post({type:'toolsSaved'});this.post({type:'notice',text:'Herramientas guardadas para este proyecto. La ventana continúa abierta.'});return;
         }
         if(!vscode.workspace.workspaceFolders?.length) { throw new Error('Crea o abre un proyecto antes de guardar sus herramientas.'); }
-        const config = vscode.workspace.getConfiguration('lushay');
-        await config.update('Toolchain.binPath', message.mode === 'bin' ? message.bin.trim() : '', vscode.ConfigurationTarget.Workspace);
-        await config.update('OssCadSuite.path', '', vscode.ConfigurationTarget.Workspace);
-        for (const [setting, value] of values) { await config.update('Build.' + setting, value.trim(), vscode.ConfigurationTarget.Workspace); }
+        await updateSetting('Toolchain.binPath', message.mode === 'bin' ? message.bin.trim() : '', vscode.ConfigurationTarget.Workspace);
+        await updateSetting('OssCadSuite.path', '', vscode.ConfigurationTarget.Workspace);
+        for (const [setting, value] of values) { await updateSetting('Build.' + setting, value.trim(), vscode.ConfigurationTarget.Workspace); }
         this.sendToolSettings();
         this.post({ type: 'toolsSaved' });
         this.post({ type: 'notice', text: 'Herramientas guardadas para este espacio de trabajo. La sesión continúa abierta.' });
@@ -731,7 +786,7 @@ export class HdlWorkbench implements vscode.Disposable {
             const actions: (vscode.QuickPickItem & { action: 'empty' | 'example' | 'open' })[] = [
                 { label: '$(new-file) Crear proyecto vacío', description: 'Configuración y pines', action: 'empty' },
                 { label: '$(beaker) Crear proyecto de ejemplo', description: 'RTL, FSM y testbench', action: 'example' },
-                { label: '$(folder-opened) Abrir proyecto existente', description: '.lushay.json', action: 'open' }
+                { label: '$(folder-opened) Abrir proyecto existente', description: '.fpgaedudesign.json o .lushay.json', action: 'open' }
             ];
             const choice = await vscode.window.showQuickPick(actions, { title: 'Añadir proyecto HDL', placeHolder: 'Elige cómo empezar' });
             if (!choice) { return; }
@@ -772,10 +827,9 @@ export class HdlWorkbench implements vscode.Disposable {
     }
 
     private searchTools(): {mode:'path'|'bin';bin:string;overrides:Record<string,string>} {
-        const config=vscode.workspace.getConfiguration('lushay');
         let local: HdlProject | undefined;try { if(this.projectPath) { local=loadProject(this.projectPath); } } catch { /* Tool settings remain available to repair a project. */ }
-        const search=local?.toolchain,bin=search?(search.mode==='bin'?path.resolve(local!.basePath,search.bin):''):resolveToolchainBinPath(config.get<string>('Toolchain.binPath'),config.get<string>('OssCadSuite.path'))||'';
-        return {mode:bin?'bin':'path',bin,overrides:Object.fromEntries(Object.entries(this.toolSettings).map(([tool,setting])=>[tool,search?.overrides?.[tool]??config.get<string>('Build.'+setting)??'']))};
+        const search=local?.toolchain,bin=search?(search.mode==='bin'?path.resolve(local!.basePath,search.bin):''):resolveToolchainBinPath(getSetting<string>('Toolchain.binPath',''),getSetting<string>('OssCadSuite.path',''))||'';
+        return {mode:bin?'bin':'path',bin,overrides:Object.fromEntries(Object.entries(this.toolSettings).map(([tool,setting])=>[tool,search?.overrides?.[tool]??getSetting<string>('Build.'+setting,'')]))};
     }
 
     private tools(): Tools {
@@ -990,7 +1044,7 @@ export class HdlWorkbench implements vscode.Disposable {
     private async action(type: string, _module?: string, options?: any): Promise<void> {
         if (this.busy) { return; }
         if (!vscode.workspace.isTrusted) { throw new Error('Activa la confianza del espacio de trabajo de VS Code para ejecutar herramientas HDL.'); }
-        if (type !== 'tools' && !this.projectPath) { throw new Error('Crea o abre un proyecto .lushay.json.'); }
+        if (type !== 'tools' && !this.projectPath) { throw new Error('Crea o abre un proyecto HDL (.fpgaedudesign.json).'); }
         this.busy = true; this.cancellation = new Cancellation(); this.post({ type: 'busy', value: true, action: type });
         const hardware = ['build', 'program', 'detect'].includes(type);
         const task = this.automatic;

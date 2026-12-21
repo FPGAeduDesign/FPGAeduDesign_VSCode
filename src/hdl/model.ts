@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import { simulationTime } from './simulation-time';
 import * as path from 'path';
 import type { ProjectFile } from '../projecfile';
+import { projectNameFromFile } from '../utils/project-files';
 
 export type Language = 'vhdl' | 'verilog' | 'systemverilog';
 export interface Board {
@@ -76,7 +77,7 @@ export function loadProject(projectPath: string): HdlProject {
         }
     }
     return {
-        name: raw.name || path.basename(projectPath, '.lushay.json'), includedFiles: raw.includedFiles,
+        name: raw.name || projectNameFromFile(projectPath), includedFiles: raw.includedFiles,
         top, constraintsFile: path.resolve(basePath, raw.constraintsFile || 'pins.cst'),
         programMode: raw.programMode || 'ram', testBenches: tests, baudRate: raw.baudRate || 115200,
         nextPnrGowinOptions: raw.nextPnrGowinOptions || [], nextPnrIce40Options: raw.nextPnrIce40Options || [], nextPnrEcp5Options: raw.nextPnrEcp5Options || [],

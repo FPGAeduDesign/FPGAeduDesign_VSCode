@@ -27,7 +27,7 @@ with zipfile.ZipFile(archive_path) as archive:
         'extension/out/extension.js',
         'extension/out/utils/yosys-command.js',
         'extension/out/utils/toolchain-environment.js',
-        'extension/lushay.schema.json',
+        'extension/fpgaedudesign.schema.json',
         'extension/out/hdl/workbench.js',
         'extension/out/utils/editor-icons.js',
         'extension/resources/hdl/icons/CODICONS-LICENSE.txt',

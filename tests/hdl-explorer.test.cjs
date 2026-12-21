@@ -13,7 +13,7 @@ window:{visibleTextEditors:[],createOutputChannel:()=>({append(text){env.output.
 const original=Module._load;Module._load=function(name,...args){return name==='vscode'?fake:original.call(this,name,...args)};const {HdlWorkbench}=require('../out/hdl/workbench');Module._load=original;
 function setup(){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fpgaedu-explorer-'));env={dir,config:{},commands:new Map(),panels:[],trees:[],output:[],executed:[],errors:[],quickPickTitles:[],openedDocuments:[],folders:[uri(dir)]};const saved={};const memory={get:(key,fallback)=>saved[key]??fallback,update:async(key,value)=>saved[key]=value};const context={subscriptions:[],extensionPath:path.resolve(__dirname,'..'),extensionUri:uri(path.resolve(__dirname,'..')),workspaceState:memory,globalState:memory};const wb=new HdlWorkbench(context,()=>{});return{wb,context,saved,state:env,close(){wb.dispose();wb.explorer?.dispose();fs.rmSync(dir,{recursive:true,force:true})}}}
 function ui(view){const root=path.resolve(__dirname,'../resources/hdl'),dom=new JSDOM(fs.readFileSync(path.join(root,'index.html'),'utf8').replace('__VIEW__',view),{runScripts:'outside-only',pretendToBeVisual:true}),w=dom.window,messages=[];w.requestAnimationFrame=fn=>fn();w.MutationObserver=class{observe(){}disconnect(){}};w.acquireVsCodeApi=()=>({postMessage:m=>messages.push(m),getState:()=>({}),setState:()=>{}});for(const file of ['graphics.js','waves.js','workflow.js','workbench.js'])w.eval(fs.readFileSync(path.join(root,file),'utf8'));return {dom,w,d:w.document,messages,send:data=>w.dispatchEvent(new w.MessageEvent('message',{data}))}}
-const project={name:'demo',path:'/demo/demo.lushay.json',language:'vhdl',board:'Tang Nano 9K',top:'demo_top',sources:['demo_top.vhd'],simulation:{top:'demo_tb'},debugTargets:['demo_top']};
+const project={name:'demo',path:'/demo/demo.fpgaedudesign.json',language:'vhdl',board:'Tang Nano 9K',top:'demo_top',sources:['demo_top.vhd'],simulation:{top:'demo_tb'},debugTargets:['demo_top']};
 test('native trees offer Collapse All, stable IDs and saved expansion, with real projects and theme icons',async()=>{const x=setup();try{const file=createProject(env.dir,'demo','vhdl','tangnano9k');await x.wb.useProject(file);assert.equal(env.trees.length,5);for(const tree of env.trees)assert.equal(tree.options.showCollapseAll,true);const tree=env.trees[0],rows=tree.options.treeDataProvider.getChildren();assert.equal(rows[0].label,'demo');assert.equal(rows[0].children.find(node=>node.context==='fpgaedu.sources').label,'Sources');const item=tree.options.treeDataProvider.getTreeItem(rows[0]);assert.equal(item.collapsibleState,2);tree.collapse.fire({element:rows[0]});assert.equal(tree.options.treeDataProvider.getTreeItem(rows[0]).collapsibleState,1);assert.equal(x.saved['fpgaedu.explorer.expanded'][rows[0].id],false);const tools=env.trees[3].options.treeDataProvider.getChildren();assert.equal(tools[0].label,'PATH del sistema');assert.equal(tools[1].children[0].description,'PATH');assert.equal(tree.options.treeDataProvider.getTreeItem(rows[0]).iconPath.id,'folder-opened');}finally{x.close()}});
 test('separate retained editor panels keep waves intact, route FSM independently and closing tools never cancels a job',async()=>{const x=setup();try{await x.wb.openView('waves');const wave=x.wb.panels.get('waves');x.wb.post({type:'simulation',mode:'testbench',trace:{end:40,signals:[]}});const count=wave.out.filter(m=>m.type==='simulation').length;await x.wb.openView('tools');const tools=x.wb.panels.get('tools');assert.notEqual(wave,tools);assert.match(wave.type,/\.waves$/);assert.equal(wave.options.retainContextWhenHidden,true);let cancelled=0;x.wb.cancellation={cancel(){cancelled++}};tools.dispose();assert.equal(cancelled,0);await x.wb.openView('waves');assert.equal(x.wb.panels.get('waves'),wave);assert.equal(wave.out.filter(m=>m.type==='simulation').length,count);await x.wb.navigate('fsm',{machine:0});assert.equal(wave.out.filter(m=>m.type==='selectMachine').length,0);assert.equal(x.wb.panels.get('fsm').out.at(-1).type,'selectMachine');assert.equal(cancelled,0);x.wb.dispose();assert.equal(cancelled,1)}finally{x.close()}});
 test('same project re-selection preserves prepared sessions and project switching is blocked during execution',async()=>{const x=setup();try{const file=createProject(env.dir,'one','vhdl','tangnano9k'),other=createProject(env.dir,'two','vhdl','tangnano9k');await x.wb.useProject(file);const prepared={target:'controller'};x.wb.interactive=prepared;await x.wb.useProject(file);assert.equal(x.wb.interactive,prepared);x.wb.busy=true;await assert.rejects(x.wb.useProject(other),/termine la operación/);assert.equal(x.wb.projectPath,file);x.wb.busy=false;await x.wb.useProject(other);assert.equal(x.wb.interactive,undefined);assert.equal(x.wb.cached.has('simulation:testbench'),false)}finally{x.close()}});
@@ -29,12 +29,12 @@ test('Añadir proyecto uses native choices and cancels or rejects an existing na
         assert.ok(env.inputOptions.validateInput('../escape'));
         env.picks=['empty','vhdl','tangnano9k'];env.inputs=['demo'];
         await add();
-        const file=path.join(env.dir,'demo','demo.lushay.json');
+        const file=path.join(env.dir,'demo','demo.fpgaedudesign.json');
         const contents=fs.readFileSync(file,'utf8'),project=JSON.parse(contents);
         assert.deepEqual(project.includedFiles,[]);
         assert.equal(project.top,'');
         assert.equal(project.toolchain.mode,'path');
-        assert.deepEqual(new Set(fs.readdirSync(path.dirname(file))),new Set(['demo.lushay.json','pins.cst','.gitignore']));
+        assert.deepEqual(new Set(fs.readdirSync(path.dirname(file))),new Set(['demo.fpgaedudesign.json','pins.cst','.gitignore']));
         env.picks=['empty','vhdl','tangnano9k'];env.inputs=['demo'];
         await add();
         assert.match(env.errors.at(-1),/Ya existe/);
@@ -62,7 +62,7 @@ test('native project menu creates and opens projects outside the workspace, leav
         env.config['Toolchain.binPath']=binDir;
         env.picks=['example','systemverilog','tangnano9k'];env.inputs=['sample'];
         await add();
-        const sample=path.join(env.dir,'sample','sample.lushay.json');
+        const sample=path.join(env.dir,'sample','sample.fpgaedudesign.json');
         assert.equal(x.wb.projectPath,sample);
         assert.ok(fs.existsSync(path.join(env.dir,'sample','demo_top.sv')));
         assert.equal(x.wb.tools().iverilog,path.join(binDir,'iverilog'));
@@ -430,4 +430,27 @@ test('openFPGALoader percentages survive split and colored chunks, and ignore er
     progress('Erasing FLASH 95%\rLoad SRAM [xx   ] 1');
     progress('5.80%\r\x1b[32mLoad SRAM [xxxxx] 100%\x1b[0m\r');
     assert.deepEqual(values, [15,100]);
+});
+test('legacy .lushay.json projects still open and migrate to .fpgaedudesign.json keeping their saved state',async()=>{
+    const x=setup();
+    try {
+        const current=createProject(env.dir,'old','vhdl','tangnano9k'),legacy=current.replace(/\.fpgaedudesign\.json$/,'.lushay.json');
+        fs.renameSync(current,legacy);
+        await x.wb.useProject(legacy);
+        assert.equal(x.wb.projectPath,legacy);
+        x.saved['fpgaedu.autoAnalyze.'+legacy]=false;
+        await env.commands.get('fpgaedu.hdl.migrateProject')();
+        assert.equal(x.wb.projectPath,current);
+        assert.ok(fs.existsSync(current));
+        assert.ok(!fs.existsSync(legacy));
+        assert.equal(x.saved['fpgaedu.project'],current);
+        assert.equal(x.saved['fpgaedu.autoAnalyze.'+current],false);
+        assert.equal(x.saved['fpgaedu.autoAnalyze.'+legacy],undefined);
+        assert.ok(x.saved['fpgaedu.projects.opened'].includes(current));
+        assert.ok(!x.saved['fpgaedu.projects.opened'].includes(legacy));
+        fs.copyFileSync(current,legacy);
+        await env.commands.get('fpgaedu.hdl.migrateProject')(legacy);
+        assert.match(env.errors.at(-1),/Ya existe/);
+        assert.ok(fs.existsSync(legacy)&&fs.existsSync(current));
+    } finally { x.close(); }
 });

@@ -1,6 +1,6 @@
 # De la entidad a la arquitectura
 
-1. Abre `caja_and.lushay.json` con FPGAedu: HDL Workbench. Verás una caja con las entradas a/b y la salida y. Todavía no hay una implementación.
+1. Abre `caja_and.fpgaedudesign.json` con FPGAedu: HDL Workbench. Verás una caja con las entradas a/b y la salida y. Todavía no hay una implementación.
 2. Pulsa Analizar RTL o haz doble clic: se indica que falta una arquitectura.
 3. Renombra `caja_and_arch.vhd.example` a `caja_and_arch.vhd` y añádelo después de `caja_and.vhd` en includedFiles del JSON.
 4. Guarda, analiza y haz doble clic en la caja. La arquitectura implementa la salida con una compuerta AND.

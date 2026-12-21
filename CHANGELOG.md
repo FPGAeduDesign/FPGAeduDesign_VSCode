@@ -1,3 +1,10 @@
+# Sin publicar · Formato de proyecto y ajustes FPGAeduDesign
+
+- **Proyectos** usan ahora `<nombre>.fpgaedudesign.json`. Los proyectos nuevos y los ejemplos se crean con ese formato, y el esquema JSON valida ambos.
+- **Compatibilidad**: los archivos `.lushay.json` se siguen encontrando y abriendo. Al abrir uno, la extensión ofrece renombrarlo (Migrar · Ahora no · No volver a preguntar). Si conviven `x.lushay.json` y `x.fpgaedudesign.json` en la misma carpeta, solo se lista el nuevo.
+- **Migración de proyecto** (`FPGAeduDesign: Migrar proyecto al formato .fpgaedudesign.json`) renombra el archivo sin cambiar su contenido y conserva el testbench elegido, la configuración de simulación y el análisis automático. No sobrescribe un archivo nuevo ya existente.
+- **Ajustes** pasan de `lushay.*` y `fpgaedu.ui.internalTabs` a `fpgaedudesign.*`. Mientras no exista el ajuste nuevo, se respeta el valor antiguo. Al iniciar se ofrece copiarlos, y también desde `FPGAeduDesign: Copiar ajustes antiguos (lushay.*) a fpgaedudesign.*`. Los ajustes antiguos se conservan para versiones anteriores.
+
 # v0.14.2 · MUX legible y proporción de compuertas agrupadas · 2026-11-23
 
 - **Compuertas agrupadas** ajusta el cuerpo y reparte los terminales con una separación regular. La altura crece con las entradas y el ancho conserva la proporción de las primitivas originales. AND, OR y XOR de dos entradas, registros, puertos e instancias mantienen sus símbolos originales. Las etapas con funciones diferentes permanecen separadas.

@@ -1,4 +1,5 @@
 import { editorIcon } from '../utils/editor-icons';
+import { getSetting } from '../utils/settings';
 import { prepareYosysCommand } from '../hdl/frontend';
 import { Cancellation, execute } from '../hdl/process';
 import path = require("path");
@@ -425,8 +426,7 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
             const cached = await commands.executeCommand<string[] | undefined>('fpgaedu.hdl.ports', constraints);
             if (Array.isArray(cached)) { ports = cached; return; }
             if (!workspace.isTrusted || !project || !project.top || path.normalize(constraints) !== path.resolve(project.basePath, project.constraintsFile)) { return; }
-            const config = workspace.getConfiguration('lushay');
-            const bin = resolveToolchainBinPath(config.get<string>('Toolchain.binPath'), config.get<string>('OssCadSuite.path')) || '';
+            const bin = resolveToolchainBinPath(getSetting<string>('Toolchain.binPath', ''), getSetting<string>('OssCadSuite.path', '')) || '';
             const overrides = await ConstraintsEditor.getOverridePaths?.() || {};
             const tool = (name: string) => overrides[name] || (bin ? path.join(bin, name) : name);
             const env = toolchainEnvironment(bin);

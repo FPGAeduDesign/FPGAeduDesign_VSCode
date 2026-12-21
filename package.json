@@ -78,7 +78,9 @@
     "onCommand:fpgaedu.hdl.selectSignal",
     "onCommand:fpgaedu.hdl.signalClock",
     "onCommand:fpgaedu.hdl.signalPulse",
-    "onCommand:fpgaedu.hdl.useTestbench"
+    "onCommand:fpgaedu.hdl.useTestbench",
+    "onCommand:fpgaedu.hdl.migrateProject",
+    "onCommand:fpgaedu.migrateSettings"
   ],
   "publisher": "fpgaedudesign",
   "main": "./out/extension.js",
@@ -267,6 +269,16 @@
         "enablement": "!fpgaedu.busy"
       },
       {
+        "command": "fpgaedu.hdl.migrateProject",
+        "title": "Migrar proyecto al formato .fpgaedudesign.json",
+        "category": "FPGAeduDesign"
+      },
+      {
+        "command": "fpgaedu.migrateSettings",
+        "title": "Copiar ajustes antiguos (lushay.*) a fpgaedudesign.*",
+        "category": "FPGAeduDesign"
+      },
+      {
         "command": "fpgaedu.hdl.build",
         "title": "Generar bitstream",
         "icon": "$(package)",
@@ -442,12 +454,12 @@
       {
         "title": "FPGAeduDesign",
         "properties": {
-          "lushay.OssCadSuite.path": {
+          "fpgaedudesign.OssCadSuite.path": {
             "type": "string",
             "default": "",
             "description": "The path to OSS Cad Suite"
           },
-          "lushay.Build.toolchain": {
+          "fpgaedudesign.Build.toolchain": {
             "type": "string",
             "enum": [
               "open-source",
@@ -456,47 +468,47 @@
             "description": "The toolchain to use for building",
             "default": "open-source"
           },
-          "lushay.Build.cloudApiKey": {
+          "fpgaedudesign.Build.cloudApiKey": {
             "type": "string",
             "description": "API Key for cloud build",
             "default": ""
           },
-          "lushay.Build.overrideNextpnrPath": {
+          "fpgaedudesign.Build.overrideNextpnrPath": {
             "type": "string",
             "description": "Override the path to nextpnr",
             "default": ""
           },
-          "lushay.Build.overrideYosysPath": {
+          "fpgaedudesign.Build.overrideYosysPath": {
             "type": "string",
             "description": "Override the path to yosys",
             "default": ""
           },
-          "lushay.Build.overrideOpenFpgaLoaderPath": {
+          "fpgaedudesign.Build.overrideOpenFpgaLoaderPath": {
             "type": "string",
             "description": "Override the path to openFPGALoader",
             "default": ""
           },
-          "lushay.Toolchain.binPath": {
+          "fpgaedudesign.Toolchain.binPath": {
             "type": "string",
             "default": "",
             "description": "Explicit FPGA tool binary directory, for example C:/msys64/ucrt64/bin. Takes priority over OssCadSuite.path."
           },
-          "lushay.Build.overrideGowinPackPath": {
+          "fpgaedudesign.Build.overrideGowinPackPath": {
             "type": "string",
             "default": "",
             "description": "Override the Apicula gowin_pack executable path."
           },
-          "lushay.Build.overrideGhdlPath": {
+          "fpgaedudesign.Build.overrideGhdlPath": {
             "type": "string",
             "default": "",
             "description": "Ruta al ejecutable Ghdl, si no esta en Toolchain.binPath ni en PATH."
           },
-          "lushay.Build.overrideIverilogPath": {
+          "fpgaedudesign.Build.overrideIverilogPath": {
             "type": "string",
             "default": "",
             "description": "Ruta al ejecutable Iverilog, si no esta en Toolchain.binPath ni en PATH."
           },
-          "lushay.Build.overrideVvpPath": {
+          "fpgaedudesign.Build.overrideVvpPath": {
             "type": "string",
             "default": "",
             "description": "Ruta al ejecutable Vvp, si no esta en Toolchain.binPath ni en PATH."
@@ -506,7 +518,7 @@
       {
         "title": "FPGAeduDesign · Interfaz",
         "properties": {
-          "fpgaedu.ui.internalTabs": {
+          "fpgaedudesign.ui.internalTabs": {
             "type": "boolean",
             "default": false,
             "description": "Mostrar también las pestañas RTL/FSM/Ondas/Pines dentro del visor. Los accesos nativos de la barra superior permanecen disponibles."
@@ -516,8 +528,11 @@
     ],
     "jsonValidation": [
       {
-        "fileMatch": "*.lushay.json",
-        "url": "./lushay.schema.json"
+        "fileMatch": [
+          "*.fpgaedudesign.json",
+          "*.lushay.json"
+        ],
+        "url": "./fpgaedudesign.schema.json"
       }
     ],
     "languages": [
@@ -789,7 +804,7 @@
     "lint": "eslint src --ext ts",
     "test": "node ./out/test/runTest.js",
     "bundle": "vsce package",
-    "test:ci": "npm run validate:manifest && npm run compile && node --test --test-concurrency=1 tests/vhdl.test.cjs tests/toolchain.test.cjs tests/hdl.test.cjs tests/hdl-ui.test.cjs tests/hdl-classic.test.cjs tests/waves-ui.test.cjs tests/hdl-native.test.cjs tests/hdl-refine.test.cjs tests/hdl-source-navigation.test.cjs tests/hdl-visual.test.cjs tests/hdl-hierarchy.test.cjs tests/hdl-explorer.test.cjs tests/manifest.test.cjs tests/hdl-workflow.test.cjs tests/hdl-creation.test.cjs tests/hdl-pins-ui.test.cjs tests/rtl-compact.test.cjs tests/rtl-layout.test.cjs",
+    "test:ci": "npm run validate:manifest && npm run compile && node --test --test-concurrency=1 tests/vhdl.test.cjs tests/toolchain.test.cjs tests/hdl.test.cjs tests/hdl-ui.test.cjs tests/hdl-classic.test.cjs tests/waves-ui.test.cjs tests/hdl-native.test.cjs tests/hdl-refine.test.cjs tests/hdl-source-navigation.test.cjs tests/hdl-visual.test.cjs tests/hdl-hierarchy.test.cjs tests/hdl-explorer.test.cjs tests/manifest.test.cjs tests/hdl-workflow.test.cjs tests/hdl-creation.test.cjs tests/hdl-pins-ui.test.cjs tests/rtl-compact.test.cjs tests/rtl-layout.test.cjs tests/project-format.test.cjs",
     "package:vsix": "vsce package",
     "test:hdl": "npm run compile && node --test tests/hdl-integration.test.cjs",
     "test:interactive": "npm run compile && node --test tests/interactive-real.test.cjs",

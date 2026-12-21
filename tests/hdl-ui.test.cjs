@@ -17,7 +17,7 @@ test('workbench buttons, extracted FSM, SVG filtering and interactive time curso
         assert.equal(messages[0].type, 'ready');
         assert.equal(document.querySelector('[data-command=analyze]').disabled, true);
         document.querySelector('[data-command=create]').click(); assert.equal(messages.at(-1).type, 'create');
-        send({ type: 'project', project: { path: '/demo/p.lushay.json', name: '<safe>', language: 'vhdl', board: 'Tang Nano 9K', top: 'demo_top', simulation: { top: 'demo_tb' }, sources: ['controller.vhd'] } });
+        send({ type: 'project', project: { path: '/demo/p.fpgaedudesign.json', name: '<safe>', language: 'vhdl', board: 'Tang Nano 9K', top: 'demo_top', simulation: { top: 'demo_tb' }, sources: ['controller.vhd'] } });
         assert.equal(document.querySelector('#project h2').textContent, '<safe>'); assert.equal(document.querySelector('#project safe'), null);
         assert.equal(document.querySelector('[data-command=analyze]').disabled, false);
         const fsms = [{ module: 'controller', cell: 'state', states: ['00', '01'], reset: '00', transitions: [{ from: '00', to: '01', input: '1', output: '0' }, { from: '01', to: '00', input: '-', output: '1' }] }];

@@ -1,6 +1,6 @@
 # Estados con nombres en Waves
 
-Abre el `.lushay.json` de la carpeta VHDL, Verilog o SystemVerilog desde Proyectos → Abrir proyecto HDL. Ejecuta el testbench y añade `state_view` al visor. Con **Auto** o **Estados** verás **uno → dos → tres**. Cambia esa señal a Bin o Hex para comparar su codificación real. Los bancos de pruebas verifican estado y LED durante diez flancos.
+Abre el `.fpgaedudesign.json` de la carpeta VHDL, Verilog o SystemVerilog desde Proyectos → Abrir proyecto HDL. Ejecuta el testbench y añade `state_view` al visor. Con **Auto** o **Estados** verás **uno → dos → tres**. Cambia esa señal a Bin o Hex para comparar su codificación real. Los bancos de pruebas verifican estado y LED durante diez flancos.
 
 VHDL usa un tipo enumerado; SystemVerilog usa `typedef enum`; Verilog usa parámetros y un registro de dos bits. Los tres exponen `state_view`, un espejo digital con codificación explícita 00/01/10. `waveformStates` traduce esos códigos únicamente para presentación. No se adivinan etiquetas a partir de la codificación de Yosys ni se modifican los datos simulados.
 

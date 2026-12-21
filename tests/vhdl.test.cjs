@@ -73,7 +73,7 @@ test('project parser discovers VHDL and preserves an explicit dependency order',
         workspace: {
             workspaceFolders: [{ name: 'example', uri: { fsPath: basePath } }],
             findFiles: async glob => {
-                const names = glob.endsWith('*.lushay.json') ? ['demo.lushay.json'] :
+                const names = glob.includes('lushay}.json') ? ['demo.lushay.json'] :
                     glob.includes('{') ? sourceFiles.filter(file => /\.(v|vhd|vhdl)$/i.test(file)) :
                     glob.endsWith('*.v') ? sourceFiles.filter(file => file.endsWith('.v')) : [];
                 return names.map(name => ({ fsPath: path.join(basePath, name) }));

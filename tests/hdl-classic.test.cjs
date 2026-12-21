@@ -39,7 +39,7 @@ test('tools drawer preserves the trace cursor and source links use the selected 
     const w=dom.window,d=w.document,messages=[];w.acquireVsCodeApi=()=>({postMessage:m=>messages.push(m)});w.eval(fs.readFileSync(path.join(root,'waves.js'),'utf8'));w.eval(fs.readFileSync(path.join(root,'graphics.js'),'utf8'));w.eval(fs.readFileSync(path.join(root,'workbench.js'),'utf8'));
     const send=data=>w.dispatchEvent(new w.MessageEvent('message',{data}));
     try{
-        send({type:'project',project:{path:'/demo/top.lushay.json',name:'demo',language:'verilog',board:'Tang Nano 9K',top:'top',simulation:{top:'tb'},sources:['top.v']}});
+        send({type:'project',project:{path:'/demo/top.fpgaedudesign.json',name:'demo',language:'verilog',board:'Tang Nano 9K',top:'top',simulation:{top:'tb'},sources:['top.v']}});
         send({type:'analysis',result:{top:'top',modules:[{name:'top',cells:1}],fsms:[],directory:'/analysis'}});
         send({type:'schematic',module:'top',cells:[{name:'and1',type:'$and',ports:['A [1]','B [1]','Y [1]'],source:true}],svg:'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><g id="cell_and1"><path d="M0 0 L20 0 L20 20 Z"/></g></svg>'});
         d.querySelector('#diagram path').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));assert.deepEqual(JSON.parse(JSON.stringify(messages.at(-1))),{type:'source',module:'top',cell:'and1'});assert.equal(d.querySelector('#cellSource').disabled,false);

@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import { boardToToolchain, ToolchainProject } from './utils/device-info';
 import { isSynthesisFile } from './utils/yosys-command';
 import { loadProject } from './hdl/model';
+import { PROJECT_GLOB, preferCurrentFormat, projectNameFromFile } from './utils/project-files';
 
 export interface ProjectFile {
     name: string;
@@ -48,9 +49,11 @@ export async function parseProjectFile(logger?: Logger, selectedProject?: string
         return;
     }
 
-    const projectFiles = await vscode.workspace.findFiles('**/*.lushay.json');
+    const foundProjects = await vscode.workspace.findFiles(PROJECT_GLOB);
+    const current = new Set(preferCurrentFormat(foundProjects.map(file => file.fsPath)));
+    const projectFiles = foundProjects.filter(file => current.has(file.fsPath));
     if (!vscode.workspace.workspaceFolders?.length) {
-        logger?.logToBoth('Error no <project>.lushay.json file or workspace found');
+        logger?.logToBoth('Error no <project>.fpgaedudesign.json file or workspace found');
         return;
     }
     const projectFolderName = vscode.workspace.workspaceFolders[0].name;
@@ -118,7 +121,7 @@ export async function parseProjectFile(logger?: Logger, selectedProject?: string
             projectFile.constraintsFile = (projectFile as any as {constraintsFilePath: string}).constraintsFilePath;
         }
         if (!projectFile.name) {
-            projectFile.name = projectFileName.replace('.lushay.json', '');
+            projectFile.name = projectNameFromFile(projectFileName);
         }
         if (!projectFile.includedFiles) {
             projectFile.includedFiles = 'all';

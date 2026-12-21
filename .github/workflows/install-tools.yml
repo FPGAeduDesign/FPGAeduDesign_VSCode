@@ -1,0 +1,48 @@
+name: Install scripts
+
+# Runs the dependency installers on clean machines: the scripts must leave every tool working.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['scripts/install-tools*', '.github/workflows/install-tools.yml']
+
+jobs:
+  linux:
+    name: Linux · ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    continue-on-error: ${{ matrix.optional }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 'Ubuntu · OSS CAD Suite', image: 'ubuntu:24.04', args: '', optional: false }
+          - { name: 'Debian · OSS CAD Suite', image: 'debian:stable', args: '', optional: false }
+          - { name: 'Arch · OSS CAD Suite', image: 'archlinux:latest', args: '', optional: false }
+          - { name: 'Ubuntu · paquetes', image: 'ubuntu:24.04', args: '--system', optional: true }
+          - { name: 'Debian · paquetes', image: 'debian:stable', args: '--system', optional: true }
+          - { name: 'Arch · paquetes', image: 'archlinux:latest', args: '--system', optional: true }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install
+        run: bash scripts/install-tools.sh ${{ matrix.args }} --yes --no-udev
+      - name: Tools answer
+        shell: bash
+        run: |
+          export PATH="$HOME/oss-cad-suite/bin:$HOME/.venvs/fpgaedudesign/bin:$PATH"
+          yosys -V; ghdl --version | head -1; iverilog -V 2>&1 | head -1
+          nextpnr-himbaechel --version 2>&1 | head -1; gowin_pack -h > /dev/null; openFPGALoader -V
+
+  windows:
+    name: Windows · MSYS2
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install
+        shell: pwsh
+        run: ./scripts/install-tools.ps1 -NoSettings
+      - name: Tools answer
+        shell: pwsh
+        run: |
+          $env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"
+          yosys -V; ghdl --version; iverilog -V; nextpnr-himbaechel --version; gowin_pack -h | Out-Null; openFPGALoader -V

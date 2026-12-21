@@ -6,6 +6,12 @@
 - **Barra compacta de Ondas**: el contexto (testbench o módulo, formato y ⚙ configuración) comparte fila con zoom y escala; reloj y flancos van en la fila de depuración. Si el grupo es bajo (< 320 px) arranca con una sola fila y *Depuración* despliega el resto. El grupo inferior ocupa el 45 % de la altura. Los cursores A/B y Δt van en la misma barra, y la barra de desplazamiento solo aparece al hacer zoom.
 - **Nombres repetidos en Ondas**: si dos señales se llaman igual (p. ej. `tb.clk` y `tb.dut.clk`), la menos profunda queda como `clk` y la otra muestra el ámbito mínimo que la distingue (`dut · clk`).
 - **Dirección de las señales**: la letra I/S/E bajo cada nombre solo aparece cuando se conoce la dirección (puertos del modo interactivo). En una traza de testbench (VCD/GHW no la guardan) se muestra solo el valor, en lugar de marcar todo como entrada.
+- **Herramientas encontradas solas**: además del PATH, la extensión busca en `~/.local/bin`, entornos de Python de la carpeta personal (Apicula/gowin_pack), OSS CAD Suite y MSYS2 UCRT64. El PATH del sistema sigue teniendo prioridad.
+- **Verificar herramientas** comprueba las siete (yosys, ghdl, nextpnr, empaquetador, iverilog, vvp y openFPGALoader) con su versión y ruta. Nuevo comando *Verificar herramientas HDL*.
+- **Programar con un solo botón**: si el bitstream no corresponde a las fuentes, pines y herramientas actuales, se genera antes de programar.
+- **Falta una herramienta**: antes de compilar o programar se comprueba que existan; si falta alguna, un aviso la nombra y ofrece *Configurar herramientas* o *Cómo instalarlas*, en lugar de `spawn … ENOENT`.
+- **Scripts de instalación**: `scripts/install-tools.ps1` (Windows, MSYS2) y `scripts/install-tools.sh` (Linux: OSS CAD Suite o paquetes de Debian/Ubuntu, Arch y Fedora; regla udev para la placa).
+- **Prueba del flujo completo** con la placa: `npm run test:e2e:flow`.
 - **Ondas en ventana aparte**: botón en la pestaña de Ondas y en la sección Simulación para llevarlas a otra ventana (por ejemplo, a un segundo monitor).
 - **Proyectos** usan `<nombre>.fpgaedudesign.json`, también los ejemplos. El esquema JSON pasa a ser `fpgaedudesign.schema.json`.
 - **Ajustes** pasan de `lushay.*` y `fpgaedu.ui.internalTabs` a `fpgaedudesign.*`.

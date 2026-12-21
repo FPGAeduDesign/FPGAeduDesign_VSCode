@@ -20,7 +20,7 @@ En RTL, **Vista → Compacta** reúne cadenas de AND, OR y XOR en símbolos de v
 1. Abre FPGAeduDesign en la barra lateral y pulsa **Añadir proyecto HDL**. Crea uno vacío, elige un ejemplo o abre un archivo `.fpgaedudesign.json`.
 2. Crea o añade tus archivos en **Sources**, selecciona el **Top** y pulsa **Analizar RTL** en Diseño.
 3. En **Simulación → Configuración**, elige el testbench o el modo interactivo, ajusta los tiempos y ejecuta la simulación.
-4. Asigna los pines de tu placa y utiliza **Generar bitstream** y **Programar FPGA en SRAM** en Diseño. Su menú ofrece la programación en Flash.
+4. Asigna los pines de tu placa y pulsa **Programar FPGA en SRAM** en Diseño: si el bitstream no está al día, se genera antes. Su menú ofrece la programación en Flash.
 
 **Herramientas necesarias**
 
@@ -34,7 +34,22 @@ Un solo paquete sirve para Windows, Linux y macOS. Cada proyecto utiliza un leng
 | Implementación | nextpnr y el empaquetador correspondiente al perfil de FPGA |
 | Programación | openFPGALoader |
 
-Instala los ejecutables que necesites y configura su búsqueda desde **Herramientas**, mediante PATH, un directorio bin o rutas individuales. VHDL conserva el archivo GHW y usa una traza digital para el visor integrado. Verilog y SystemVerilog utilizan VCD.
+## Instalar las herramientas
+
+Los scripts de `scripts/` instalan todo lo anterior en un equipo sin nada previo:
+
+| Sistema | Comando |
+|---|---|
+| Windows (MSYS2) | `powershell -ExecutionPolicy Bypass -File scripts\install-tools.ps1` |
+| Linux, cualquier distribución | `bash scripts/install-tools.sh` |
+| Linux con paquetes de la distribución (Debian/Ubuntu/Mint, Arch, Fedora) | `bash scripts/install-tools.sh --system` |
+
+- **Windows** instala MSYS2 con winget si falta, los paquetes UCRT64 (Yosys, GHDL, Icarus, nextpnr, Apicula, openFPGALoader) y fija `fpgaedudesign.Toolchain.binPath`. Para programar por USB hace falta, una sola vez, el driver WinUSB con [Zadig](https://zadig.akeo.ie); el script explica los pasos.
+- **Linux** instala por defecto [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) en `~/oss-cad-suite`, con todas las herramientas al día. `--system` usa los paquetes de la distribución cuando existen y Apicula en un entorno de Python. En ambos casos añade una regla udev para programar sin `sudo`.
+
+Después, en VS Code, ejecuta **Verificar herramientas HDL**: comprueba las siete herramientas, muestra su versión y de dónde las toma.
+
+La extensión busca en el PATH y también en `~/.local/bin`, entornos de Python de tu carpeta personal, OSS CAD Suite y MSYS2 UCRT64. Si una herramienta está en otro sitio, configura su ruta desde **Herramientas**, mediante un directorio bin o rutas individuales. VHDL conserva el archivo GHW y usa una traza digital para el visor integrado. Verilog y SystemVerilog utilizan VCD.
 
 La [guía de la v0.14.2](GUIA_v0.14.2.md) explica la proporción de las compuertas agrupadas y el MUX compacto. Las guías anteriores detallan [referencias HDL y vistas](docs/historial/GUIA_v0.14.1.md), [vista Compacta](docs/historial/GUIA_v0.14.0.md), [instalación e identidad](docs/historial/GUIA_v0.13.3.md), [simulación y RTL](docs/historial/GUIA_v0.13.0.md), [mediciones y exportación](docs/historial/GUIA_v0.13.1.md) y [proyectos y jerarquía](docs/historial/GUIA_v0.13.2.md). Consulta el [historial de versiones](CHANGELOG.md) para conocer los cambios.
 

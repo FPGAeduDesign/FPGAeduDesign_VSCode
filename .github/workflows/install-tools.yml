@@ -5,7 +5,8 @@ name: Install scripts
 on:
   workflow_dispatch:
   push:
-    paths: ['scripts/install-tools*', '.github/workflows/install-tools.yml']
+    # src/hdl and the integration test too: Windows checks RTL/FSM source references with real tools.
+    paths: ['scripts/install-tools*', '.github/workflows/install-tools.yml', 'src/hdl/**', 'tests/hdl-integration.test.cjs']
 
 jobs:
   linux:

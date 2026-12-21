@@ -91,7 +91,7 @@ b10 %
         assert.equal(d.querySelector('#selectedSignal').textContent, 'tb.word [4:40]');
         assert.equal(host.scrollTop, 42);
         label.dispatchEvent(new w.MouseEvent('dblclick', mouse));
-        assert.equal(host.querySelector('[data-value="tb.word [4:40]::0"]').textContent, 'I · 1');
+        assert.equal(host.querySelector('[data-value="tb.word [4:40]::0"]').textContent, '1');
         assert.equal(host.querySelectorAll('[data-value^="tb.word [4:40]::"]').length, 32);
         const page = d.querySelector('#waveBitPage');
         assert.equal(page.hidden, false);
@@ -239,5 +239,20 @@ test('repeated signal names show the scope that tells them apart', () => {
         assert.ok(names.includes('clk'), names.join());
         assert.ok(names.includes('dut · clk'), names.join());
         assert.ok(names.includes('led'), names.join());
+    } finally { x.dom.window.close(); }
+});
+
+test('a testbench trace (no directions) shows only the value; known ports keep I/S', () => {
+    const x = setup(), { d } = x;
+    try {
+        x.send({ type: 'simulation', mode: 'testbench', trace: { timescale: '1 ns', end: 40, signals: [
+            { name: 'tb.led', width: 1, changes: [[0,'1']] },
+            { name: 'tb.dut.led', width: 1, direction: 'output', port: 'led', changes: [[0,'1']] },
+            { name: 'tb.dut.clk', width: 1, direction: 'input', port: 'clk', changes: [[0,'0']] }
+        ] } });
+        const value = name => d.querySelector(`#waveDiagram [data-value="${name}"]`).textContent;
+        assert.equal(value('tb.led'), '1');
+        assert.equal(value('tb.dut.led'), 'S · 1');
+        assert.equal(value('tb.dut.clk'), 'I · 0');
     } finally { x.dom.window.close(); }
 });

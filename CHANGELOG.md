@@ -5,6 +5,7 @@
 - **Cabecera compacta**: en RTL, FSM y Ondas, la cabecera queda en una sola línea (logo pequeño, vista y lenguaje) y deja más espacio al contenido.
 - **Barra compacta de Ondas**: el contexto (testbench o módulo, formato y ⚙ configuración) comparte fila con zoom y escala; reloj y flancos van en la fila de depuración. Si el grupo es bajo (< 320 px) arranca con una sola fila y *Depuración* despliega el resto. El grupo inferior ocupa el 45 % de la altura. Los cursores A/B y Δt van en la misma barra, y la barra de desplazamiento solo aparece al hacer zoom.
 - **Nombres repetidos en Ondas**: si dos señales se llaman igual (p. ej. `tb.clk` y `tb.dut.clk`), la menos profunda queda como `clk` y la otra muestra el ámbito mínimo que la distingue (`dut · clk`).
+- **Dirección de las señales**: la letra I/S/E bajo cada nombre solo aparece cuando se conoce la dirección (puertos del modo interactivo). En una traza de testbench (VCD/GHW no la guardan) se muestra solo el valor, en lugar de marcar todo como entrada.
 - **Ondas en ventana aparte**: botón en la pestaña de Ondas y en la sección Simulación para llevarlas a otra ventana (por ejemplo, a un segundo monitor).
 - **Proyectos** usan `<nombre>.fpgaedudesign.json`, también los ejemplos. El esquema JSON pasa a ser `fpgaedudesign.schema.json`.
 - **Ajustes** pasan de `lushay.*` y `fpgaedu.ui.internalTabs` a `fpgaedudesign.*`.

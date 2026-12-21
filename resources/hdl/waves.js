@@ -617,7 +617,7 @@
                 const hint = s.width > 1 ? ' · Doble clic en el nombre para ver bits' + (!this.simple && editable ? ' o en la onda para editar' : '') : '';
                 svgEl('title', {}, s.name + hint, text);
                 const bits = this.raw(s, this.readTime()), value = this.display(bits, s);
-                svgEl('text', { x:left,y:y+g.font*2.2,class:'wave-value','data-value':s.name }, (editable ? 'E' : s.direction === 'output' ? 'S' : 'I') + ' · ' + (pending && !editable && !v.trace ? '…' : value), svg);
+                svgEl('text', { x:left,y:y+g.font*2.2,class:'wave-value','data-value':s.name }, (editable ? 'E · ' : s.direction === 'output' ? 'S · ' : s.direction === 'input' ? 'I · ' : '') + (pending && !editable && !v.trace ? '…' : value), svg);
                 if(editable && !s.parent){ const cell=g.plot/g.span*this.prepared.stepNs, begin=Math.max(0,Math.floor(g.start/this.prepared.stepNs)), finish=Math.min(this.prepared.steps,Math.ceil((g.start+g.span)/this.prepared.stepNs)); for(let index=begin;index<finish;index++){const x=g.label+(index*this.prepared.stepNs-g.start)/g.span*g.plot;svgEl('rect',{x:Math.max(g.label,x),y:y-1,width:Math.max(.1,Math.min(g.label+g.plot,x+cell)-Math.max(g.label,x)),height:g.row-8,fill:'transparent','data-cell':s.port+':'+index},undefined,svg);}}
                 const nsPerTick = factor(v.trace);
                 const changes = s.changes, first = afterTime(changes, g.start / nsPerTick);

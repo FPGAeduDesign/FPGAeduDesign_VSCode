@@ -1,4 +1,4 @@
-# Sin publicar
+# v0.15.3 · Submódulos en caja y nombres del código · 2026-12-21
 
 - Al navegar por los submódulos (árbol de Diseño, lista de módulos o doble clic en una instancia) se abre primero su **caja** (interfaz); *Abrir arquitectura* muestra el circuito. El Top sigue abriéndose en su circuito.
 - La ruta del RTL muestra el nombre del código (`sweep_fsm`, `led_pattern`) en vez del nombre interno de la síntesis (`sweep_fsm_6`, `led_pattern_6_bf8b…` en VHDL, `$paramod\…` en Verilog).

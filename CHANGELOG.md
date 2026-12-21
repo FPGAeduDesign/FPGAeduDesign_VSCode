@@ -1,9 +1,10 @@
-# Sin publicar
+# v0.16.2 · FSM con nombres y transiciones exactas, RTL sin saltos a la entidad, Windows · 2026-12-21
 
 - **FSM: todos los estados con su nombre**, también en Verilog (`localparam`) y en VHDL cuando la comparación no lo dice (orden del `type … is (…)`, que es como codifica GHDL). Los nombres se contrastan entre sí; si algo no cuadra, no se inventa ninguno.
 - **FSM: cada transición lleva a donde está escrita**: la línea de su rama que hace `next_state = DESTINO` (la rama misma si se queda), y la de reset a su `if (reset)` y `state <= …`. Antes podía abrir la rama de otro estado (una comparación compartida) y marcaba también `¬reset`/`¬tick`.
 - Las condiciones de la FSM se leen como en tu código (`count = N`), no como las deja la síntesis (`lit = 6`).
 - **RTL: ningún componente lleva ya a la declaración de la entidad.** La lógica que crea la síntesis sin posición propia (extracción de FSM en Verilog) toma la de la celda conectada más cercana; un registro, la línea donde se asigna. Comprobado en las tres vistas y los tres lenguajes.
+- **Windows (GHDL de MSYS2)**: sus cables internos se llaman `n50` y no `n50_o`; ya no aparecen como «Registro → n50» sino con el nombre de tu diseño.
 - **Windows**: las rutas de las fuentes se comparan sin distinguir mayúsculas (`c:\` de VS Code frente a `C:\` de las herramientas) y se aceptan `C:/…` y `/c/…`; la CI de Windows comprueba ahora las referencias RTL/FSM con GHDL y Yosys reales.
 
 # v0.16.1 · Simular sin fallos, clics precisos en el RTL y seguir señales entre niveles · 2026-12-21

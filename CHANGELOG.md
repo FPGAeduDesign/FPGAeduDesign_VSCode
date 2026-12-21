@@ -4,7 +4,8 @@
 - Cursores y Δt con los decimales que resuelve el zoom (`0.3 ns` en vez de `272.653 ps`); el clic se ajusta al paso del píxel.
 - **Programar**: resumen corto (FPGA, SRAM/Flash, CRC, tiempo) en vez de todos los registros; si falla, la salida completa. `fpgaedudesign.programmer.verbose` muestra siempre el detalle.
 - Error USB al abrir el programador (`unable to open ftdi device`): un reintento automático y, si sigue, un mensaje con las causas (otro programa, Zadig/WinUSB, udev) y **Reintentar**.
-- **Aceleradores de Apicula** (numpy, msgspec, fastcrc): sus avisos se resumen en una nota; *Verificar herramientas* los revisa en el Python de `gowin_pack` e *Instalar lo que falta* los instala. Los instaladores también los añaden.
+- **Aceleradores de Apicula** (numpy, msgspec, fastcrc): sus avisos se resumen en una nota; *Verificar herramientas* los revisa en el Python de `gowin_pack`. En Linux, *Instalar lo que falta* y el instalador los añaden con pip. En Windows el Python de OSS CAD Suite no puede instalarlos, así que se usa el `gowin_pack` de MSYS2, que ya los trae (la extensión ofrece el cambio).
+- Instalador de Windows: corregido un error de sintaxis que impedía ejecutarlo; test que lo vigila.
 
 # v0.15.3 · Submódulos en caja y nombres del código · 2026-12-21
 

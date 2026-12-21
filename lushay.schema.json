@@ -364,5 +364,5 @@
       "description": "Búsqueda de ejecutables propia del proyecto. Mantiene la ventana actual incluso sin carpeta de workspace."
     }
   },
-  "title": "Lushay Project File"
+  "title": "Proyecto FPGAeduDesign (.lushay.json)"
 }

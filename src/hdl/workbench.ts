@@ -567,7 +567,7 @@ export class HdlWorkbench implements vscode.Disposable {
     private async choose(): Promise<void> {
         if (this.busy) { throw new Error('Espera a que termine la operación antes de cambiar de proyecto.'); }
         const files = await vscode.window.showOpenDialog({
-            canSelectMany: false, openLabel: 'Abrir proyecto HDL', filters: { ['Proyecto Lushay']: ['json'] },
+            canSelectMany: false, openLabel: 'Abrir proyecto HDL', filters: { ['Proyecto FPGAeduDesign (.lushay.json)']: ['json'] },
             defaultUri: this.projectPath ? vscode.Uri.file(path.dirname(this.projectPath)) : undefined
         });
         if (files?.[0]) {

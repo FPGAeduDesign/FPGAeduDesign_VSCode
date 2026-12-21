@@ -1,6 +1,6 @@
 # Lushay Code VHDL (Fork)
 
-Fork based on [Lushay Labs Lushay Code](https://github.com/lushaylabs/lushay-code), under its original MIT license. See [GitHub Actions and MSYS2 setup (Spanish)](GUIA_GITHUB_Y_MSYS2.md) for ready-to-build VSIX workflows and external toolchain configuration.
+Fork based on [Lushay Labs Lushay Code](https://github.com/lushaylabs/lushay-code), under its original MIT license. See [GitHub Actions and MSYS2 setup (Spanish)](../GUIA_GITHUB_Y_MSYS2.md) for ready-to-build VSIX workflows and external toolchain configuration.
 
 Each GitHub Actions build generates Windows x64 and Linux x64 VSIX artifacts. Node/npm dependencies are installed on the runners and production dependencies are included in the package. FPGA synthesis tools remain external.
 

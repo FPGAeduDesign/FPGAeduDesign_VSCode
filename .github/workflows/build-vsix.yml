@@ -105,6 +105,10 @@ jobs:
           if gh release view "$RELEASE_TAG" --repo "$GH_REPO" > /dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" release-assets/*.vsix release-assets/*.sha256 --repo "$GH_REPO"
           else
+            # Notes: this version's section of CHANGELOG.md (from its "# vX.Y.Z" heading to the next one).
+            gh api "repos/$GH_REPO/contents/CHANGELOG.md?ref=$RELEASE_TAG" --jq .content | base64 -d \
+              | awk -v tag="$RELEASE_TAG" 'index($0, "# " tag " ")==1 {on=1; print; next} on && /^# v/ {exit} on' > notes.md
+            [ -s notes.md ] || echo "$RELEASE_TAG" > notes.md
             gh release create "$RELEASE_TAG" release-assets/*.vsix release-assets/*.sha256 \
-              --repo "$GH_REPO" --verify-tag --title "$RELEASE_TAG" --generate-notes
+              --repo "$GH_REPO" --verify-tag --title "$(head -1 notes.md | sed 's/^# //')" --notes-file notes.md
           fi

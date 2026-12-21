@@ -22,7 +22,8 @@ import { HdlExplorer, ExplorerSnapshot, ExplorerNode, SimulationUi } from './exp
 import { editProjectFiles, setProjectTop, setSimulationLimit, createHdlFile } from './project-edit';
 import { interactiveStep, simulationTime, timeLabel } from './simulation-time';
 
-const viewTitles: Record<string, string> = { project: 'Proyecto', schematic: 'RTL', fsm: 'FSM', waves: 'Waves', tools: 'Herramientas' };
+/** Editor viewers. Project and tools live in the sidebar and native pickers. */
+const viewTitles: Record<string, string> = { schematic: 'RTL', fsm: 'FSM', waves: 'Waves' };
 /** Code stays in group 1; viewers open top-right; waves get the full-width bottom group. */
 const viewColumn = (view: string): vscode.ViewColumn => view === 'waves' ? vscode.ViewColumn.Three : vscode.ViewColumn.Two;
 type LayoutKind = 'design' | 'simulation';
@@ -82,6 +83,10 @@ export class HdlWorkbench implements vscode.Disposable {
         register('activateProject', (file: string) => this.useProject(file, false));
         register('removeProject', (node: ExplorerNode) => this.removeProject(node));
         register('layoutDesign', () => this.applyLayout('design'));
+        register('wavesWindow', async () => {
+            await this.openView('waves');
+            await vscode.commands.executeCommand('workbench.action.moveEditorToNewWindow');
+        });
         register('layoutSimulation', async () => { await this.applyLayout('simulation'); await this.openView('waves'); });
         register('refresh', () => this.explorer?.discover());
         register('view', (view: string, options?: any) => this.navigate(view, options));
@@ -168,7 +173,7 @@ export class HdlWorkbench implements vscode.Disposable {
 
     public async open(file?: string): Promise<void> {
         if (file) { await this.useProject(file, false); }
-        await this.openView('project');
+        await vscode.commands.executeCommand('fpgaedu.projects.focus');
     }
 
     private async ensureProject(): Promise<void> {
@@ -181,6 +186,7 @@ export class HdlWorkbench implements vscode.Disposable {
     private async navigate(view: string, options?: any): Promise<void> {
         if (view === 'pins') { await this.openConstraints(); return; }
         if (view === 'build' || view === 'program') { await vscode.commands.executeCommand('fpgaedu.hdl.' + view); return; }
+        if (view === 'tools' || view === 'project') { await this.openView(view); return; }
         if (!viewTitles[view]) { return; }
         await this.openView(view);
         const target = this.panels.get(view);
@@ -190,6 +196,8 @@ export class HdlWorkbench implements vscode.Disposable {
     }
 
     private async openView(view: string): Promise<void> {
+        if (view === 'tools') { await this.configureTools(); return; }
+        if (view === 'project') { await vscode.commands.executeCommand('fpgaedu.projects.focus'); return; }
         if (!viewTitles[view]) { return; }
         await this.ensureProject();
         let panel = this.panels.get(view);
@@ -643,6 +651,38 @@ export class HdlWorkbench implements vscode.Disposable {
         this.post({ type: 'toolSettings', ...this.searchTools() });
     }
 
+    /** Native replacement for the former Tools page: search mode, bin folder, per-tool path, verification. */
+    private async configureTools(): Promise<void> {
+        const current = this.searchTools();
+        type Item = vscode.QuickPickItem & { action: 'verify' | 'path' | 'bin' | 'tool' };
+        const items: Item[] = [
+            { label: '$(check) Verificar herramientas', description: 'yosys, ghdl, iverilog, vvp', action: 'verify' },
+            { label: '$(search) Buscar en el PATH del sistema', description: current.mode === 'path' ? 'en uso' : '', action: 'path' },
+            { label: '$(folder) Elegir carpeta bin…', description: current.mode === 'bin' ? current.bin : 'OSS CAD Suite, MSYS2…', action: 'bin' },
+            { label: '$(wrench) Ruta de una herramienta concreta…', action: 'tool' }
+        ];
+        const choice = await vscode.window.showQuickPick(items, { title: 'Herramientas HDL', placeHolder: this.projectPath ? 'Los cambios se guardan en el proyecto activo' : 'Los cambios se guardan en el espacio de trabajo' });
+        if (!choice) { return; }
+        if (choice.action === 'verify') { await this.action('tools'); return; }
+        let { mode, bin } = current;
+        const overrides = { ...current.overrides };
+        if (choice.action === 'path') { mode = 'path'; bin = ''; }
+        else if (choice.action === 'bin') {
+            const folders = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, canSelectMany: false, openLabel: 'Usar esta carpeta bin', defaultUri: bin ? vscode.Uri.file(bin) : undefined });
+            if (!folders?.[0]) { return; }
+            mode = 'bin'; bin = folders[0].fsPath;
+        } else {
+            const tool = await vscode.window.showQuickPick(Object.keys(this.toolSettings).map(name => ({ label: name, description: overrides[name] || 'automático' })), { title: 'Elige la herramienta' });
+            if (!tool) { return; }
+            const value = await vscode.window.showInputBox({ title: 'Ruta de ' + tool.label, prompt: 'Ruta completa del ejecutable. Déjalo vacío para buscarlo automáticamente.', value: overrides[tool.label] || '' });
+            if (value === undefined) { return; }
+            overrides[tool.label] = value.trim();
+        }
+        await this.saveToolSettings({ mode, bin, overrides });
+        this.explorer?.refresh();
+        void vscode.window.setStatusBarMessage?.('$(check) Herramientas guardadas', 4000);
+    }
+
     private async saveToolSettings(message: any): Promise<void> {
         if (!['path', 'bin'].includes(message.mode) || typeof message.bin !== 'string' || !message.overrides || typeof message.overrides !== 'object') { throw new Error('Configuración de herramientas no válida.'); }
         const values = Object.entries(this.toolSettings).map(([tool, setting]) => [setting, message.overrides[tool]]);
@@ -1027,9 +1067,14 @@ export class HdlWorkbench implements vscode.Disposable {
             if (type === 'tools') {
                 const checks = [];
                 for (const [tool, args] of [['yosys', ['-V']], ['ghdl', ['--version']], ['iverilog', ['-V']], ['vvp', ['-V']]] as [keyof Pick<Tools, 'yosys' | 'ghdl' | 'iverilog' | 'vvp'>, string[]][]) {
-                    try { const result = await execute(tools[tool], args, vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || this.context.extensionPath, tools.env, this.log, this.cancellation); checks.push(`${tool}: ${(result.stdout || result.stderr).trim().split('\n')[0]}`); }
-                    catch (error) { if (this.cancellation.cancelled) { throw error; } checks.push(`${tool}: ${String(error)}`); }
+                    try { const result = await execute(tools[tool], args, vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || this.context.extensionPath, tools.env, this.log, this.cancellation); checks.push(`✓ ${tool}: ${(result.stdout || result.stderr).trim().split('\n')[0]}`); }
+                    catch (error) { if (this.cancellation.cancelled) { throw error; } checks.push(`✗ ${tool}: ${String(error)}`); }
                 }
+                this.log(checks.join('\n'));
+                const failed = checks.filter(line => line.startsWith('✗')).map(line => line.slice(2).split(':')[0]);
+                void (failed.length
+                    ? vscode.window.showWarningMessage?.(`No se encontró: ${failed.join(', ')}. Configura su ruta en Herramientas.`, 'Configurar').then(pick => { if (pick) { void this.configureTools(); } })
+                    : vscode.window.showInformationMessage?.('Herramientas listas: yosys, ghdl, iverilog y vvp responden.'));
                 this.post({ type: 'notice', text: checks.join('\n') }); return;
             }
             let project = loadProject(this.projectPath!);

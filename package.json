@@ -78,7 +78,8 @@
     "onCommand:fpgaedu.hdl.signalPulse",
     "onCommand:fpgaedu.hdl.useTestbench",
     "onCommand:fpgaedu.hdl.layoutDesign",
-    "onCommand:fpgaedu.hdl.layoutSimulation"
+    "onCommand:fpgaedu.hdl.layoutSimulation",
+    "onCommand:fpgaedu.hdl.wavesWindow"
   ],
   "publisher": "fpgaedudesign",
   "main": "./out/extension.js",
@@ -423,6 +424,13 @@
         "shortTitle": "Simulación",
         "category": "FPGAeduDesign",
         "icon": "$(layout-panel)"
+      },
+      {
+        "command": "fpgaedu.hdl.wavesWindow",
+        "title": "Ondas en ventana aparte",
+        "shortTitle": "Ventana aparte",
+        "category": "FPGAeduDesign",
+        "icon": "$(multiple-windows)"
       }
     ],
     "configuration": [
@@ -582,6 +590,11 @@
           "command": "fpgaedu.hdl.exportImage",
           "when": "activeWebviewPanelId =~ /^fpgaedu\\.hdl\\.(schematic|fsm|waves)$/",
           "group": "4_export@1"
+        },
+        {
+          "command": "fpgaedu.hdl.wavesWindow",
+          "when": "activeWebviewPanelId == 'fpgaedu.hdl.waves'",
+          "group": "navigation@1"
         }
       ],
       "view/title": [
@@ -659,6 +672,11 @@
           "command": "fpgaedu.hdl.layoutSimulation",
           "when": "view == fpgaedu.simulation",
           "group": "navigation@9"
+        },
+        {
+          "command": "fpgaedu.hdl.wavesWindow",
+          "when": "view == fpgaedu.simulation",
+          "group": "navigation@10"
         }
       ],
       "view/item/context": [

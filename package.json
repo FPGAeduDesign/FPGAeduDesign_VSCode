@@ -2,7 +2,7 @@
   "name": "fpgaedudesign",
   "displayName": "FPGAeduDesign HDL Workbench",
   "description": "Entorno HDL para VHDL, Verilog y SystemVerilog con RTL jerárquico, FSM, simulación, editor visual de pines y programación FPGA.",
-  "version": "0.15.0",
+  "version": "0.15.1",
   "author": {
     "name": "Roly Sandro Gutierrez Benito"
   },

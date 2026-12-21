@@ -18,12 +18,12 @@ export interface ExplorerSnapshot {
     testbench?: { file: string; top: string };
     interactive?: string;
     waves: string[]; simulationUi?: SimulationUi;
-    tools: { mode: string; bin: string; overrides: Record<string, string> };
+    tools: { mode: string; bin: string; overrides: Record<string, string>; status?: { key: string; executable: string; purpose: string; found?: string }[] };
 }
 export interface ExplorerNode {
     id: string; label: string; description?: string; icon?: string; file?: string;
     children?: ExplorerNode[]; loadChildren?: () => ExplorerNode[]; expanded?: boolean; context?: string;
-    command?: vscode.Command; projectPath?: string; kind?: 'sources' | 'tests'; signal?: string; unit?: string;
+    command?: vscode.Command; projectPath?: string; color?: string; kind?: 'sources' | 'tests'; signal?: string; unit?: string;
 }
 
 /** Native trees inherit VS Code's theme, keyboard navigation and Collapse All. */
@@ -98,7 +98,7 @@ export class HdlExplorer implements vscode.Disposable {
         item.id = node.id; item.description = node.description; item.tooltip = node.file || [node.label, node.description].filter(Boolean).join(' · ');
         item.contextValue = node.context; item.command = node.command;
         if (node.file) { item.resourceUri = vscode.Uri.file(node.file); }
-        if (node.icon) { item.iconPath = new vscode.ThemeIcon(node.icon); }
+        if (node.icon) { item.iconPath = node.color ? new vscode.ThemeIcon(node.icon, new vscode.ThemeColor(node.color)) : new vscode.ThemeIcon(node.icon); }
         return item;
     }
 
@@ -124,13 +124,26 @@ export class HdlExplorer implements vscode.Disposable {
             });
         }
         if (kind === 'tools') {
-            const tool = (name: string, label = name): ExplorerNode => ({ id: 'tool:' + name, label, description: state.tools.overrides[name] || (state.tools.mode === 'bin' ? path.join(state.tools.bin, name) : 'PATH'), icon: 'wrench', command: command('tools') });
+            const status = state.tools.status;
+            const tool = (name: string, label = name): ExplorerNode => {
+                const found = status?.find(item => item.key === name || (name === 'iverilog' && item.executable === 'iverilog'));
+                if (!found) { return { id: 'tool:' + name, label, description: state.tools.overrides[name] || (state.tools.mode === 'bin' ? path.join(state.tools.bin, name) : 'PATH'), icon: 'wrench', command: command('tools') }; }
+                return found.found
+                    ? { id: 'tool:' + name, label, description: found.found, icon: 'pass-filled', color: 'testing.iconPassed', command: command('tools') }
+                    : { id: 'tool:' + name, label, description: 'No instalado · ' + found.executable, icon: 'error', color: 'testing.iconFailed', command: { command: 'fpgaedu.hdl.installTools', title: 'Instalar' } };
+            };
+            const missing = status?.filter(item => !item.found) || [];
             return [
+                ...(missing.length ? [{ id: 'tools:install', label: 'Instalar lo que falta', description: 'falta ' + missing.length + ' de ' + status!.length, icon: 'cloud-download', color: 'testing.iconFailed', command: { command: 'fpgaedu.hdl.installTools', title: 'Instalar lo que falta' } }] : []),
                 { id: 'tools:search', label: state.tools.mode === 'bin' ? 'Directorio bin' : 'PATH del sistema', description: state.tools.bin || 'Automático', icon: 'folder-library', command: command('tools') },
                 { id: 'tools:synthesis', label: 'Síntesis e implementación', icon: 'circuit-board', children: [tool('yosys', 'Yosys'), tool('ghdl', 'GHDL'), tool('nextpnr'), tool('gowinPack', 'Gowin pack')] },
                 { id: 'tools:simulation', label: 'Simulación', icon: 'pulse', children: [tool('ghdl', 'GHDL'), tool('iverilog', 'Icarus Verilog'), tool('vvp')] },
                 { id: 'tools:program', label: 'Programación', icon: 'plug', children: [tool('openFPGALoader')] }
-            ].map((item, index) => ({ ...item, children: item.children?.map(child => ({ ...child, id: child.id + ':' + index })) }));
+            ].map((item, index) => {
+                // VS Code keeps a row's open/closed state by id: a group with a missing tool gets its own id, so it opens.
+                const failing = item.children?.some(child => child.icon === 'error');
+                return { ...item, id: failing ? item.id + ':falta' : item.id, expanded: failing || undefined, children: item.children?.map(child => ({ ...child, id: child.id + ':' + index })) };
+            });
         }
         if (!project) { return []; }
         const ui = state.simulationUi, mode = ui?.mode || ((Array.isArray(project.testBenches) && project.testBenches.length) ? 'testbench' : 'interactive');

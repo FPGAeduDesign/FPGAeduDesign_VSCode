@@ -16,6 +16,7 @@ export function commonToolDirectories(home = os.homedir(), platform: NodeJS.Plat
             if (entry.isDirectory() && fs.existsSync(p.join(parent, entry.name, 'pyvenv.cfg'))) { list.push(p.join(parent, entry.name, scripts)); }
         }
     };
+    if (win) { list.push('C:\\msys64\\ucrt64\\bin', 'C:\\msys64\\mingw64\\bin'); }
     if (home) {
         list.push(p.join(home, '.local', 'bin'), p.join(home, 'oss-cad-suite', 'bin'));
         // OSS CAD Suite for Windows keeps its DLLs in lib, needed when its tools are found through PATH.
@@ -24,7 +25,7 @@ export function commonToolDirectories(home = os.homedir(), platform: NodeJS.Plat
         for (const folder of ['.venvs', '.virtualenvs', 'venvs']) { venvsIn(p.join(home, folder)); }
     }
     list.push(...(win
-        ? ['C:\\oss-cad-suite\\bin', 'C:\\msys64\\ucrt64\\bin', 'C:\\msys64\\mingw64\\bin']
+        ? ['C:\\oss-cad-suite\\bin', 'C:\\oss-cad-suite\\lib']
         : ['/opt/oss-cad-suite/bin', '/usr/local/bin']));
     return [...new Set(list)].filter(directory => { try { return fs.statSync(directory).isDirectory(); } catch { return false; } });
 }

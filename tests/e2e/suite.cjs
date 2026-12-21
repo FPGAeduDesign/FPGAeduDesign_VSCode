@@ -31,6 +31,12 @@ exports.run = async () => {
         await vscode.commands.executeCommand('fpgaedu.hdl.layoutDesign'); await wait(1500);
         check(vscode.window.tabGroups.all.length === 2, 'Disposición Diseño deja 2 grupos');
         fs.writeFileSync(out + '.snap', 'diseno'); await wait(4000);
+        // Tools view: a missing tool shows ✗, the install row and the status bar warning (only in this isolated profile).
+        await vscode.workspace.getConfiguration('fpgaedudesign').update('Build.overrideGowinPackPath', '/no/existe/gowin_pack', vscode.ConfigurationTarget.Global);
+        await wait(800);
+        await vscode.commands.executeCommand('fpgaedu.tools.focus'); await wait(500);
+        fs.writeFileSync(out + '.snap', 'herramientas'); await wait(4000);
+        check(true, 'vista Herramientas con una herramienta faltante (captura)');
     } catch (error) { check(false, 'excepción: ' + (error && error.stack || error)); }
     fs.writeFileSync(out, JSON.stringify({ results, groups: groups() }, null, 2));
     if (results.some(r => r.startsWith('FAIL'))) { throw new Error(results.join('\n')); }

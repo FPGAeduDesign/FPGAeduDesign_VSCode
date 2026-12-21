@@ -36,7 +36,9 @@ Un solo paquete sirve para Windows, Linux y macOS. Cada proyecto utiliza un leng
 
 ## Instalar las herramientas
 
-Los scripts de `scripts/` instalan todo lo anterior en un equipo sin nada previo:
+**Desde VS Code**: la vista **Herramientas** muestra cada herramienta con ✓ o ✗. Si falta alguna, pulsa **Instalar lo que falta** (o el aviso de la barra de estado): la extensión ejecuta su instalador en una terminal, donde puedes confirmar con tu contraseña, y al terminar vuelve a comprobarlo todo. No hace falta abrir la terminal a mano.
+
+Los mismos instaladores están en `scripts/`, por si prefieres ejecutarlos tú:
 
 | Sistema | Comando |
 |---|---|

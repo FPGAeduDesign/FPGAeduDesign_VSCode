@@ -12,6 +12,9 @@ vsc-extension-quickstart.md
 .github/**
 tests/**
 scripts/**
+!scripts/install-tools.sh
+!scripts/install-tools.ps1
+!scripts/install-tools-msys2.sh
 examples/**
 config-examples/**
 VERIFICACION/**

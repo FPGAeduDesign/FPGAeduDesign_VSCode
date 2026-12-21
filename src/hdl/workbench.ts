@@ -80,7 +80,7 @@ export class HdlWorkbench implements vscode.Disposable {
     constructor(private context: vscode.ExtensionContext, private select: (project?: HdlProject) => void) {
         this.projectPath = context.workspaceState.get<string>('fpgaedu.project');
         context.subscriptions.push(this, this.output);
-        context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => { if (affectsSetting(event, 'ui.internalTabs')) { this.sendUiSettings(); } if (affectsToolSettings(event)) { this.invalidateBuild(); this.sendToolSettings(); } }));
+        context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => { if (affectsSetting(event, 'ui.internalTabs')) { this.sendUiSettings(); } if (affectsToolSettings(event)) { this.updateToolStatus(); this.invalidateBuild(); this.sendToolSettings(); } }));
         context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(document => this.documentSaved(document.uri.fsPath)));
         const register = (name: string, handler: (...args: any[]) => any) => context.subscriptions.push(vscode.commands.registerCommand('fpgaedu.hdl.' + name, async (...args: any[]) => {
             try { return await handler(...args); } catch (error) { await vscode.window.showErrorMessage(String(error)); }
@@ -130,6 +130,7 @@ export class HdlWorkbench implements vscode.Disposable {
         register('program', async () => { await this.ensureProject(); await this.action('program', undefined, { mode: 'ram' }); });
         register('programFlash', async () => { await this.ensureProject(); await this.action('program', undefined, { mode: 'flash' }); });
         register('verifyTools', () => this.action('tools'));
+        register('installTools', () => this.installTools());
         register('detect', async () => { await this.ensureProject(); await this.action('detect'); });
         register('toggleAutoAnalyze', () => this.toggleAutoAnalyze());
         register('pinsSaved', (file: string) => this.documentSaved(file));
@@ -140,6 +141,9 @@ export class HdlWorkbench implements vscode.Disposable {
         register('constraints', () => this.openConstraints());
         register('exportImage', async () => { const view = [...this.panels].find(([, panel]) => panel === this.panel)?.[0]; if (view && ['schematic', 'fsm', 'waves'].includes(view)) { await this.chooseImageFormat(view); } });
         if (typeof vscode.window.createTreeView === 'function') { this.explorer = new HdlExplorer(context, () => this.explorerSnapshot()); context.subscriptions.push(this.explorer); }
+        // Checking the tools only looks for files; deferred so activation stays fast.
+        const toolCheck = setTimeout(() => { try { this.updateToolStatus(); } catch { /* reported when used */ } }, 1500);
+        context.subscriptions.push({ dispose: () => clearTimeout(toolCheck) });
         context.subscriptions.push(vscode.commands.registerCommand('fpgaedu.hdl.ports', (constraints?: string) => {
             if (!this.projectPath) { return undefined; }
             const project = loadProject(this.projectPath);
@@ -177,7 +181,7 @@ export class HdlWorkbench implements vscode.Disposable {
     private explorerSnapshot(): ExplorerSnapshot {
         let project: HdlProject | undefined; try { if (this.projectPath) { project = loadProject(this.projectPath); } } catch { /* The project row reports invalid configuration. */ }
         const settings = this.searchTools();
-        return { project, analysis: this.cached.get('rtlStatus')?.stale ? undefined : this.analysis, testbench: this.chosenTestbench, interactive: this.interactive?.target, waves: [...this.waveFiles.keys()], simulationUi: this.simulationUi || { ...this.simulationConfig(), path: this.projectPath || '', prepared: false, selected: '', watches: [], signals: [] }, tools: settings };
+        return { project, analysis: this.cached.get('rtlStatus')?.stale ? undefined : this.analysis, testbench: this.chosenTestbench, interactive: this.interactive?.target, waves: [...this.waveFiles.keys()], simulationUi: this.simulationUi || { ...this.simulationConfig(), path: this.projectPath || '', prepared: false, selected: '', watches: [], signals: [] }, tools: { ...settings, status: this.toolChecklist().map(tool => ({ key: tool.key, executable: tool.executable, purpose: tool.purpose, found: tool.found })) } };
     }
 
     public async open(file?: string): Promise<void> {
@@ -842,6 +846,102 @@ export class HdlWorkbench implements vscode.Disposable {
         } finally { this.choosingProject = false; }
     }
 
+    /**
+     * Tool locations for running them. On Windows, a tool found through PATH or the common folders is passed as an
+     * absolute path, so environmentFor can put its own DLL folder first (OSS CAD Suite next to MSYS2).
+     */
+    private runTools(): {mode:'path'|'bin';bin:string;overrides:Record<string,string>} {
+        const tools = this.searchTools();
+        if (process.platform !== 'win32' || tools.bin) { return tools; }
+        const overrides = { ...tools.overrides };
+        for (const tool of this.toolChecklist()) {
+            if (tool.key && !overrides[tool.key]?.trim() && tool.found) { overrides[tool.key] = tool.found; }
+        }
+        return { ...tools, overrides };
+    }
+
+    private installing = false;
+
+    /**
+     * Installs what is missing with the installer shipped in the extension (scripts/), as a VS Code task: it runs in a
+     * terminal where sudo or Windows can ask for confirmation, and its end is known, so the tools are checked again.
+     */
+    public async installTools(): Promise<void> {
+        if (this.installing) { void vscode.window.showInformationMessage('La instalación ya está en marcha: mira la terminal «Instalar herramientas HDL».'); return; }
+        forgetToolDirectories();
+        const missing = this.toolChecklist().filter(tool => !tool.found);
+        if (!missing.length) {
+            void vscode.window.showInformationMessage('Las siete herramientas ya están instaladas.', 'Verificar versiones').then(pick => { if (pick) { void this.action('tools'); } });
+            return;
+        }
+        const names = missing.map(tool => tool.executable).join(', ');
+        const scripts = path.join(this.context.extensionPath, 'scripts');
+        let execution: vscode.ProcessExecution, detail: string;
+        if (process.platform === 'win32') {
+            execution = new vscode.ProcessExecution('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(scripts, 'install-tools.ps1'), '-NoSettings'], { cwd: scripts });
+            detail = 'Se instalará MSYS2 (si falta) con sus paquetes de Yosys, GHDL, Icarus, Apicula y openFPGALoader, y nextpnr para Gowin desde OSS CAD Suite (≈ 600 MB). Windows puede pedir confirmación.';
+        } else if (process.platform === 'linux') {
+            execution = new vscode.ProcessExecution('bash', [path.join(scripts, 'install-tools.sh'), '--yes'], { cwd: scripts });
+            detail = 'Se instalará OSS CAD Suite en ~/oss-cad-suite (≈ 500 MB, con todas las herramientas) y una regla USB para programar la placa sin sudo: la terminal pedirá tu contraseña.';
+        } else {
+            void vscode.window.showWarningMessage('La instalación automática está disponible en Windows y Linux. En macOS instala OSS CAD Suite y configura su carpeta bin en Herramientas.', 'Abrir OSS CAD Suite')
+                .then(pick => { if (pick) { void vscode.env.openExternal(vscode.Uri.parse('https://github.com/YosysHQ/oss-cad-suite-build/releases/latest')); } });
+            return;
+        }
+        const ok = await vscode.window.showWarningMessage(`Faltan: ${names}.`, { modal: true, detail }, 'Instalar');
+        if (ok !== 'Instalar') { return; }
+        const task = new vscode.Task({ type: 'fpgaedu-install' }, vscode.TaskScope.Global, 'Instalar herramientas HDL', 'FPGAeduDesign', execution);
+        task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, focus: true, panel: vscode.TaskPanelKind.Dedicated, clear: true };
+        this.installing = true;
+        this.showOperation('$(sync~spin) Instalando herramientas HDL');
+        try {
+            const running = await vscode.tasks.executeTask(task);
+            const code = await new Promise<number | undefined>(resolve => {
+                const listener = vscode.tasks.onDidEndTaskProcess(event => { if (event.execution === running) { listener.dispose(); resolve(event.exitCode); } });
+            });
+            forgetToolDirectories();
+            const still = this.toolChecklist().filter(tool => !tool.found);
+            this.explorer?.refresh(); this.updateToolStatus();
+            if (!still.length) {
+                this.showOperation('$(check) Herramientas instaladas', true);
+                void vscode.window.showInformationMessage('Herramientas instaladas: las siete responden.' + (process.platform === 'win32' ? ' Para programar por USB, instala una vez el driver WinUSB con Zadig (detalle en la terminal).' : ''), 'Verificar versiones').then(pick => { if (pick) { void this.action('tools'); } });
+            } else {
+                this.showOperation('$(error) Faltan herramientas', true);
+                void vscode.window.showErrorMessage(`La instalación terminó${code ? ' con errores (código ' + code + ')' : ''} y aún falta: ${still.map(tool => tool.executable).join(', ')}. Revisa la terminal «Instalar herramientas HDL».`, 'Configurar rutas').then(pick => { if (pick) { void this.configureTools(); } });
+            }
+        } finally { this.installing = false; }
+    }
+
+    private toolStatus?: vscode.StatusBarItem;
+    /** A status bar warning while a tool is missing; clicking it installs. Hidden when everything is in place. */
+    private updateToolStatus(): void {
+        if (typeof vscode.window.createStatusBarItem !== 'function') { return; }
+        const missing = this.toolChecklist().filter(tool => !tool.found);
+        if (!missing.length) { this.toolStatus?.hide(); return; }
+        if (!this.toolStatus) {
+            this.toolStatus = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 39);
+            this.toolStatus.command = 'fpgaedu.hdl.installTools';
+            this.context.subscriptions.push(this.toolStatus);
+        }
+        this.toolStatus.text = missing.length === 1 ? '$(warning) Falta 1 herramienta HDL' : `$(warning) Faltan ${missing.length} herramientas HDL`;
+        this.toolStatus.tooltip = 'Falta: ' + missing.map(tool => tool.executable + ' (' + tool.purpose + ')').join(', ') + '\nClic para instalarlas';
+        this.toolStatus.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
+        this.toolStatus.show();
+    }
+
+    /** The seven tools of the flow for the active board, with the file each one resolves to (or undefined). */
+    private toolChecklist(): (RequiredTool & { found?: string; version?: string[] })[] {
+        let board = 'tangnano9k';
+        try { if (this.projectPath) { board = loadProject(this.projectPath).board; } } catch { /* default board */ }
+        const build = requiredBuildTools(board, true).map(tool => tool.executable === 'nextpnr-himbaechel' && !this.resolveTool(tool.key, tool.executable).found && this.resolveTool(tool.key, 'nextpnr-gowin').found ? { ...tool, executable: 'nextpnr-gowin' } : tool);
+        return [
+            ...build.map(tool => ({ ...tool, version: tool.executable === 'yosys' ? ['-V'] : tool.executable === 'ghdl' ? ['--version'] : tool.executable.startsWith('nextpnr') ? ['--version'] : undefined })),
+            { key: 'iverilog', executable: 'iverilog', purpose: 'simulación Verilog', version: ['-V'] },
+            { key: 'vvp', executable: 'vvp', purpose: 'simulación Verilog', version: ['-V'] },
+            { key: 'openFPGALoader', executable: 'openFPGALoader', purpose: 'programar la placa', version: ['-V'] }
+        ].map(tool => ({ ...tool, found: this.resolveTool(tool.key, tool.executable).found }));
+    }
+
     private searchTools(): {mode:'path'|'bin';bin:string;overrides:Record<string,string>} {
         let local: HdlProject | undefined;try { if(this.projectPath) { local=loadProject(this.projectPath); } } catch { /* Tool settings remain available to repair a project. */ }
         const search=local?.toolchain,bin=search?(search.mode==='bin'?path.resolve(local!.basePath,search.bin):''):resolveToolchainBinPath(getSetting<string>('Toolchain.binPath',''),getSetting<string>('OssCadSuite.path',''))||'';
@@ -849,7 +949,7 @@ export class HdlWorkbench implements vscode.Disposable {
     }
 
     private tools(): Tools {
-        const {bin,overrides}=this.searchTools(),executable=(tool:string)=>overrides[tool]?.trim()||(bin?path.join(bin,tool):tool);
+        const {bin,overrides}=this.runTools(),executable=(tool:string)=>overrides[tool]?.trim()||(bin?path.join(bin,tool):tool);
         return {yosys:executable('yosys'),ghdl:executable('ghdl'),iverilog:executable('iverilog'),vvp:executable('vvp'),env:toolchainEnvironment(bin)};
     }
 
@@ -1040,7 +1140,7 @@ export class HdlWorkbench implements vscode.Disposable {
     }
 
     private loader(): { file: string; env: NodeJS.ProcessEnv } {
-        const {bin,overrides}=this.searchTools();
+        const {bin,overrides}=this.runTools();
         return {file:overrides.openFPGALoader?.trim()||(bin?path.join(bin,'openFPGALoader'):'openFPGALoader'),env:toolchainEnvironment(bin)};
     }
 
@@ -1075,19 +1175,11 @@ export class HdlWorkbench implements vscode.Disposable {
             const tools = this.tools();
             if (type === 'tools') {
                 forgetToolDirectories();
-                let board = 'tangnano9k';
-                try { if (this.projectPath) { board = loadProject(this.projectPath).board; } } catch { /* default board */ }
-                const build = requiredBuildTools(board, true).map(tool => tool.executable === 'nextpnr-himbaechel' && !this.resolveTool(tool.key, tool.executable).found && this.resolveTool(tool.key, 'nextpnr-gowin').found ? { ...tool, executable: 'nextpnr-gowin' } : tool);
-                const all: (RequiredTool & { version?: string[] })[] = [
-                    ...build.map(tool => ({ ...tool, version: tool.executable === 'yosys' ? ['-V'] : tool.executable === 'ghdl' ? ['--version'] : tool.executable.startsWith('nextpnr') ? ['--version'] : undefined })),
-                    { key: 'iverilog', executable: 'iverilog', purpose: 'simulación Verilog', version: ['-V'] },
-                    { key: 'vvp', executable: 'vvp', purpose: 'simulación Verilog', version: ['-V'] },
-                    { key: 'openFPGALoader', executable: 'openFPGALoader', purpose: 'programar la placa', version: ['-V'] }
-                ];
+                const all = this.toolChecklist();
                 const checks: string[] = [], missing: string[] = [];
                 const cwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || this.context.extensionPath;
                 for (const tool of all) {
-                    const { found } = this.resolveTool(tool.key, tool.executable);
+                    const found = tool.found;
                     if (!found) { missing.push(tool.executable); checks.push(`✗ ${tool.executable} (${tool.purpose}): no encontrado`); continue; }
                     let version = '';
                     if (tool.version) {
@@ -1099,9 +1191,9 @@ export class HdlWorkbench implements vscode.Disposable {
                 this.log(checks.join('\n'));
                 this.output.show(true);
                 void (missing.length
-                    ? vscode.window.showWarningMessage?.(`No se encontró: ${missing.join(', ')}. Instálalo con el script de instalación o configura su ruta.`, 'Configurar', 'Cómo instalarlas').then(pick => {
-                        if (pick === 'Configurar') { void this.configureTools(); }
-                        else if (pick) { void vscode.env.openExternal(vscode.Uri.parse('https://github.com/FPGAeduDesign/FPGAeduDesign_VSCode#instalar-las-herramientas')); }
+                    ? vscode.window.showWarningMessage?.(`No se encontró: ${missing.join(', ')}.`, 'Instalar ahora', 'Configurar rutas').then(pick => {
+                        if (pick === 'Instalar ahora') { void this.installTools(); }
+                        else if (pick) { void this.configureTools(); }
                     })
                     : vscode.window.showInformationMessage?.(`Las ${all.length} herramientas responden. Detalle en Output · FPGAeduDesign.`));
                 this.post({ type: 'notice', text: checks.join('\n') }); return;
@@ -1217,9 +1309,9 @@ export class HdlWorkbench implements vscode.Disposable {
             else if (hardware) {
                 this.output.show(true); this.showOperation((cancelled ? '$(circle-slash) ' : '$(error) ') + summary, true);
                 if (error instanceof MissingToolsError) {
-                    void vscode.window.showErrorMessage?.(error.message, 'Configurar herramientas', 'Cómo instalarlas').then(pick => {
-                        if (pick === 'Configurar herramientas') { void this.configureTools(); }
-                        else if (pick) { void vscode.env.openExternal(vscode.Uri.parse('https://github.com/FPGAeduDesign/FPGAeduDesign_VSCode#instalar-las-herramientas')); }
+                    void vscode.window.showErrorMessage?.(error.message, 'Instalar ahora', 'Configurar rutas').then(pick => {
+                        if (pick === 'Instalar ahora') { void this.installTools(); }
+                        else if (pick) { void this.configureTools(); }
                     });
                 }
             }
@@ -1265,7 +1357,7 @@ export class HdlWorkbench implements vscode.Disposable {
     }
 
     private async build(project: HdlProject): Promise<string[]> {
-        const {bin,overrides}=this.searchTools();
+        const {bin,overrides}=this.runTools();
         ToolchainStage.initialize(bin || '', { logToBoth: this.log, logToRaw: this.log, logToSummary: () => {}, writeToBoth: this.log }, overrides);
         let previous: ToolchainStage | undefined;
         const stages = getBuildStages(project);

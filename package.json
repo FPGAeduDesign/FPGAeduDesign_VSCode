@@ -80,7 +80,8 @@
     "onCommand:fpgaedu.hdl.layoutDesign",
     "onCommand:fpgaedu.hdl.layoutSimulation",
     "onCommand:fpgaedu.hdl.wavesWindow",
-    "onCommand:fpgaedu.hdl.verifyTools"
+    "onCommand:fpgaedu.hdl.verifyTools",
+    "onCommand:fpgaedu.hdl.installTools"
   ],
   "publisher": "fpgaedudesign",
   "main": "./out/extension.js",
@@ -438,6 +439,12 @@
         "title": "Verificar herramientas HDL",
         "category": "FPGAeduDesign",
         "icon": "$(check-all)"
+      },
+      {
+        "command": "fpgaedu.hdl.installTools",
+        "title": "Instalar herramientas HDL que faltan",
+        "category": "FPGAeduDesign",
+        "icon": "$(cloud-download)"
       }
     ],
     "configuration": [
@@ -684,6 +691,16 @@
           "command": "fpgaedu.hdl.wavesWindow",
           "when": "view == fpgaedu.simulation",
           "group": "navigation@10"
+        },
+        {
+          "command": "fpgaedu.hdl.verifyTools",
+          "when": "view == fpgaedu.tools",
+          "group": "navigation@0"
+        },
+        {
+          "command": "fpgaedu.hdl.installTools",
+          "when": "view == fpgaedu.tools",
+          "group": "navigation@2"
         }
       ],
       "view/item/context": [

@@ -5,8 +5,9 @@ FPGAeduDesign HDL Workbench · instalación de herramientas en Windows (MSYS2 UC
   opciones: -Msys C:\msys64 (carpeta de MSYS2) · -NoSettings (no tocar la configuración de VS Code)
 
 1. Instala MSYS2 con winget si no existe.
-2. Instala yosys, ghdl, iverilog, nextpnr, Apicula (gowin_pack) y openFPGALoader en UCRT64.
-3. Configura fpgaedudesign.Toolchain.binPath = <MSYS2>\ucrt64\bin en VS Code.
+2. Instala yosys, ghdl, iverilog, Apicula (gowin_pack) y openFPGALoader en UCRT64.
+3. nextpnr de MSYS2 no trae Gowin: si falta nextpnr-himbaechel, lo toma de OSS CAD Suite (%USERPROFILE%\oss-cad-suite).
+4. Configura fpgaedudesign.Toolchain.binPath (y, si hizo falta, Build.overrideNextpnrPath) en VS Code.
 #>
 param([string]$Msys = 'C:\msys64', [switch]$NoSettings)
 $ErrorActionPreference = 'Stop'
@@ -35,6 +36,28 @@ $script = (Resolve-Path (Join-Path $PSScriptRoot 'install-tools-msys2.sh')).Path
 $code = Msys "bash `"`$(cygpath -u '$script')`""
 
 $bin = Join-Path $Msys 'ucrt64\bin'
+$nextpnr = Join-Path $bin 'nextpnr-himbaechel.exe'
+if (-not (Test-Path $nextpnr)) {
+    $oss = Join-Path $env:USERPROFILE 'oss-cad-suite'
+    $nextpnr = Join-Path $oss 'bin\nextpnr-himbaechel.exe'
+    if (-not (Test-Path $nextpnr)) {
+        Say 'nextpnr de MSYS2 no soporta Gowin: descargando OSS CAD Suite para Windows (≈ 600 MB)'
+        $release = Invoke-RestMethod 'https://api.github.com/repos/YosysHQ/oss-cad-suite-build/releases/latest' -Headers @{ 'User-Agent' = 'fpgaedudesign-installer' }
+        $asset = $release.assets | Where-Object { $_.name -match '^oss-cad-suite-windows-x64-\d+\.exe$' } | Select-Object -First 1
+        if (-not $asset) { throw 'No se encontró OSS CAD Suite para Windows en la última versión.' }
+        $exe = Join-Path $env:TEMP $asset.name
+        $ProgressPreference = 'SilentlyContinue'
+        Invoke-WebRequest $asset.browser_download_url -OutFile $exe
+        Say "Descomprimiendo en $oss"
+        Start-Process -FilePath $exe -ArgumentList '-y', "-o$($env:USERPROFILE)" -Wait -NoNewWindow
+        Remove-Item $exe -Force
+    }
+    if (Test-Path $nextpnr) { Write-Host "  ✓ nextpnr-himbaechel  $nextpnr" -ForegroundColor Green }
+    else { Write-Host '  ✗ nextpnr-himbaechel  no se pudo instalar' -ForegroundColor Red }
+}
+$missing = @(@('yosys', 'ghdl', 'iverilog', 'vvp', 'gowin_pack', 'openFPGALoader') | Where-Object { -not (Test-Path (Join-Path $bin "$_.exe")) })
+if (-not (Test-Path $nextpnr)) { $missing += 'nextpnr-himbaechel' }
+$code = if ($missing) { Write-Host "  ✗ Faltan: $($missing -join ', ')" -ForegroundColor Red; 1 } else { 0 }
 if (-not $NoSettings) {
     $settings = Join-Path $env:APPDATA 'Code\User\settings.json'
     if (Test-Path $settings) {
@@ -42,6 +65,7 @@ if (-not $NoSettings) {
         if ($text -notmatch 'fpgaedudesign\.Toolchain\.binPath') {
             Copy-Item $settings "$settings.bak" -Force
             $line = '    "fpgaedudesign.Toolchain.binPath": "' + ($bin -replace '\\', '/') + '",'
+            if ($nextpnr -notlike "$bin*") { $line += "`n" + '    "fpgaedudesign.Build.overrideNextpnrPath": "' + ($nextpnr -replace '\\', '/') + '",' }
             $updated = ([regex]'\{').Replace($text, ("{`n" + $line), 1)
             if ($text.Trim() -match '^\{' -and $updated -ne $text) {
                 Set-Content $settings $updated -Encoding UTF8

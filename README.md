@@ -44,7 +44,7 @@ Los scripts de `scripts/` instalan todo lo anterior en un equipo sin nada previo
 | Linux, cualquier distribución | `bash scripts/install-tools.sh` |
 | Linux con paquetes de la distribución (Debian/Ubuntu/Mint, Arch, Fedora) | `bash scripts/install-tools.sh --system` |
 
-- **Windows** instala MSYS2 con winget si falta, los paquetes UCRT64 (Yosys, GHDL, Icarus, nextpnr, Apicula, openFPGALoader) y fija `fpgaedudesign.Toolchain.binPath`. Para programar por USB hace falta, una sola vez, el driver WinUSB con [Zadig](https://zadig.akeo.ie); el script explica los pasos.
+- **Windows** instala MSYS2 con winget si falta, los paquetes UCRT64 (Yosys, GHDL, Icarus, Apicula, openFPGALoader) y fija `fpgaedudesign.Toolchain.binPath`. El nextpnr de MSYS2 (0.7) no soporta Gowin, así que `nextpnr-himbaechel` se toma de OSS CAD Suite en `%USERPROFILE%\oss-cad-suite` y se configura su ruta. Para programar por USB hace falta, una sola vez, el driver WinUSB con [Zadig](https://zadig.akeo.ie); el script explica los pasos.
 - **Linux** instala por defecto [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) en `~/oss-cad-suite`, con todas las herramientas al día. `--system` usa los paquetes de la distribución cuando existen y Apicula en un entorno de Python. En ambos casos añade una regla udev para programar sin `sudo`.
 
 Después, en VS Code, ejecuta **Verificar herramientas HDL**: comprueba las siete herramientas, muestra su versión y de dónde las toma.

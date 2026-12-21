@@ -63,8 +63,8 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          $env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"; $fail = 0
+          $env:PATH = "C:\msys64\ucrt64\bin;$env:USERPROFILE\oss-cad-suite\bin;$env:PATH"; $fail = 0
           foreach ($t in 'yosys','ghdl','iverilog','nextpnr-himbaechel','gowin_pack','openFPGALoader') {
-            if (Get-Command $t -ErrorAction SilentlyContinue) { Write-Output "::notice title=Windows::✓ $t" } else { Write-Output "::error title=Windows::✗ $t"; $fail = 1 }
+            $c = Get-Command $t -ErrorAction SilentlyContinue; if ($c) { $v = (& $c.Source --version 2>&1 | Select-Object -First 1); Write-Output "::notice title=Windows::✓ $t · $($c.Source) · $v" } else { Write-Output "::error title=Windows::✗ $t"; $fail = 1 }
           }
           exit $fail

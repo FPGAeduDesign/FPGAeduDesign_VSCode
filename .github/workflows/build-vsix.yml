@@ -55,10 +55,32 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  test-windows:
+    name: Unit tests on Windows
+    runs-on: windows-2022
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Compile and run unit tests
+        run: npm run test:ci
+
   release:
     name: Attach installers to a tagged release
     if: (github.event_name == 'push' || github.event_name == 'release') && startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, test-windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

@@ -529,7 +529,7 @@
             this.updateBitControls();
             this.driver.changed?.();
             $('cursor').disabled = !this.end() || !activeCursor; $('wavePan').disabled = !this.end()||this.view.zoom<=1;
-            $('panLeft').disabled = $('wavePan').disabled; $('panRight').disabled = $('wavePan').disabled; $('waveFormat').textContent = this.view.format ? 'Resultado: ' + this.view.format : this.projectData?.language === 'vhdl' ? 'Resultado: GHW' : 'Resultado: VCD';
+            $('panLeft').disabled = $('wavePan').disabled; $('panRight').disabled = $('wavePan').disabled; const panStrip = $('wavePan').closest('.pan-strip'); if (panStrip) { panStrip.hidden = $('wavePan').disabled; } $('waveFormat').textContent = this.view.format ? 'Resultado: ' + this.view.format : this.projectData?.language === 'vhdl' ? 'Resultado: GHW' : 'Resultado: VCD';
         }
         render() {
             const currentClock = this.view.clockName||$('clock').value; $('clock').replaceChildren(); for (const s of this.signals().filter(s => s.width === 1)) el('option', leafOf(s), $('clock')).value = s.name;

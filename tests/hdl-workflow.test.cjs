@@ -210,6 +210,7 @@ test('a low Waves pane starts with one toolbar row; Depuración expands it and t
     const x = setup(), { w, d } = x;
     try {
         assert.ok(d.querySelector('.wave-main-bar #resultContext'), 'context lives inside the main bar');
+        assert.ok(d.querySelector('.wave-main-bar .measure-strip #cursorA'), 'cursor chips live inside the main bar');
         assert.ok(d.querySelector('.wave-debug-only #edgeNavigation') || d.querySelector('.result-toolbar #edgeNavigation'), 'edges share the debug row');
         w.innerWidth = 900; w.innerHeight = 260;
         w.dispatchEvent(new w.Event('resize'));
@@ -217,6 +218,10 @@ test('a low Waves pane starts with one toolbar row; Depuración expands it and t
         assert.equal(d.querySelector('#waveDebug').hidden, false);
         d.querySelector('#waveDebug').click();
         assert.equal(d.querySelector('#waves').classList.contains('wave-simple'), false);
+        x.send({ type: 'simulation', mode: 'testbench', trace: { timescale: '1 ns', end: 40, signals: [{ name: 'tb.clk', width: 1, changes: [[0,'0'],[10,'1']] }] } });
+        assert.equal(d.querySelector('.pan-strip').hidden, true, 'nothing to pan at 100 %');
+        d.querySelector('#waveZoomIn').click();
+        assert.equal(d.querySelector('.pan-strip').hidden, false, 'zooming in shows the pan strip');
         w.innerHeight = 700;
         w.dispatchEvent(new w.Event('resize'));
         assert.equal(d.querySelector('#waves').classList.contains('wave-simple'), false);

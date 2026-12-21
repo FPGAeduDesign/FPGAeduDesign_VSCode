@@ -51,7 +51,8 @@
             const measured = root.querySelector('.measure-strip');
             const readout = root.querySelector('.wave-context');
             readout.classList.add('result-readout', 'wave-debug-only');
-            wrap.append(measured, readout);
+            bar.insertBefore(measured, scale);
+            wrap.append(readout);
             wrap.after(root.querySelector('.pan-strip'));
             for (const item of [$('waveOverview'), root.querySelector('.trace-selection')]) {
                 item?.classList.add('wave-debug-only');

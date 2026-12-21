@@ -1,4 +1,4 @@
-# Sin publicar
+# v0.15.2 · El HDL abierto desde RTL/FSM ya no queda tapado · 2026-12-21
 
 - Al hacer clic en un bloque del RTL o en un estado de la FSM, el HDL ya no se abre debajo de la vista y desaparece: se abre en el grupo del código o, si la vista está sola, a su lado.
 

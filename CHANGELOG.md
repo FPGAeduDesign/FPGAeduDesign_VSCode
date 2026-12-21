@@ -1,4 +1,4 @@
-# Sin publicar
+# v0.16.1 · Simular sin fallos, clics precisos en el RTL y seguir señales entre niveles · 2026-12-21
 
 - **Simular ya no falla** si VS Code aún no registró la pestaña Ondas del panel (por ejemplo, tras actualizar sin recargar la ventana: `command 'fpgaedu.waves.focus' not found`). Las ondas se abren en el editor y un aviso ofrece recargar.
 - **RTL, clic en un componente**: cada celda dice qué es y qué genera («Comparador ≥», «MUX → phase», «Registro → count»); todos los tipos de Yosys traducidos. Un registro lleva a donde se asigna su señal (`count <= …`), no a `rising_edge`.

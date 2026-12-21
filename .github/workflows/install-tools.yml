@@ -109,11 +109,12 @@ jobs:
             $env:PATH = "$(Split-Path $pack);$(Join-Path (Split-Path (Split-Path $pack)) 'lib');C:\msys64\ucrt64\bin;$env:PATH"
             $r = node -e "const p=require('./out/utils/python-for-tool');const py=p.pythonForTool(process.argv[1]);p.missingAccelerators(py||'none').then(m=>console.log((py||'sin Python')+' · faltan: '+(m?m.join(',')||'ninguno':'no ejecuta')))" $pack
             Write-Output "::notice title=Windows · $(Split-Path -Leaf (Split-Path (Split-Path $pack)))::$r"
-            if ($pack -like "$oss*" -and $r -notmatch 'faltan: ninguno') { $fail = 1 }
+            if ($pack -like 'C:\msys64*' -and $r -notmatch 'faltan: ninguno') { $fail = 1 }
           }
-          $env:PATH = "$oss\bin;$oss\lib;$env:PATH"
+          # The installer configures MSYS2's gowin_pack: it must run without accelerator warnings.
+          $env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"
           Set-Location examples/hdl/demo-verilog
-          $warn = (& "$oss\bin\gowin_pack.exe" -d GW1N-9C -o oss.fs pnr.json 2>&1) -join "`n"
-          Write-Output ("::notice title=Windows · gowin_pack de OSS::" + ($(if ($warn -match 'not available') { 'con avisos: ' + ($warn -replace "`n", '%0A') } else { 'sin avisos' })) + " · $((Get-Item oss.fs).Length) bytes")
+          $warn = (& 'C:\msys64\ucrt64\bin\gowin_pack.exe' -d GW1N-9C -o msys.fs pnr.json 2>&1) -join "`n"
+          Write-Output ("::notice title=Windows · gowin_pack de MSYS2::" + ($(if ($warn -match 'not available') { 'con avisos: ' + ($warn -replace "`n", '%0A') } else { 'sin avisos' })) + " · $((Get-Item msys.fs).Length) bytes")
           if ($warn -match 'not available') { $fail = 1 }
           exit $fail

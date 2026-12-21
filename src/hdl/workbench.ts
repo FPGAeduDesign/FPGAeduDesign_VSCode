@@ -956,7 +956,16 @@ export class HdlWorkbench implements vscode.Disposable {
         const missing = this.toolChecklist().filter(tool => !tool.found);
         if (!missing.length) {
             const accelerators = await this.apiculaAccelerators();
-            if (accelerators?.missing.length) { await this.installAccelerators(accelerators.python, accelerators.missing); return; }
+            if (accelerators?.missing.length) {
+                const pack = this.toolChecklist().find(tool => tool.key === 'gowinPack')?.found || '';
+                const alternative = process.platform === 'win32' ? await this.acceleratedGowinPack(pack) : undefined;
+                if (alternative) { await this.useGowinPack(alternative, accelerators.missing); return; }
+                if (process.platform === 'win32' && /oss-cad-suite/i.test(pack)) {
+                    void vscode.window.showWarningMessage(`Al gowin_pack de OSS CAD Suite le faltan aceleradores (${accelerators.missing.join(', ')}) y en Windows su Python no puede instalarlos. Funciona igual, pero más lento. El gowin_pack de MSYS2 los trae: instala MSYS2 con scripts/install-tools.ps1 y configura su carpeta en Herramientas.`, 'Configurar rutas').then(pick => { if (pick) { void this.configureTools(); } });
+                    return;
+                }
+                await this.installAccelerators(accelerators.python, accelerators.missing); return;
+            }
             void vscode.window.showInformationMessage('Las siete herramientas ya están instaladas.', 'Verificar versiones').then(pick => { if (pick) { void this.action('tools'); } });
             return;
         }
@@ -1005,6 +1014,26 @@ export class HdlWorkbench implements vscode.Disposable {
         if (!python) { return undefined; }
         const missing = await missingAccelerators(python, environmentFor(python, toolchainEnvironment(this.runTools().bin)));
         return missing ? { python, missing } : undefined;
+    }
+
+    /** Windows: another installed gowin_pack whose Python already has every accelerator (MSYS2 ships them). */
+    private async acceleratedGowinPack(current: string): Promise<string | undefined> {
+        for (const directory of ['C:\\msys64\\ucrt64\\bin', 'C:\\msys64\\mingw64\\bin']) {
+            const candidate = path.join(directory, 'gowin_pack.exe');
+            if (candidate.toLowerCase() === current.toLowerCase() || !fs.existsSync(candidate)) { continue; }
+            const python = pythonForTool(candidate);
+            const missing = python ? await missingAccelerators(python, environmentFor(python, process.env)) : undefined;
+            if (missing && !missing.length) { return candidate; }
+        }
+        return undefined;
+    }
+
+    private async useGowinPack(candidate: string, missing: string[]): Promise<void> {
+        const ok = await vscode.window.showInformationMessage(`A tu gowin_pack le faltan aceleradores opcionales (${missing.join(', ')}). El de MSYS2 los tiene.`,
+            { modal: true, detail: `Se usará para generar el bitstream:\n${candidate}\n(ajuste fpgaedudesign.Build.overrideGowinPackPath)` }, 'Usar el de MSYS2');
+        if (ok !== 'Usar el de MSYS2') { return; }
+        await updateSetting('Build.overrideGowinPackPath', candidate, vscode.ConfigurationTarget.Global);
+        void vscode.window.showInformationMessage('Listo: el bitstream se generará con el gowin_pack de MSYS2, con aceleradores.');
     }
 
     /** pip install of the accelerators into gowin_pack's own interpreter, as a task the student can watch. */

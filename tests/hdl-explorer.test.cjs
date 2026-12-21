@@ -188,7 +188,7 @@ test('the elaborated hierarchy keeps separate instance IDs, nested FSMs and sour
         assert.equal(instances[0].unit, 'controller');
         assert.equal(instances[0].context, 'fpgaedu.unit');
         assert.equal(instances[0].command.arguments[1].module, 'controller_2');
-        assert.equal(instances[0].command.arguments[1].representation, 'logic');
+        assert.equal(instances[0].command.arguments[1].representation, 'interface', 'a submodule opens as its box first');
         const leftMachine = tree.getChildren(instances[0])[0], rightMachine = tree.getChildren(instances[1])[0];
         assert.equal(leftMachine.description, '3 estados');
         assert.notEqual(leftMachine.id, rightMachine.id);
@@ -500,3 +500,20 @@ await x.wb.revealSource(location);assert.equal(columns.at(-1),2,'code lives in g
 x.wb.panel={viewColumn:2,reveal(){revealed++}};fake.window.tabGroups={all:[{viewColumn:1,tabs:[{input:{uri:uri(source)}}]},{viewColumn:2,tabs:[{input:{viewType:'x'}}]}]};
 await x.wb.revealSource(location);assert.equal(columns.at(-1),1,'usual layout: code on the left');assert.equal(revealed,3);
 }finally{fake.window.showTextDocument=saved;delete fake.window.tabGroups;x.close()}});
+
+test('navigating into a parameterized submodule shows its box first and the source name, never the synthesis alias',()=>{
+    const x=ui('schematic');
+    try {
+        const paramod="$paramod\\sweep_fsm\\N=s32'00000000000000000000000000000110";
+        x.send({type:'project',project});
+        x.send({type:'analysis',result:{top:'led_sweep_top',modules:[{name:'led_sweep_top',label:'led_sweep_top',gateView:false},{name:paramod,label:'sweep_fsm',gateView:false},{name:'led_pattern_6_bf8b4530d8d246dd74ac53a13471bba17941dff7',label:'led_pattern',gateView:false}],fsms:[]}});
+        const svg=cell=>`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><g id="cell_${cell}"><rect width="50" height="50"/></g></svg>`;
+        x.send({type:'schematic',module:'led_sweep_top',view:'logic',svg:svg('u_fsm'),cells:[{name:'u_fsm',label:'u_fsm · sweep_fsm',entity:'sweep_fsm',childModule:paramod,kind:'instance'}]});
+        x.d.querySelector('[data-cell="u_fsm"]').dispatchEvent(new x.w.MouseEvent('dblclick',{bubbles:true}));
+        const request=x.messages.filter(m=>m.type==='module').at(-1);
+        assert.equal(request.module,paramod); assert.equal(request.view,'interface','entering an instance opens its box');
+        x.send({type:'schematic',module:'led_pattern_6_bf8b4530d8d246dd74ac53a13471bba17941dff7',view:'interface',svg:svg('__fpgaedu_interface__'),cells:[]});
+        const path=[...x.d.querySelectorAll('#hierarchyPath button')].map(button=>button.textContent).join(' / ');
+        assert.equal(path,'led_pattern'); assert.doesNotMatch(x.d.querySelector('#hierarchyPath').innerHTML,/bf8b|paramod|_6\b/);
+    } finally {x.dom.window.close();}
+});

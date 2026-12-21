@@ -127,7 +127,9 @@
         if (!dedicated || dedicated === 'fsm') { showFsm(oldFsmScale, true); }
         enable();
     }
-    $('modules').addEventListener('change',()=>{hierarchy=[{module:$('modules').value,label:$('modules').value,view:'interface'}];requestRtl($('modules').value,'interface');});
+    // Synthesis renames specialized modules (GHDL: sweep_fsm_6, Yosys: $paramod\\sweep_fsm\\N=…): show the source name.
+    function moduleLabel(module){return analysis?.modules?.find(item=>item.name===module)?.label||String(module||'').replace(/^\$paramod\$?[0-9a-f]*\\/,'').replace(/\\.*$/,'');}
+    $('modules').addEventListener('change',()=>{hierarchy=[{module:$('modules').value,label:moduleLabel($('modules').value),view:'interface'}];requestRtl($('modules').value,'interface');});
     function requestRtl(module,view){if(!analysis&&view==='interface'&&project?.interfacePreview?.module===module){showSvg(project.interfacePreview.svg,project.interfacePreview);return;}send('module',{module,view});}
     $('rtlView').onchange=()=>{const view=$('rtlView').value;if(hierarchy.length)hierarchy.at(-1).view=view;requestRtl(currentModule||project?.top,view);};
     $('backToRtl').onclick=()=>tab('schematic');
@@ -156,8 +158,8 @@
             const caption = cell.label || cell.name;
             svgNode('title', {}, caption, group);
             group.setAttribute('role','button'); group.setAttribute('aria-label',caption); group.setAttribute('tabindex','0'); } });
-        if(!hierarchy.length || hierarchy.at(-1).module !== currentModule) hierarchy=[{module:currentModule,label:currentModule,view:currentView}];
-        $('hierarchyPath').replaceChildren(); hierarchy.forEach((item,index) => { const button=node('button',item.label,$('hierarchyPath'));button.title=item.module;button.addEventListener('click',()=>{hierarchy=hierarchy.slice(0,index+1);requestRtl(item.module,item.view||'logic');}); });
+        if(!hierarchy.length || hierarchy.at(-1).module !== currentModule) hierarchy=[{module:currentModule,label:moduleLabel(currentModule),view:currentView}];
+        $('hierarchyPath').replaceChildren(); hierarchy.forEach((item,index) => { const button=node('button',item.label,$('hierarchyPath'));button.title=item.label;button.addEventListener('click',()=>{hierarchy=hierarchy.slice(0,index+1);requestRtl(item.module,item.view||'logic');}); });
         selectCell(''); enable();
         if (metadata.preserveView && !rtlAutoFit) { scroller.scrollLeft = scroll.left; scroller.scrollTop = scroll.top; }
         else { rtlAutoFit = true; frame(fitSchematic); }
@@ -237,7 +239,8 @@
         const cell=cells.find(item=>item.name===selectedCell);if(!cell)return;
         if(Number.isInteger(cell.fsmIndex)&&analysis?.fsms[cell.fsmIndex]){if(dedicated){send('openView',{view:'fsm',machine:cell.fsmIndex});return;}$('machines').value=cell.fsmIndex;showFsm();tab('fsm');return;}
         if(cell.definitionOnly){if(cell.canAnalyze)send('analyze',{openLogic:true});else notice('Esta caja contiene la declaración de puertos. Define su arquitectura para abrir la circuitería.');return;}
-        if(!cell.childModule)return;hierarchy.push({module:cell.childModule,label:currentView==='interface'?'Arquitectura':cell.entity?cell.name+' · '+cell.entity:cell.name,view:'logic'});requestRtl(cell.childModule,'logic');
+        // Entering an instance shows its box (interface) first; from the box, "Abrir arquitectura" shows the circuit.
+        if(!cell.childModule)return;const next=currentView==='interface'?'logic':'interface';hierarchy.push({module:cell.childModule,label:currentView==='interface'?'Arquitectura':cell.entity?cell.name+' · '+cell.entity:cell.name,view:next});requestRtl(cell.childModule,next);
     }
     $('enterModule').addEventListener('click',enterModule);
     $('diagram').addEventListener('dblclick',event=>{const group=event.target.closest('[data-cell]');if(group){selectedCell=group.dataset.cell;enterModule();}});

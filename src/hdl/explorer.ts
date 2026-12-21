@@ -207,7 +207,7 @@ export class HdlExplorer implements vscode.Disposable {
                 id, label:unit?.name || compiled.get(module)?.label || module,
                 description:root ? 'Top' : instance, icon:root ? 'circuit-board' : 'symbol-class',
                 context:unit ? 'fpgaedu.unit' : undefined, unit:unit?.name, projectPath:project.projectPath, expanded:root,
-                command:{ command:'fpgaedu.hdl.view', title:'', arguments:['schematic', { module, representation:compiled.has(module) ? 'logic' : 'interface' }] }
+                command:{ command:'fpgaedu.hdl.view', title:'', arguments:['schematic', { module, representation:root && compiled.has(module) ? 'logic' : 'interface' }] }
             };
             if (cycle) { return node; }
             const branch = new Set(ancestors).add(module);

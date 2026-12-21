@@ -1,3 +1,8 @@
+# Sin publicar
+
+- Al navegar por los submódulos (árbol de Diseño, lista de módulos o doble clic en una instancia) se abre primero su **caja** (interfaz); *Abrir arquitectura* muestra el circuito. El Top sigue abriéndose en su circuito.
+- La ruta del RTL muestra el nombre del código (`sweep_fsm`, `led_pattern`) en vez del nombre interno de la síntesis (`sweep_fsm_6`, `led_pattern_6_bf8b…` en VHDL, `$paramod\…` en Verilog).
+
 # v0.15.2 · El HDL abierto desde RTL/FSM ya no queda tapado · 2026-12-21
 
 - Al hacer clic en un bloque del RTL o en un estado de la FSM, el HDL ya no se abre debajo de la vista y desaparece: se abre en el grupo del código o, si la vista está sola, a su lado.

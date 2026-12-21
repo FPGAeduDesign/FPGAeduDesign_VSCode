@@ -147,7 +147,7 @@
         svg.style.width = `${svgWidth * Number($('zoom').value) / 100}px`; svg.style.height = 'auto';
         const scroller = $('diagram'), scroll = { left: scroller.scrollLeft, top: scroller.scrollTop };
         scroller.replaceChildren(document.importNode(svg, true));
-        cells = metadata.cells || []; currentModule = metadata.module || $('modules').value;currentView=metadata.view||'logic';$('rtlView').value=currentView;$('schematicHint').hidden=true;
+        cells = metadata.cells || []; links = metadata.links || { instances:{}, ports:{} }; currentModule = metadata.module || $('modules').value;currentView=metadata.view||'logic';$('rtlView').value=currentView;$('schematicHint').hidden=true;
         if ([...$('modules').options].some(option => option.value === currentModule)) $('modules').value = currentModule;
         const names = new Set(cells.map(cell => cell.name));
         $('diagram').querySelectorAll('g[id]').forEach(group=>{const name=group.id.slice(5),kind=group.dataset.kind,type=group.getAttribute('s:type');if(group.id.startsWith('cell_')&&!names.has(name)&&(kind==='constant'||type==='split'||type==='join'))cells.push({name,type:kind==='constant'?'Constante':'Conexión de bus',label:kind==='constant'?'Constante · '+(group.querySelector('text')?.textContent||name):'Conexión de bus',ports:[],source:false,sourceKind:'related',sourceFallback:true});});
@@ -163,6 +163,7 @@
         selectCell(''); enable();
         if (metadata.preserveView && !rtlAutoFit) { scroller.scrollLeft = scroll.left; scroller.scrollTop = scroll.top; }
         else { rtlAutoFit = true; frame(fitSchematic); }
+        applyPendingFollow();
     }
     function zoom(value,manual=true) { if(manual)rtlAutoFit=false;value = Math.max(1, Math.min(1600, Math.round(value))); $('zoom').value = value; $('zoomValue').textContent = value + ' %'; const svg = $('diagram').querySelector('svg'); if (svg) svg.style.width = `${svgWidth * value / 100}px`; }
     $('zoom').addEventListener('input', () => zoom(Number($('zoom').value)));
@@ -182,6 +183,41 @@
         if (cell && (!analysisState?.stale || currentView === 'interface') && (cell.source || cell.sourceFallback)) send('source', { module: currentModule, cell: selectedCell,...(currentView==='logic'?{}:{view:currentView}) });
         enable();
     }
+    // Following a wire across levels: links come with every diagram (instance pins and module ports with their bits).
+    let links = { instances:{}, ports:{} }, pendingFollow;
+    function routeFor(bits) {
+        const wanted = new Set((bits || []).map(String)); let best, score = 0;
+        for (const selector of ['.rtl-net-hit[data-rtl-net]', '[data-rtl-net]']) {
+            $('diagram').querySelectorAll(selector).forEach(item => { const count = item.dataset.rtlNet.split(',').filter(bit => wanted.has(bit)).length; if (count > score) { score = count; best = item; } });
+            if (best) { return best; }
+        }
+    }
+    function followOptions(route) {
+        const bits = new Set(route.dataset.rtlNet.split(',')), touches = list => (list || []).some(bit => bits.has(String(bit))), options = [];
+        for (const [cell, info] of Object.entries(links.instances || {})) for (const [pin, pinBits] of Object.entries(info.pins || {})) if (touches(pinBits)) options.push({ kind:'down', cell, pin, child:info.child });
+        const parentIndex = hierarchy.map(item => item.module).lastIndexOf(hierarchy.findLast(item => item.module !== currentModule)?.module);
+        const instance = hierarchy.findLast(item => item.module === currentModule && item.instance)?.instance;
+        if (parentIndex >= 0 && instance) for (const [port, portBits] of Object.entries(links.ports || {})) if (touches(portBits)) options.push({ kind:'up', port, instance, parentIndex });
+        return options;
+    }
+    function follow(option) {
+        if (option.kind === 'down') {
+            const entity = cells.find(cell => cell.name === option.cell)?.entity;
+            hierarchy.push({ module:option.child, label:entity ? option.cell + ' · ' + entity : option.cell, view:'logic', instance:option.cell });
+            pendingFollow = { port:option.pin }; requestRtl(option.child, 'logic');
+        } else {
+            hierarchy = hierarchy.slice(0, option.parentIndex + 1);
+            const parent = hierarchy.at(-1); if (parent.view === 'interface') parent.view = 'logic';
+            pendingFollow = { instance:option.instance, pin:option.port }; requestRtl(parent.module, parent.view || 'logic');
+        }
+    }
+    function applyPendingFollow() {
+        if (!pendingFollow) return;
+        const wanted = pendingFollow; pendingFollow = undefined;
+        const bits = wanted.instance ? links.instances?.[wanted.instance]?.pins?.[wanted.pin] : links.ports?.[wanted.port];
+        const route = bits && routeFor(bits);
+        if (route) selectRoute(route);
+    }
     function clearRoute() {
         if (netSourceActive) { send('clearSource'); netSourceActive = false; }
         $('diagram').classList.remove('rtl-tracing');
@@ -190,6 +226,7 @@
         });
         $('rtlRoute').hidden = true;
         $('rtlRoute').textContent = '';
+        $('rtlRouteBar').hidden = true; $('rtlFollow').replaceChildren();
     }
     function selectRoute(route) {
         if (selectedCell) { send('clearSource'); }
@@ -210,6 +247,16 @@
         $('rtlRoute').textContent = (route.dataset.rtlLabel || 'Señal seleccionada') + (route.dataset.rtlFlow ? ' — ' + route.dataset.rtlFlow : '') + ' · Ctrl+clic: ver HDL';
         $('rtlRoute').title = 'Ctrl/Cmd+clic en el cable: ver dónde se asigna en el HDL';
         $('rtlRoute').hidden = false;
+        $('rtlRouteText').textContent = (route.dataset.rtlLabel || 'Señal seleccionada') + (route.dataset.rtlFlow ? ' — ' + route.dataset.rtlFlow : '');
+        $('rtlRouteText').title = 'Ctrl/Cmd+clic en el cable: ver dónde se asigna en el HDL';
+        $('rtlFollow').replaceChildren();
+        for (const option of followOptions(route)) {
+            const text = option.kind === 'down' ? '↳ Entrar por ' + option.cell + '.' + option.pin : '↑ Subir por ' + option.instance + '.' + option.port;
+            const button = node('button', text, $('rtlFollow'));
+            button.title = option.kind === 'down' ? 'Abrir ' + option.cell + ' con esta señal seleccionada' : 'Volver al módulo padre con esta señal seleccionada';
+            button.addEventListener('click', event => { event.stopPropagation(); follow(option); });
+        }
+        $('rtlRouteBar').hidden = false;
     }
     function locateRoute(route) {
         netSourceActive = true;
@@ -241,7 +288,7 @@
         if(Number.isInteger(cell.fsmIndex)&&analysis?.fsms[cell.fsmIndex]){if(dedicated){send('openView',{view:'fsm',machine:cell.fsmIndex});return;}$('machines').value=cell.fsmIndex;showFsm();tab('fsm');return;}
         if(cell.definitionOnly){if(cell.canAnalyze)send('analyze',{openLogic:true});else notice('Esta caja contiene la declaración de puertos. Define su arquitectura para abrir la circuitería.');return;}
         // Entering an instance shows its box (interface) first; from the box, "Abrir arquitectura" shows the circuit.
-        if(!cell.childModule)return;const next=currentView==='interface'?'logic':'interface';hierarchy.push({module:cell.childModule,label:currentView==='interface'?'Arquitectura':cell.entity?cell.name+' · '+cell.entity:cell.name,view:next});requestRtl(cell.childModule,next);
+        if(!cell.childModule)return;const next=currentView==='interface'?'logic':'interface';hierarchy.push({module:cell.childModule,label:currentView==='interface'?'Arquitectura':cell.entity?cell.name+' · '+cell.entity:cell.name,view:next,instance:currentView==='interface'?hierarchy.at(-1)?.instance:cell.name});requestRtl(cell.childModule,next);
     }
     $('enterModule').addEventListener('click',enterModule);
     $('diagram').addEventListener('dblclick',event=>{const group=event.target.closest('[data-cell]');if(group){selectedCell=group.dataset.cell;enterModule();}});

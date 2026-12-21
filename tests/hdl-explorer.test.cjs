@@ -565,3 +565,43 @@ test('the source box surrounds the exact expression: Yosys ranges as given, GHDL
     for(const type of ['$ge','$lt','$logic_or','$reduce_or','$shl','$adffe','$dlatch'])assert.ok(CELL_TYPE_LABELS[type],type);
     assert.ok(isInternalNet('n52_o'));assert.ok(isInternalNet('$auto$opt.cc:1'));assert.ok(!isInternalNet('count'));
 });
+
+test('simulating never fails when VS Code has not registered the bottom-panel waves view: the waves open in the editor',async()=>{
+    const x=setup(),savedRegister=fake.window.registerWebviewViewProvider,savedExecute=fake.commands.executeCommand,savedInfo=fake.window.showInformationMessage;
+    fake.window.registerWebviewViewProvider=()=>({dispose(){}});
+    fake.commands.executeCommand=async(command,...args)=>{if(/^fpgaedu\.waves\.focus$|^workbench\.view\.extension\.fpgaedu-waves$/.test(command))throw new Error("command '"+command+"' not found");env.executed.push([command,...args]);};
+    const notes=[];fake.window.showInformationMessage=async text=>{notes.push(text);};
+    try{
+        const file=createProject(env.dir,'waves-fallback','vhdl','tangnano9k');await x.wb.useProject(file);
+        await x.wb.openView('waves');
+        assert.ok(x.wb.panels.get('waves')?.viewColumn!==undefined||env.panels.some(panel=>panel.type==='fpgaedu.hdl.waves'),'the waves open as an editor tab');
+        assert.match(env.output.join(''),/Recarga la ventana/);assert.ok(notes.some(text=>/recarga la ventana/i.test(text)));
+    }finally{fake.window.registerWebviewViewProvider=savedRegister;fake.commands.executeCommand=savedExecute;fake.window.showInformationMessage=savedInfo;x.close()}
+});
+
+test('a wire can be followed into a submodule and back up, arriving with the matching wire selected',()=>{
+    const x=ui('schematic');
+    try{
+        x.send({type:'project',project});
+        x.send({type:'analysis',result:{top:'top',modules:[{name:'top',label:'top'},{name:'fsm6',label:'sweep_fsm'}],fsms:[]}});
+        const net=(bits,label)=>`<g class="rtl-net-hit" data-rtl-net="${bits}" data-rtl-label="${label}" data-rtl-flow="u_fsm.lit → u_leds.lit"><line x1="0" y1="0" x2="10" y2="0"/></g>`;
+        const top=`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><g id="cell_u_fsm"><rect width="20" height="20"/></g>${net('5,6','lit · 2 bits')}${net('2','clk · 1 bit')}</svg>`;
+        const topLinks={instances:{u_fsm:{child:'fsm6',pins:{clk:[2],lit:[5,6]}}},ports:{clk:[2]}};
+        x.send({type:'schematic',module:'top',view:'logic',svg:top,cells:[{name:'u_fsm',label:'u_fsm · sweep_fsm',entity:'sweep_fsm',childModule:'fsm6',kind:'instance'}],links:topLinks});
+        x.d.querySelector('[data-rtl-net="5,6"]').dispatchEvent(new x.w.MouseEvent('click',{bubbles:true}));
+        assert.equal(x.d.querySelector('#rtlRouteBar').hidden,false,'the route bar is visible');
+        assert.match(x.d.querySelector('#rtlRouteText').textContent,/lit · 2 bits — u_fsm\.lit → u_leds\.lit/);
+        const down=[...x.d.querySelectorAll('#rtlFollow button')].find(button=>/Entrar por u_fsm\.lit/.test(button.textContent));
+        assert.ok(down,'offers to follow lit into u_fsm');down.click();
+        assert.deepEqual(JSON.parse(JSON.stringify(x.messages.filter(m=>m.type==='module').at(-1))),{type:'module',module:'fsm6',view:'logic'});
+        const child=`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">${net('40,41','count · 2 bits')}${net('9','tick · 1 bit')}</svg>`;
+        x.send({type:'schematic',module:'fsm6',view:'logic',svg:child,cells:[],links:{instances:{},ports:{lit:[40,41],tick:[9]}}});
+        assert.ok(x.d.querySelector('[data-rtl-net="40,41"]').classList.contains('rtl-route-selected'),'arrives with the port wire selected');
+        assert.match([...x.d.querySelectorAll('#hierarchyPath button')].map(b=>b.textContent).join('/'),/u_fsm · sweep_fsm/);
+        const up=[...x.d.querySelectorAll('#rtlFollow button')].find(button=>/Subir por u_fsm\.lit/.test(button.textContent));
+        assert.ok(up,'offers to go back up through u_fsm.lit');up.click();
+        assert.deepEqual(JSON.parse(JSON.stringify(x.messages.filter(m=>m.type==='module').at(-1))),{type:'module',module:'top',view:'logic'});
+        x.send({type:'schematic',module:'top',view:'logic',svg:top,cells:[{name:'u_fsm',label:'u_fsm · sweep_fsm',entity:'sweep_fsm',childModule:'fsm6',kind:'instance'}],links:topLinks});
+        assert.ok(x.d.querySelector('[data-rtl-net="5,6"]').classList.contains('rtl-route-selected'),'back in the parent, lit is selected');
+    }finally{x.dom.window.close()}
+});

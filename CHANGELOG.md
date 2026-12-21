@@ -1,3 +1,12 @@
+# Sin publicar
+
+- **Simular ya no falla** si VS Code aún no registró la pestaña Ondas del panel (por ejemplo, tras actualizar sin recargar la ventana: `command 'fpgaedu.waves.focus' not found`). Las ondas se abren en el editor y un aviso ofrece recargar.
+- **RTL, clic en un componente**: cada celda dice qué es y qué genera («Comparador ≥», «MUX → phase», «Registro → count»); todos los tipos de Yosys traducidos. Un registro lleva a donde se asigna su señal (`count <= …`), no a `rising_edge`.
+- El código resalta la línea y **recuadra la expresión exacta** (`phase = "01"`, `i >= N - lit`).
+- **Cables**: el de una instancia lleva a su conexión (`lit => lit`, `.lit(lit)`); se nombran como en tu código (`count`), no con alias de síntesis (`u_fsm_lit`, `n102_q`).
+- **Barra de la ruta visible**: al seleccionar un cable, de dónde viene y adónde va (`lit — u_fsm.lit → u_leds.lit`).
+- **Seguir una señal entre niveles**: «↳ Entrar por u_fsm.lit» abre el submódulo con ese cable seleccionado; «↑ Subir por u_fsm.lit» vuelve al padre con el cable conectado.
+
 # v0.16.0 · Ondas en el panel inferior, programar sin ruido y aceleradores de Apicula · 2026-12-21
 
 - **Ondas en el panel inferior**, como pestaña junto a Output, Terminal y Debug Console: simular ya no crea un tercer grupo de editor. `fpgaedudesign.waves.location = editor` vuelve al formato anterior.

@@ -225,3 +225,18 @@ export function focusColumns(line: string, start: number, end: number): [number,
     if (next) { to += after + next[0].length; }
     return [from, to];
 }
+
+/**
+ * What lets a student follow a wire across levels: the bits on every pin of each submodule instance and on each
+ * port of this module. The webview matches them against the selected route.
+ */
+export function hierarchyLinks(analysis: Analysis, module: string, view: RtlView = 'logic'): { instances: Record<string, { child: string; pins: Record<string, number[]> }>; ports: Record<string, number[]> } {
+    const selected = schematicModule(analysis, module, view), instances: Record<string, { child: string; pins: Record<string, number[]> }> = {};
+    const numbers = (values: unknown[]) => (values || []).filter((bit): bit is number => typeof bit === 'number');
+    for (const [name, cell] of Object.entries<any>(selected?.cells || {})) {
+        if (!analysis.modules.some(item => item.name === cell.type)) { continue; }
+        instances[name] = { child: cell.type, pins: Object.fromEntries(Object.entries<unknown[]>(cell.connections || {}).map(([pin, bits]) => [pin, numbers(bits)])) };
+    }
+    const ports = Object.fromEntries(Object.entries<any>(selected?.ports || {}).map(([name, port]) => [name, numbers(port.bits)]));
+    return { instances, ports };
+}

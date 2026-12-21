@@ -16,7 +16,7 @@ import { PROJECT_GLOB } from '../utils/project-files';
 import { ToolchainStage } from '../stages/stage';
 import { getBuildStages, requiredBuildTools, RequiredTool } from '../stages';
 import { findExecutable, forgetToolDirectories } from '../utils/tool-search';
-import { describeCells, focusColumns, moduleSource, cellReference, netReference, SourceLocation } from './presentation';
+import { describeCells, focusColumns, hierarchyLinks, moduleSource, cellReference, netReference, SourceLocation } from './presentation';
 import { designTargets, testbenchTops, prepareInteractive, runInteractive, defaultStimuli, validateStimuli, InteractiveSession } from './interactive';
 import { decodeDiagramImage, ImageFormat } from './image-export';
 import { interfacePreview, RtlView, interfaceCell, hasGateView } from './schematic-view';
@@ -221,7 +221,7 @@ export class HdlWorkbench implements vscode.Disposable {
         if (view === 'project') { await vscode.commands.executeCommand('fpgaedu.projects.focus'); return; }
         if (!viewTitles[view]) { return; }
         await this.ensureProject();
-        if (view === 'waves' && this.wavesInPanel()) { await this.openWavesPanel(); return; }
+        if (view === 'waves' && this.wavesInPanel() && await this.openWavesPanel()) { return; }
         let panel = this.panels.get(view);
         const createdNow = !panel;
         if (!panel) {
@@ -277,7 +277,7 @@ export class HdlWorkbench implements vscode.Disposable {
 
     /** Waves live in the bottom panel (next to Output and Terminal) unless fpgaedudesign.waves.location is "editor". */
     private wavesInPanel(): boolean {
-        return getSetting<string>('waves.location', 'panel') !== 'editor' && typeof vscode.window.registerWebviewViewProvider === 'function';
+        return !this.wavesPanelUnavailable && getSetting<string>('waves.location', 'panel') !== 'editor' && typeof vscode.window.registerWebviewViewProvider === 'function';
     }
 
     private resolveWavesView(webviewView: vscode.WebviewView): void {
@@ -299,6 +299,8 @@ export class HdlWorkbench implements vscode.Disposable {
         this.wavesViewResolved?.();
     }
     private wavesViewResolved?: () => void;
+    /** Set when VS Code has not registered the bottom-panel view (for example, updated without reloading the window). */
+    private wavesPanelUnavailable = false;
 
     /** fpgaedudesign.waves.location changed: let go of the waves in the old place and show them in the new one. */
     private async moveWaves(): Promise<void> {
@@ -312,19 +314,29 @@ export class HdlWorkbench implements vscode.Disposable {
         await this.openView('waves');
     }
 
-    private async openWavesPanel(): Promise<void> {
+    private async openWavesPanel(): Promise<boolean> {
         let host = this.panels.get('waves');
         if (host && host.viewColumn !== undefined) { host.dispose(); host = undefined; }   // an editor tab from the "editor" setting
         if (!host) {
             const resolved = new Promise<void>(resolve => { this.wavesViewResolved = resolve; });
-            await vscode.commands.executeCommand('fpgaedu.waves.focus');
-            await Promise.race([resolved, new Promise(resolve => setTimeout(resolve, 5000))]);
+            let opened = false;
+            for (const command of ['fpgaedu.waves.focus', 'workbench.view.extension.fpgaedu-waves']) {
+                try { await vscode.commands.executeCommand(command); opened = true; break; } catch { /* Try the next way in, then the editor. */ }
+            }
+            if (opened) { await Promise.race([resolved, new Promise(resolve => setTimeout(resolve, 5000))]); }
             this.wavesViewResolved = undefined;
             host = this.panels.get('waves');
-            if (!host) { throw new Error('No se pudo abrir la pestaña Ondas del panel inferior.'); }
+            if (!host) {
+                // Never leave a simulation without waves: fall back to the editor tab of earlier versions.
+                this.wavesPanelUnavailable = true;
+                this.log('La pestaña Ondas del panel inferior no está disponible todavía; las ondas se abren en el editor. Recarga la ventana (Developer: Reload Window) para usar el panel.');
+                void vscode.window.showInformationMessage?.('Las ondas se abrieron en el editor: recarga la ventana para tenerlas en el panel inferior, junto a Output y Terminal.', 'Recargar ventana').then(pick => { if (pick) { void vscode.commands.executeCommand('workbench.action.reloadWindow'); } });
+                return false;
+            }
         } else { host.reveal(undefined, false); }
         this.panel = host; this.previousView = 'waves';
         await this.ready.get('waves');
+        return true;
     }
 
     /** Adds the bottom group the first time waves open, unless the user already has three or more groups. */
@@ -1257,7 +1269,7 @@ export class HdlWorkbench implements vscode.Disposable {
     private async makeDiagram(project: HdlProject, result: Analysis, module: string, view: RtlView): Promise<any> {
         if (view === 'interface') { return interfacePreview(project, result, module); }
         if (view === 'gates' && !hasGateView(result, module)) { view = 'logic'; }
-        return { module, view, svg: await schematic(result, module, view), cells: describeCells(project, result, module, view) };
+        return { module, view, svg: await schematic(result, module, view), cells: describeCells(project, result, module, view), links: hierarchyLinks(result, module, view) };
     }
 
     private publishAnalysis(result: Analysis, signature: string, diagram: any, preserveView = false, directory?: string): void {

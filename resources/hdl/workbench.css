@@ -267,3 +267,10 @@ button.result-icon>.codicon{display:none!important}
 /* Waves in the bottom panel: the panel tab already names the view, so the page keeps all its height for the traces. */
 body[data-host=panel] header{display:none}
 body[data-host=panel] main{padding-top:0}
+/* Visible route bar: where the selected wire comes from, where it goes, and how to follow it into or out of a submodule. */
+.rtl-stage{position:relative}
+.rtl-route-bar{position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--vscode-widget-border,var(--border));border-radius:4px;background:var(--vscode-editorWidget-background,var(--background));box-shadow:0 1px 4px var(--vscode-widget-shadow,transparent);font-size:calc(var(--ui-size)*.92);z-index:2}
+.rtl-route-bar[hidden]{display:none}
+.rtl-route-bar #rtlRouteText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60ch}
+.rtl-follow{display:flex;flex-wrap:wrap;gap:4px}
+.rtl-follow button{padding:1px 8px;font-size:inherit}

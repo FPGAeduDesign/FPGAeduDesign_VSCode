@@ -12,8 +12,7 @@ import { resolveToolchainBinPath, toolchainEnvironment } from '../utils/toolchai
 import { affectsSetting, affectsToolSettings, getSetting, SETTINGS_SECTION, updateSetting } from '../utils/settings';
 import { PROJECT_GLOB } from '../utils/project-files';
 import { ToolchainStage } from '../stages/stage';
-import { getStagesForOption } from '../stages';
-import { CommandOption } from '../utils/command-options';
+import { getBuildStages } from '../stages';
 import { describeCells, moduleSource, cellReference, netReference, SourceLocation } from './presentation';
 import { designTargets, testbenchTops, prepareInteractive, runInteractive, defaultStimuli, validateStimuli, InteractiveSession } from './interactive';
 import { decodeDiagramImage, ImageFormat } from './image-export';
@@ -1135,7 +1134,7 @@ export class HdlWorkbench implements vscode.Disposable {
         const {bin,overrides}=this.searchTools();
         ToolchainStage.initialize(bin || '', { logToBoth: this.log, logToRaw: this.log, logToSummary: () => {}, writeToBoth: this.log }, overrides);
         let previous: ToolchainStage | undefined;
-        const stages = getStagesForOption(project, CommandOption.BUILD_ONLY);
+        const stages = getBuildStages(project);
         for (const [index, stageClass] of stages.entries()) {
             if (this.cancellation?.cancelled) { throw new Error('Operacion cancelada.'); }
             const stage = new stageClass(project);

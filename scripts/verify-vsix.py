@@ -8,11 +8,6 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 archive_path = Path(sys.argv[1])
-target = sys.argv[2]
-native_files = {
-    'linux-x64': 'prebuilds/linux-x64/node.napi.glibc.node',
-    'win32-x64': 'prebuilds/win32-x64/node.napi.node',
-}
 with zipfile.ZipFile(archive_path) as archive:
     if archive.testzip():
         raise RuntimeError('Corrupt VSIX archive')
@@ -71,8 +66,6 @@ with zipfile.ZipFile(archive_path) as archive:
         'extension/node_modules/netlistsvg/lib/default.svg',
         'extension/node_modules/elkjs/lib/elk.bundled.js',
         'extension/node_modules/onml/lib/index.js',
-        'extension/node_modules/serialport/dist/index.js',
-        'extension/node_modules/@serialport/bindings-cpp/' + native_files[target],
     }
     missing = required - names
     if missing:
@@ -92,8 +85,8 @@ with zipfile.ZipFile(archive_path) as archive:
         json.loads(archive.read(resource))
     metadata = ET.fromstring(archive.read('extension.vsixmanifest'))
     identity = metadata.find('.//{*}Identity')
-    if identity is None or identity.attrib.get('TargetPlatform') != target:
-        raise RuntimeError(f'Incorrect target platform: expected {target}')
+    if identity is None or identity.attrib.get('TargetPlatform'):
+        raise RuntimeError('Expected a universal VSIX without a target platform')
     if manifest['publisher'] != 'fpgaedudesign' or manifest['name'] != 'fpgaedudesign':
         raise RuntimeError('Expected Marketplace identity fpgaedudesign.fpgaedudesign')
     if manifest['displayName'] != 'FPGAeduDesign HDL Workbench':
@@ -105,5 +98,5 @@ with zipfile.ZipFile(archive_path) as archive:
 digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
 checksum = archive_path.with_suffix(archive_path.suffix + '.sha256')
 checksum.write_text(f'{digest}  {archive_path.name}\n', encoding='utf-8')
-print(f'PASS: {manifest["publisher"]}.{manifest["name"]} {manifest["version"]}; target={target}; native runtime included')
+print(f'PASS: {manifest["publisher"]}.{manifest["name"]} {manifest["version"]}; universal')
 print(f'SHA256: {digest}')

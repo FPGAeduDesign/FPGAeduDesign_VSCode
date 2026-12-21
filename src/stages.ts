@@ -2,14 +2,10 @@ import { ProjectFile } from './projecfile';
 import { EcpPackStage } from './stages/ecp-pack';
 import { GowinPackStage } from './stages/gowin-pack';
 import { IcePackStage } from './stages/ice-pack';
-import { IVerilogTestbenchStage } from './stages/iverilog';
 import { NextPnrEcp5Stage, NextPnrGowinStage, NextPnrIce40Stage } from './stages/nextpnr';
-import { OpenFPGALoaderExternalFlashStage } from './stages/openfpgaloader-external-flash';
-import { OpenFPGALoaderProgramStage } from './stages/openfpgaloader-program';
 import { ToolchainStage } from './stages/stage';
 import { YosysCSTCheckStage } from './stages/yosys-cst-check';
 import { YosysECP5Stage, YosysGowinStage, YosysICE40Stage } from './stages/yosys-synth';
-import { CommandOption } from './utils/command-options';
 import { boardToToolchain, ToolchainProject } from './utils/device-info';
 import { isVhdlFile, usesVhdl } from './utils/yosys-command';
 
@@ -40,43 +36,13 @@ export function getBuildStagesForToolchain(toolchain: ToolchainProject): StageCl
     throw new Error('Unknown toolchain');
 }
 
-export function getStagesForOption(projectFile: ProjectFile, option: CommandOption): StageClass[] {
-    const building = option === CommandOption.BUILD_ONLY || option === CommandOption.BUILD_AND_PROGRAM;
-    if (usesVhdl(projectFile)) {
-        if (building && !projectFile.includedFilePaths.every(isVhdlFile)) {
-            throw new Error('Mixed VHDL/Verilog synthesis is not supported yet. Select one source language in includedFiles.');
-        }
-        if (option === CommandOption.RUN_TESTBENCH) {
-            throw new Error('Run Testbench currently uses iVerilog and does not support VHDL projects. Use GHDL to run VHDL testbenches.');
-        }
+/** Synthesis, place-and-route and packing for the project's board. Programming is done by the Workbench. */
+export function getBuildStages(projectFile: ProjectFile): StageClass[] {
+    if (usesVhdl(projectFile) && !projectFile.includedFilePaths.every(isVhdlFile)) {
+        throw new Error('Mixed VHDL/Verilog synthesis is not supported yet. Select one source language in includedFiles.');
     }
-    if (option === CommandOption.RUN_TESTBENCH && isVhdlFile(projectFile.testBenchPath)) {
-        throw new Error('VHDL testbenches must be run with GHDL; iVerilog accepts Verilog testbenches only.');
-    }
-    const toolchain = boardToToolchain(projectFile.board);
-    if (option === CommandOption.BUILD_ONLY) {
-        return [
-            ...(projectFile.skipCstChecking ? [] : [YosysCSTCheckStage]),
-            ...getBuildStagesForToolchain(toolchain)
-        ];
-    }
-    if (option === CommandOption.BUILD_AND_PROGRAM) {
-        return [
-            ...(projectFile.skipCstChecking ? [] : [YosysCSTCheckStage]),
-            ...getBuildStagesForToolchain(toolchain),
-            OpenFPGALoaderProgramStage
-        ];
-    }
-    if (option === CommandOption.PROGRAM_ONLY) {
-        return [OpenFPGALoaderProgramStage];
-    }
-
-    if (option === CommandOption.EXTERNAL_FLASH) {
-        return [OpenFPGALoaderExternalFlashStage];
-    }
-
-    if (option === CommandOption.RUN_TESTBENCH) {
-        return [IVerilogTestbenchStage];
-    }
-    return [];
+    return [
+        ...(projectFile.skipCstChecking ? [] : [YosysCSTCheckStage]),
+        ...getBuildStagesForToolchain(boardToToolchain(projectFile.board))
+    ];
 }

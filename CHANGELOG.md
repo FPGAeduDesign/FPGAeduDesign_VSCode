@@ -3,6 +3,8 @@
 - **Proyectos** usan `<nombre>.fpgaedudesign.json`, también los ejemplos. El esquema JSON pasa a ser `fpgaedudesign.schema.json`.
 - **Ajustes** pasan de `lushay.*` y `fpgaedu.ui.internalTabs` a `fpgaedudesign.*`.
 - **Retirado**: el formato `.lushay.json` y los ajustes `lushay.*` ya no se leen. También se elimina la compilación en la nube de Lushay Labs (`Build.toolchain`, `Build.cloudApiKey`); la síntesis usa siempre las herramientas locales.
+- **Retirado de Lushay**: el panel *Module Debugger*, el menú *FPGA Toolchain* de la barra de estado con su selector de proyecto, la consola serie, la terminal, la Flash externa, el testbench con iverilog y el lint con Verilator al guardar. Todo lo que se usa está en el Workbench.
+- **Un solo instalador**: sin el módulo nativo `serialport`, el VSIX es universal (Windows, Linux y macOS) y GitHub Actions lo genera en una sola compilación.
 
 # v0.14.2 · MUX legible y proporción de compuertas agrupadas · 2026-11-23
 

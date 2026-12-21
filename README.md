@@ -24,7 +24,7 @@ En RTL, **Vista → Compacta** reúne cadenas de AND, OR y XOR en símbolos de v
 
 **Herramientas necesarias**
 
-Los paquetes de esta entrega son para Windows x64 y Linux x64. Cada proyecto utiliza un lenguaje HDL y un perfil de placa.
+Un solo paquete sirve para Windows, Linux y macOS. Cada proyecto utiliza un lenguaje HDL y un perfil de placa.
 
 | Operación | Herramientas externas |
 |---|---|

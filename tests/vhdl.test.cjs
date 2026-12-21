@@ -11,8 +11,7 @@ const {
 } = require('../out/utils/yosys-command');
 const { ToolchainStage } = require('../out/stages/stage');
 const { YosysCSTCheckStage } = require('../out/stages/yosys-cst-check');
-const { getStagesForOption } = require('../out/stages');
-const { CommandOption } = require('../out/utils/command-options');
+const { getBuildStages } = require('../out/stages');
 
 function projectAt(basePath, values = {}) {
     return {
@@ -38,11 +37,9 @@ test('pin parsing preserves non-zero and ascending indices', () => {
     assert.deepEqual(portsFromYosysLine('some unrelated log message'), []);
 });
 
-test('unsupported VHDL operations stop before simulation or mixed-language builds', () => {
+test('mixed VHDL/Verilog projects stop before synthesis', () => {
     const project = projectAt('/tmp/example');
-    assert.throws(() => getStagesForOption(project, CommandOption.RUN_TESTBENCH), /iVerilog/);
-    assert.throws(() => getStagesForOption({ ...project, includedFilePaths: ['a.vhd', 'b.v'] }, CommandOption.BUILD_ONLY), /Mixed/);
-    assert.equal(getStagesForOption(project, CommandOption.PROGRAM_ONLY).length, 1);
+    assert.throws(() => getBuildStages({ ...project, includedFilePaths: ['a.vhd', 'b.v'] }), /Mixed/);
 });
 
 test('built-in and external plugin configurations are supported', () => {
@@ -118,7 +115,7 @@ test('real GHDL/Yosys integration and Gowin bitstreams', { skip: !suite }, async
     }
     async function build(project) {
         let previous;
-        for (const Stage of getStagesForOption(project, CommandOption.BUILD_ONLY)) {
+        for (const Stage of getBuildStages(project)) {
             const stage = new Stage(project);
             const status = await stage.runProg(previous);
             assert.equal(status, 0, messages.join('\n').slice(-7000));

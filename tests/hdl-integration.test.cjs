@@ -7,8 +7,7 @@ const { createProject } = require('../out/hdl/templates');
 const { loadProject } = require('../out/hdl/model');
 const { analyze, simulate, schematic } = require('../out/hdl/engine');
 const { ToolchainStage } = require('../out/stages/stage');
-const { getStagesForOption } = require('../out/stages');
-const { CommandOption } = require('../out/utils/command-options');
+const { getBuildStages } = require('../out/stages');
 const { toolchainEnvironment } = require('../out/utils/toolchain-environment');
 
 const bin = process.env.HDL_TOOLCHAIN_BIN;
@@ -31,7 +30,7 @@ test('real HDL flow: elaborate, extract FSM, render hierarchy, simulate and gene
                 assert.ok(sim.trace.signals.some(signal => /\.led$/.test(signal.name) && signal.changes.some(([, value]) => value === '1')));
                 ToolchainStage.initialize(bin, { logToBoth: log, logToRaw: log, logToSummary: () => {}, writeToBoth: log }, {});
                 let previous;
-                for (const Stage of getStagesForOption(project, CommandOption.BUILD_ONLY)) {
+                for (const Stage of getBuildStages(project)) {
                     const stage = new Stage(project); assert.equal(await stage.runProg(previous), 0, 'See tools.log'); previous = stage;
                 }
                 assert.ok(fs.statSync(path.join(project.basePath, project.name + '.fs')).size > 1000);

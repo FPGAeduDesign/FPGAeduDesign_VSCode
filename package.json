@@ -38,8 +38,6 @@
     "workspaceContains:**/*.vhd",
     "workspaceContains:**/*.vhdl",
     "workspaceContains:**/*.cst",
-    "onCommand:lushay-code.runFPGAToolchain",
-    "onCommand:lushay-code.selectProject",
     "onLanguage:verilog",
     "onLanguage:vhdl",
     "workspaceContains:**/*.sv",
@@ -84,13 +82,6 @@
   "main": "./out/extension.js",
   "contributes": {
     "viewsContainers": {
-      "panel": [
-        {
-          "id": "lushay-code-module-debugger",
-          "title": "Module Debugger",
-          "icon": "$(clear-all)"
-        }
-      ],
       "activitybar": [
         {
           "id": "fpgaedu-explorer",
@@ -100,16 +91,6 @@
       ]
     },
     "views": {
-      "lushay-code-module-debugger": [
-        {
-          "type": "webview",
-          "id": "lushay-code-module-debugger-content",
-          "name": "Module Debugger",
-          "canToggleVisibility": true,
-          "order": 10,
-          "when": "resourceExtname == .v"
-        }
-      ],
       "fpgaedu-explorer": [
         {
           "id": "fpgaedu.projects",
@@ -157,16 +138,6 @@
       }
     ],
     "commands": [
-      {
-        "command": "lushay-code.runFPGAToolchain",
-        "title": "Ejecutar flujo FPGA",
-        "category": "FPGAeduDesign"
-      },
-      {
-        "command": "lushay-code.selectProject",
-        "title": "Seleccionar proyecto FPGA",
-        "category": "FPGAeduDesign"
-      },
       {
         "command": "fpgaedu.hdl.open",
         "title": "Detalles del proyecto HDL",
@@ -800,8 +771,7 @@
   "dependencies": {
     "@vscode/codicons": "^0.0.32",
     "@vscode/webview-ui-toolkit": "^1.2.0",
-    "netlistsvg": "1.0.2",
-    "serialport": "^10.5.0"
+    "netlistsvg": "1.0.2"
   },
   "capabilities": {
     "untrustedWorkspaces": {

@@ -16,22 +16,10 @@ concurrency:
 
 jobs:
   build:
-    name: Package ${{ matrix.target }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            target: linux-x64
-          - os: windows-2022
-            target: win32-x64
-    defaults:
-      run:
-        shell: bash
+    name: Package universal VSIX
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     env:
-      BUILD_TARGET: ${{ matrix.target }}
       VSCE_STORE: file
     steps:
       - name: Checkout
@@ -49,20 +37,18 @@ jobs:
         run: npm run lint
       - name: Compile and run unit tests
         run: npm run test:ci
-      - name: Check native serial dependency
-        run: node -e "require('serialport'); console.log('SerialPort native module loaded on', process.platform, process.arch)"
       - name: Set fork identity and check release version
         run: node scripts/prepare-fork.cjs
       - name: Package extension with runtime dependencies
         run: |
           mkdir -p dist
-          npm run package:vsix -- --target "$BUILD_TARGET" --out "dist/FPGAeduDesign-$BUILD_TARGET.vsix"
+          npm run package:vsix -- --out "dist/FPGAeduDesign-$(node -p "require('./package.json').version").vsix"
       - name: Inspect VSIX and generate checksum
-        run: python scripts/verify-vsix.py "dist/FPGAeduDesign-$BUILD_TARGET.vsix" "$BUILD_TARGET"
+        run: python scripts/verify-vsix.py dist/FPGAeduDesign-*.vsix
       - name: Upload installable extension
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: vsix-${{ matrix.target }}
+          name: vsix
           path: |
             dist/*.vsix
             dist/*.sha256
@@ -85,12 +71,12 @@ jobs:
       RUN_ID: ${{ github.run_id }}
     steps:
       - name: Download installers from this run
-        run: gh run download "$RUN_ID" --repo "$GH_REPO" --pattern 'vsix-*' --dir release-assets
+        run: gh run download "$RUN_ID" --repo "$GH_REPO" --name vsix --dir release-assets
       - name: Create release and attach installers
         run: |
           if gh release view "$RELEASE_TAG" --repo "$GH_REPO" > /dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" release-assets/*/*.vsix release-assets/*/*.sha256 --repo "$GH_REPO"
+            gh release upload "$RELEASE_TAG" release-assets/*.vsix release-assets/*.sha256 --repo "$GH_REPO"
           else
-            gh release create "$RELEASE_TAG" release-assets/*/*.vsix release-assets/*/*.sha256 \
+            gh release create "$RELEASE_TAG" release-assets/*.vsix release-assets/*.sha256 \
               --repo "$GH_REPO" --verify-tag --title "$RELEASE_TAG" --generate-notes
           fi

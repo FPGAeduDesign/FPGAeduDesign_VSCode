@@ -79,7 +79,8 @@
     "onCommand:fpgaedu.hdl.useTestbench",
     "onCommand:fpgaedu.hdl.layoutDesign",
     "onCommand:fpgaedu.hdl.layoutSimulation",
-    "onCommand:fpgaedu.hdl.wavesWindow"
+    "onCommand:fpgaedu.hdl.wavesWindow",
+    "onCommand:fpgaedu.hdl.verifyTools"
   ],
   "publisher": "fpgaedudesign",
   "main": "./out/extension.js",
@@ -431,6 +432,12 @@
         "shortTitle": "Ventana aparte",
         "category": "FPGAeduDesign",
         "icon": "$(multiple-windows)"
+      },
+      {
+        "command": "fpgaedu.hdl.verifyTools",
+        "title": "Verificar herramientas HDL",
+        "category": "FPGAeduDesign",
+        "icon": "$(check-all)"
       }
     ],
     "configuration": [

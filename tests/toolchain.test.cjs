@@ -27,3 +27,27 @@ test('POSIX child processes keep the host PATH and GHDL library settings', () =>
     assert.equal(result.PATH, '/opt/tools/bin:/opt/tools/lib:/opt/tools/py3bin:/usr/bin');
     assert.equal(result.GHDL_PREFIX, '/opt/ghdl/lib');
 });
+
+test('common tool folders include Python virtualenvs and ~/.local/bin, and only extend PATH as a fallback', () => {
+    const os = require('os'), fs = require('fs'), path = require('path');
+    const { commonToolDirectories, findExecutable } = require('../out/utils/tool-search');
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'fpgaedu-home-'));
+    try {
+        const scripts = process.platform === 'win32' ? 'Scripts' : 'bin';
+        fs.mkdirSync(path.join(home, 'myenv', scripts), { recursive: true });
+        fs.writeFileSync(path.join(home, 'myenv', 'pyvenv.cfg'), 'home = /usr/bin');
+        fs.mkdirSync(path.join(home, 'notes', 'bin'), { recursive: true });
+        fs.mkdirSync(path.join(home, '.local', 'bin'), { recursive: true });
+        const found = commonToolDirectories(home);
+        assert.ok(found.includes(path.join(home, 'myenv', scripts)), 'virtualenv found');
+        assert.ok(found.includes(path.join(home, '.local', 'bin')));
+        assert.ok(!found.includes(path.join(home, 'notes', 'bin')), 'plain folders are not venvs');
+        const tool = process.platform === 'win32' ? 'gowin_pack.exe' : 'gowin_pack';
+        fs.writeFileSync(path.join(home, 'myenv', scripts, tool), '');
+        const env = toolchainEnvironment('', { PATH: '/usr/bin' }, process.platform, [path.join(home, 'myenv', scripts)]);
+        const separator = process.platform === 'win32' ? ';' : ':';
+        assert.equal(env.PATH.split(separator)[0], '/usr/bin', 'system PATH keeps priority');
+        assert.equal(findExecutable('gowin_pack', env.PATH), path.join(home, 'myenv', scripts, tool));
+        assert.equal(findExecutable('gowin_pack', '/usr/bin-that-does-not-exist'), undefined);
+    } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});

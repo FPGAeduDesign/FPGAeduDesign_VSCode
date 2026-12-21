@@ -1,4 +1,5 @@
 import * as path from 'path';
+import { extraToolDirectories } from './tool-search';
 
 /** An explicit binary directory also supports MSYS2 and independently installed tools. */
 export function resolveToolchainBinPath(externalBinPath?: string, suitePath?: string): string | undefined {
@@ -16,9 +17,16 @@ export function resolveToolchainBinPath(externalBinPath?: string, suitePath?: st
 export function toolchainEnvironment(
     binPath: string,
     inherited: NodeJS.ProcessEnv = process.env,
-    platform: NodeJS.Platform = process.platform
+    platform: NodeJS.Platform = process.platform,
+    extra: string[] = platform === process.platform ? extraToolDirectories() : []
 ): NodeJS.ProcessEnv {
-    if (!binPath.trim()) { return { ...inherited }; }
+    if (!binPath.trim()) {
+        // No explicit bin folder: the system PATH wins, common install folders are appended as a fallback.
+        const separator = platform === 'win32' ? ';' : ':';
+        const key = Object.keys(inherited).find(name => platform === 'win32' ? name.toLowerCase() === 'path' : name === 'PATH') || 'PATH';
+        const known = (inherited[key] || '').split(separator).filter(Boolean);
+        return { ...inherited, [key]: [...known, ...extra.filter(directory => !known.includes(directory))].join(separator) };
+    }
     const paths = platform === 'win32' ? path.win32 : path.posix;
     const separator = platform === 'win32' ? ';' : ':';
     const root = paths.resolve(binPath, '..');

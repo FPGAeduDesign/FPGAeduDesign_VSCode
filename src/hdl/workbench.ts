@@ -12,7 +12,8 @@ import { resolveToolchainBinPath, toolchainEnvironment } from '../utils/toolchai
 import { affectsSetting, affectsToolSettings, getSetting, SETTINGS_SECTION, updateSetting } from '../utils/settings';
 import { PROJECT_GLOB } from '../utils/project-files';
 import { ToolchainStage } from '../stages/stage';
-import { getBuildStages } from '../stages';
+import { getBuildStages, requiredBuildTools, RequiredTool } from '../stages';
+import { findExecutable, forgetToolDirectories } from '../utils/tool-search';
 import { describeCells, moduleSource, cellReference, netReference, SourceLocation } from './presentation';
 import { designTargets, testbenchTops, prepareInteractive, runInteractive, defaultStimuli, validateStimuli, InteractiveSession } from './interactive';
 import { decodeDiagramImage, ImageFormat } from './image-export';
@@ -33,6 +34,13 @@ const editorLayouts: Record<LayoutKind, object> = {
 };
 const viewIcons: Record<string, string> = { project: 'project', schematic: 'circuit-board', fsm: 'type-hierarchy', waves: 'pulse', tools: 'settings-gear' };
 type SimulationConfig = Pick<SimulationUi, 'mode' | 'target' | 'stepNs' | 'steps'>;
+
+/** A build or programming step cannot start because an executable is not installed or not configured. */
+class MissingToolsError extends Error {
+    constructor(readonly tools: RequiredTool[]) {
+        super('Falta ' + tools.map(tool => tool.executable + ' (' + tool.purpose + ')').join(', ') + '. Instálalo o configura su ruta en Herramientas.');
+    }
+}
 
 export class HdlWorkbench implements vscode.Disposable {
     private panel?: vscode.WebviewPanel;
@@ -121,6 +129,7 @@ export class HdlWorkbench implements vscode.Disposable {
         register('build', async () => { await this.ensureProject(); await this.action('build'); });
         register('program', async () => { await this.ensureProject(); await this.action('program', undefined, { mode: 'ram' }); });
         register('programFlash', async () => { await this.ensureProject(); await this.action('program', undefined, { mode: 'flash' }); });
+        register('verifyTools', () => this.action('tools'));
         register('detect', async () => { await this.ensureProject(); await this.action('detect'); });
         register('toggleAutoAnalyze', () => this.toggleAutoAnalyze());
         register('pinsSaved', (file: string) => this.documentSaved(file));
@@ -656,7 +665,7 @@ export class HdlWorkbench implements vscode.Disposable {
         const current = this.searchTools();
         type Item = vscode.QuickPickItem & { action: 'verify' | 'path' | 'bin' | 'tool' };
         const items: Item[] = [
-            { label: '$(check) Verificar herramientas', description: 'yosys, ghdl, iverilog, vvp', action: 'verify' },
+            { label: '$(check) Verificar herramientas', description: 'Síntesis, simulación, bitstream y programación', action: 'verify' },
             { label: '$(search) Buscar en el PATH del sistema', description: current.mode === 'path' ? 'en uso' : '', action: 'path' },
             { label: '$(folder) Elegir carpeta bin…', description: current.mode === 'bin' ? current.bin : 'OSS CAD Suite, MSYS2…', action: 'bin' },
             { label: '$(wrench) Ruta de una herramienta concreta…', action: 'tool' }
@@ -841,7 +850,7 @@ export class HdlWorkbench implements vscode.Disposable {
 
     private tools(): Tools {
         const {bin,overrides}=this.searchTools(),executable=(tool:string)=>overrides[tool]?.trim()||(bin?path.join(bin,tool):tool);
-        return {yosys:executable('yosys'),ghdl:executable('ghdl'),iverilog:executable('iverilog'),vvp:executable('vvp'),env:bin?toolchainEnvironment(bin):{...process.env}};
+        return {yosys:executable('yosys'),ghdl:executable('ghdl'),iverilog:executable('iverilog'),vvp:executable('vvp'),env:toolchainEnvironment(bin)};
     }
 
     private fingerprint(project: HdlProject): string {
@@ -1065,16 +1074,36 @@ export class HdlWorkbench implements vscode.Disposable {
             if (type !== 'interactiveRun' && !await vscode.workspace.saveAll(false)) { throw new Error('No se pudieron guardar los archivos antes de ejecutar.'); }
             const tools = this.tools();
             if (type === 'tools') {
-                const checks = [];
-                for (const [tool, args] of [['yosys', ['-V']], ['ghdl', ['--version']], ['iverilog', ['-V']], ['vvp', ['-V']]] as [keyof Pick<Tools, 'yosys' | 'ghdl' | 'iverilog' | 'vvp'>, string[]][]) {
-                    try { const result = await execute(tools[tool], args, vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || this.context.extensionPath, tools.env, this.log, this.cancellation); checks.push(`✓ ${tool}: ${(result.stdout || result.stderr).trim().split('\n')[0]}`); }
-                    catch (error) { if (this.cancellation.cancelled) { throw error; } checks.push(`✗ ${tool}: ${String(error)}`); }
+                forgetToolDirectories();
+                let board = 'tangnano9k';
+                try { if (this.projectPath) { board = loadProject(this.projectPath).board; } } catch { /* default board */ }
+                const build = requiredBuildTools(board, true).map(tool => tool.executable === 'nextpnr-himbaechel' && !this.resolveTool(tool.key, tool.executable).found && this.resolveTool(tool.key, 'nextpnr-gowin').found ? { ...tool, executable: 'nextpnr-gowin' } : tool);
+                const all: (RequiredTool & { version?: string[] })[] = [
+                    ...build.map(tool => ({ ...tool, version: tool.executable === 'yosys' ? ['-V'] : tool.executable === 'ghdl' ? ['--version'] : tool.executable.startsWith('nextpnr') ? ['--version'] : undefined })),
+                    { key: 'iverilog', executable: 'iverilog', purpose: 'simulación Verilog', version: ['-V'] },
+                    { key: 'vvp', executable: 'vvp', purpose: 'simulación Verilog', version: ['-V'] },
+                    { key: 'openFPGALoader', executable: 'openFPGALoader', purpose: 'programar la placa', version: ['-V'] }
+                ];
+                const checks: string[] = [], missing: string[] = [];
+                const cwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || this.context.extensionPath;
+                for (const tool of all) {
+                    const { found } = this.resolveTool(tool.key, tool.executable);
+                    if (!found) { missing.push(tool.executable); checks.push(`✗ ${tool.executable} (${tool.purpose}): no encontrado`); continue; }
+                    let version = '';
+                    if (tool.version) {
+                        try { const result = await execute(found, tool.version, cwd, tools.env, () => {}, this.cancellation, true, 15000); version = (result.stdout + result.stderr).split(/\r?\n/).map(line => line.trim()).find(Boolean) || ''; }
+                        catch (error) { if (this.cancellation.cancelled) { throw error; } version = (String(error).split(/\r?\n/).find(line => /\d+\.\d+/.test(line)) || '').trim(); }
+                    }
+                    checks.push(`✓ ${tool.executable}${version ? ' · ' + version.slice(0, 90) : ''}\n    ${found}`);
                 }
                 this.log(checks.join('\n'));
-                const failed = checks.filter(line => line.startsWith('✗')).map(line => line.slice(2).split(':')[0]);
-                void (failed.length
-                    ? vscode.window.showWarningMessage?.(`No se encontró: ${failed.join(', ')}. Configura su ruta en Herramientas.`, 'Configurar').then(pick => { if (pick) { void this.configureTools(); } })
-                    : vscode.window.showInformationMessage?.('Herramientas listas: yosys, ghdl, iverilog y vvp responden.'));
+                this.output.show(true);
+                void (missing.length
+                    ? vscode.window.showWarningMessage?.(`No se encontró: ${missing.join(', ')}. Instálalo con el script de instalación o configura su ruta.`, 'Configurar', 'Cómo instalarlas').then(pick => {
+                        if (pick === 'Configurar') { void this.configureTools(); }
+                        else if (pick) { void vscode.env.openExternal(vscode.Uri.parse('https://github.com/FPGAeduDesign/FPGAeduDesign_VSCode#instalar-las-herramientas')); }
+                    })
+                    : vscode.window.showInformationMessage?.(`Las ${all.length} herramientas responden. Detalle en Output · FPGAeduDesign.`));
                 this.post({ type: 'notice', text: checks.join('\n') }); return;
             }
             let project = loadProject(this.projectPath!);
@@ -1150,23 +1179,22 @@ export class HdlWorkbench implements vscode.Disposable {
                 if (!this.analysis || this.signature !== this.fingerprint(project)) { throw new Error('Analiza las fuentes actuales antes de abrir el informe.'); }
                 await vscode.commands.executeCommand('markdown.showPreview', vscode.Uri.file(path.join(this.analysis.directory, 'informe.md')));
             } else if (type === 'build') {
-                this.output.show(true);
-                this.showOperation('$(sync~spin) Generando bitstream');
-                this.built = undefined;
-                const signature = this.buildFingerprint(project);
-                const files = await this.build(project);
-                if (signature !== this.buildFingerprint(project)) { throw new Error('Las fuentes, pines o herramientas cambiaron durante la implementación. Genera de nuevo.'); }
-                this.built = { signature, files: files.map(file => ({ file: path.resolve(project.basePath, file), digest: createHash('sha256').update(fs.readFileSync(path.resolve(project.basePath, file))).digest('hex') })) };
-                this.post({ type: 'buildState', status: 'complete', files: this.built.files.map(item => path.basename(item.file)) });
+                await this.buildBitstream(project);
                 this.showOperation('$(check) Bitstream listo', true);
                 return;
             } else if (type === 'detect' || type === 'program') {
+                if (type === 'detect') { this.requireTools([{ key: 'openFPGALoader', executable: 'openFPGALoader', purpose: 'detectar la placa' }]); }
                 const loader = this.loader();
                 const args = ['-b', project.board];
                 if (type === 'detect') { args.push('--detect'); }
                 else {
                     if (!['ram', 'flash'].includes(options?.mode)) { throw new Error('Selecciona RAM o Flash.'); }
-                    if (!this.built || this.built.signature !== this.buildFingerprint(project) || !this.built.files.length || this.built.files.some(item => !fs.existsSync(item.file) || createHash('sha256').update(fs.readFileSync(item.file)).digest('hex') !== item.digest)) { throw new Error('Genera un bitstream con las fuentes, pines y herramientas actuales antes de programar.'); }
+                    if (!this.built || this.built.signature !== this.buildFingerprint(project) || !this.built.files.length || this.built.files.some(item => !fs.existsSync(item.file) || createHash('sha256').update(fs.readFileSync(item.file)).digest('hex') !== item.digest)) {
+                        this.log('El bitstream no corresponde a las fuentes, pines y herramientas actuales: se genera antes de programar.');
+                        await this.buildBitstream(project);
+                    }
+                    this.requireTools([{ key: 'openFPGALoader', executable: 'openFPGALoader', purpose: 'programar la placa' }]);
+                    if (!this.built) { throw new Error('No hay bitstream para programar.'); }
                     args.push(this.built.files[0].file, '-v'); if (options.mode === 'flash') { args.push('-f'); }
                 }
                 this.output.show(true);
@@ -1186,7 +1214,15 @@ export class HdlWorkbench implements vscode.Disposable {
             if (type === 'build') { this.post({ type: 'buildState', status: 'error', files: [] }); }
             this.log(String(error));
             if (type === 'analyze') { this.rtlStatus(cancelled ? 'stale' : 'error'); }
-            else if (hardware) { this.output.show(true); this.showOperation((cancelled ? '$(circle-slash) ' : '$(error) ') + summary, true); }
+            else if (hardware) {
+                this.output.show(true); this.showOperation((cancelled ? '$(circle-slash) ' : '$(error) ') + summary, true);
+                if (error instanceof MissingToolsError) {
+                    void vscode.window.showErrorMessage?.(error.message, 'Configurar herramientas', 'Cómo instalarlas').then(pick => {
+                        if (pick === 'Configurar herramientas') { void this.configureTools(); }
+                        else if (pick) { void vscode.env.openExternal(vscode.Uri.parse('https://github.com/FPGAeduDesign/FPGAeduDesign_VSCode#instalar-las-herramientas')); }
+                    });
+                }
+            }
             else { this.post({ type: 'error', text: summary, action: type, revision: options?.revision }); }
             if (type === 'analyze' && !this.panels.get('schematic')?.visible && !this.panels.get('fsm')?.visible && !cancelled) {
                 this.showOperation('$(error) Error de análisis RTL', true);
@@ -1195,6 +1231,37 @@ export class HdlWorkbench implements vscode.Disposable {
             this.busy = false; this.cancellation = undefined;
             this.post({ type: 'busy', value: false }); this.startAutomatic();
         }
+    }
+
+    /** Where an executable would be taken from (override, bin folder or PATH plus common folders) and whether it exists. */
+    private resolveTool(key: string, executable: string): { file: string; found?: string } {
+        const { bin, overrides } = this.searchTools(), env = toolchainEnvironment(bin);
+        const file = (key && overrides[key]?.trim()) || (bin ? path.join(bin, executable) : executable);
+        const searchPath = env.PATH ?? Object.entries(env).find(([name]) => name.toLowerCase() === 'path')?.[1] ?? '';
+        return { file, found: findExecutable(file, searchPath) };
+    }
+
+    private requireTools(tools: RequiredTool[]): void {
+        const missing = tools.filter(tool => !this.resolveTool(tool.key, tool.executable).found);
+        if (missing.length) { throw new MissingToolsError(missing); }
+    }
+
+    private buildTools(project: HdlProject): RequiredTool[] {
+        const vhdl = project.language === 'vhdl', tools = requiredBuildTools(project.board, vhdl);
+        // Older OSS CAD Suite releases only ship nextpnr-gowin.
+        return tools.map(tool => tool.executable === 'nextpnr-himbaechel' && !this.resolveTool(tool.key, tool.executable).found && this.resolveTool(tool.key, 'nextpnr-gowin').found ? { ...tool, executable: 'nextpnr-gowin' } : tool);
+    }
+
+    private async buildBitstream(project: HdlProject): Promise<void> {
+        this.output.show(true);
+        this.showOperation('$(sync~spin) Generando bitstream');
+        this.built = undefined;
+        this.requireTools(this.buildTools(project));
+        const signature = this.buildFingerprint(project);
+        const files = await this.build(project);
+        if (signature !== this.buildFingerprint(project)) { throw new Error('Las fuentes, pines o herramientas cambiaron durante la implementación. Genera de nuevo.'); }
+        this.built = { signature, files: files.map(file => ({ file: path.resolve(project.basePath, file), digest: createHash('sha256').update(fs.readFileSync(path.resolve(project.basePath, file))).digest('hex') })) };
+        this.post({ type: 'buildState', status: 'complete', files: this.built.files.map(item => path.basename(item.file)) });
     }
 
     private async build(project: HdlProject): Promise<string[]> {
@@ -1214,7 +1281,7 @@ export class HdlWorkbench implements vscode.Disposable {
             try { code = await stage.runProg(previous); }
             finally { clearTimeout(timer); unsubscribe?.(); }
             if (this.cancellation?.cancelled) { throw new Error('Operacion cancelada.'); }
-            if (code !== 0) { throw new Error(`La etapa ${stageClass.name} fallo (${code}). Abre Registro.`); }
+            if (code !== 0) { throw new Error(`La etapa ${stageClass.name} falló (${code}). Revisa Output · FPGAeduDesign.`); }
             previous = stage;
         }
         const files = previous?.getFilesCreated() || [];

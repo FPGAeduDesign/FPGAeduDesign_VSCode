@@ -19,7 +19,7 @@ function createNextPnRStage(edition: NextPnREditions) {
         private getExectuable(): string {
             switch (edition) {
                 case NextPnREditions.GOWIN:
-                    const directories = ToolchainStage.ossCadSuiteBinPath ? [ToolchainStage.ossCadSuiteBinPath] : (process.env.PATH || '').split(path.delimiter).filter(Boolean);
+                    const directories = ToolchainStage.ossCadSuiteBinPath ? [ToolchainStage.ossCadSuiteBinPath] : (toolchainEnvironment('').PATH || '').split(path.delimiter).filter(Boolean);
                     if (directories.some(directory => {
                         const executable = path.join(directory, 'nextpnr-himbaechel');
                         return fs.existsSync(executable) || fs.existsSync(executable + '.exe');

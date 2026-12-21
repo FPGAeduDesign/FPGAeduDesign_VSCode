@@ -49,12 +49,12 @@ module.exports.run = async () => {
     await step('FSM', async () => { await vscode.commands.executeCommand('fpgaedu.hdl.fsm'); await sleep(1500); });
     await step('Simular testbench', async () => { await vscode.commands.executeCommand('fpgaedu.hdl.simulate'); await sleep(4000); }, 'simulacion');
     const bit = () => { const f = []; const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.fs$/.test(e.name)) f.push(p); } }; walk(exampleDir); return f; };
-    await step('Generar bitstream', async () => {
-        await vscode.commands.executeCommand('fpgaedu.hdl.build');
-        const files = bit(); if (!files.length) { throw new Error('no se generó .fs'); }
-        return path.relative(exampleDir, files[0]) + ' · ' + Math.round(fs.statSync(files[0]).size / 1024) + ' KB';
-    }, 'build');
+    await step('Verificar herramientas', async () => { await vscode.commands.executeCommand('fpgaedu.hdl.verifyTools'); });
     await step('Detectar FPGA', async () => { await vscode.commands.executeCommand('fpgaedu.hdl.detect'); });
-    await step('Programar en SRAM', async () => { await vscode.commands.executeCommand('fpgaedu.hdl.program'); await sleep(800); }, 'programado');
+    await step('Programar en SRAM sin generar antes (un solo botón)', async () => {
+        await vscode.commands.executeCommand('fpgaedu.hdl.program'); await sleep(800);
+        const files = bit(); if (!files.length) { throw new Error('no se generó .fs'); }
+        return 'bitstream generado solo: ' + path.relative(exampleDir, files[0]) + ' · ' + Math.round(fs.statSync(files[0]).size / 1024) + ' KB';
+    }, 'programado');
     fs.writeFileSync(out, JSON.stringify({ steps, emptyDir, exampleDir }, null, 2));
 };

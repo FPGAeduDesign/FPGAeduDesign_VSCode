@@ -46,3 +46,18 @@ export function getBuildStages(projectFile: ProjectFile): StageClass[] {
         ...getBuildStagesForToolchain(boardToToolchain(projectFile.board))
     ];
 }
+
+export interface RequiredTool { key: string; executable: string; purpose: string }
+
+/** Executables a bitstream build needs for this board, with the settings key that overrides each one. */
+export function requiredBuildTools(board: string, vhdl: boolean, himbaechel = true): RequiredTool[] {
+    const family = boardToToolchain(board);
+    const nextpnr = family === ToolchainProject.ICESTORM ? 'nextpnr-ice40' : family === ToolchainProject.TRELIS ? 'nextpnr-ecp5' : himbaechel ? 'nextpnr-himbaechel' : 'nextpnr-gowin';
+    const pack = family === ToolchainProject.ICESTORM ? 'icepack' : family === ToolchainProject.TRELIS ? 'ecppack' : 'gowin_pack';
+    return [
+        { key: 'yosys', executable: 'yosys', purpose: 'síntesis' },
+        ...(vhdl ? [{ key: 'ghdl', executable: 'ghdl', purpose: 'VHDL' }] : []),
+        { key: 'nextpnr', executable: nextpnr, purpose: 'colocar y enrutar' },
+        { key: family === ToolchainProject.APICULA ? 'gowinPack' : '', executable: pack, purpose: 'bitstream' }
+    ];
+}

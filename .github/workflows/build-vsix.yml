@@ -75,7 +75,13 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Compile and run unit tests
-        run: npm run test:ci
+        # Failing lines become annotations, readable without opening the log.
+        run: |
+          set +e
+          npm run test:ci 2>&1 | tee test.log
+          status=${PIPESTATUS[0]}
+          grep -E '^✖|Error|expected|actual|\+ |- ' test.log | grep -v '^ℹ' | head -40 | while IFS= read -r line; do echo "::error title=test-windows::$line"; done
+          exit $status
 
   release:
     name: Attach installers to a tagged release

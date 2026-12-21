@@ -1,3 +1,11 @@
+# v0.16.0 · Ondas en el panel inferior, programar sin ruido y aceleradores de Apicula · 2026-12-21
+
+- **Ondas en el panel inferior**, como pestaña junto a Output, Terminal y Debug Console: simular ya no crea un tercer grupo de editor. `fpgaedudesign.waves.location = editor` vuelve al formato anterior.
+- Cursores y Δt con los decimales que resuelve el zoom (`0.3 ns` en vez de `272.653 ps`); el clic se ajusta al paso del píxel.
+- **Programar**: resumen corto (FPGA, SRAM/Flash, CRC, tiempo) en vez de todos los registros; si falla, la salida completa. `fpgaedudesign.programmer.verbose` muestra siempre el detalle.
+- Error USB al abrir el programador (`unable to open ftdi device`): un reintento automático y, si sigue, un mensaje con las causas (otro programa, Zadig/WinUSB, udev) y **Reintentar**.
+- **Aceleradores de Apicula** (numpy, msgspec, fastcrc): sus avisos se resumen en una nota; *Verificar herramientas* los revisa en el Python de `gowin_pack` e *Instalar lo que falta* los instala. Los instaladores también los añaden.
+
 # v0.15.3 · Submódulos en caja y nombres del código · 2026-12-21
 
 - Al navegar por los submódulos (árbol de Diseño, lista de módulos o doble clic en una instancia) se abre primero su **caja** (interfaz); *Abrir arquitectura* muestra el circuito. El Top sigue abriéndose en su circuito.

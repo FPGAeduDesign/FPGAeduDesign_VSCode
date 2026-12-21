@@ -505,6 +505,11 @@
             "type": "boolean",
             "default": false,
             "description": "Mostrar también las pestañas RTL/FSM/Ondas/Pines dentro del visor. Los accesos nativos de la barra superior permanecen disponibles."
+          },
+          "fpgaedudesign.programmer.verbose": {
+            "type": "boolean",
+            "default": false,
+            "description": "Mostrar en Output · FPGAeduDesign toda la salida de openFPGALoader (-v) al programar. Por defecto se muestra un resumen; si falla, siempre se muestra completa."
           }
         }
       }

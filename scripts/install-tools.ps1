@@ -58,6 +58,17 @@ if (-not (Test-Path $nextpnr)) {
     if (Test-Path $nextpnr) { Write-Host "  ✓ nextpnr-himbaechel  $nextpnr" -ForegroundColor Green }
     else { Write-Host '  ✗ nextpnr-himbaechel  no se pudo instalar' -ForegroundColor Red }
 }
+# Opcionales: numpy, msgspec y fastcrc aceleran Apicula (gowin_pack) de OSS CAD Suite; sin ellos funciona igual, pero más lento.
+foreach ($root in @((Join-Path $env:USERPROFILE 'oss-cad-suite'), 'C:\oss-cad-suite')) {
+    if (-not (Test-Path (Join-Path $root 'bin\gowin_pack.exe'))) { continue }
+    $py = Get-ChildItem $root -Recurse -Depth 2 -Include 'python3.exe', 'python.exe' -File -ErrorAction SilentlyContinue | Sort-Object { $_.Name -ne 'python3.exe' } | Select-Object -First 1
+    if (-not $py) { Write-Host "  ! No se encontró el Python de $root: se omiten los aceleradores de Apicula." -ForegroundColor Yellow; continue }
+    Say "Aceleradores de Apicula (numpy, msgspec, fastcrc) en $($py.FullName)"
+    $env:PATH = (Join-Path $root 'bin') + ';' + (Join-Path $root 'lib') + ';' + $env:PATH
+    & $py.FullName -m pip install --disable-pip-version-check --only-binary=:all: numpy msgspec fastcrc 2>&1 | ForEach-Object { Write-Host "  $_" }
+    if ($LASTEXITCODE) { Write-Host '  ! No se pudieron instalar los aceleradores: Apicula funciona igual, pero más lento.' -ForegroundColor Yellow }
+    else { Write-Host '  ✓ aceleradores de Apicula' -ForegroundColor Green }
+}
 $missing = @(@('yosys', 'ghdl', 'iverilog', 'vvp', 'gowin_pack', 'openFPGALoader') | Where-Object { -not (Test-Path (Join-Path $bin "$_.exe")) })
 if (-not (Test-Path $nextpnr)) { $missing += 'nextpnr-himbaechel' }
 $code = if ($missing) { Write-Host "  ✗ Faltan: $($missing -join ', ')" -ForegroundColor Red; 1 } else { 0 }

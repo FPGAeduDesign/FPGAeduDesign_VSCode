@@ -8,7 +8,9 @@ import { boards, HdlProject, loadProject, Language } from './model';
 import { createProject, projectNameError } from './templates';
 import { Analysis, analyze, schematic, simulate, Tools } from './engine';
 import { Cancellation, execute, programmingProgress } from './process';
-import { resolveToolchainBinPath, toolchainEnvironment } from '../utils/toolchain-environment';
+import { acceleratorInstallArgs, missingAccelerators, pythonForTool } from '../utils/python-for-tool';
+import { noDeviceFound, ProgrammerUsbError, summarizeLoaderOutput, usbOpenFailure } from './loader-output';
+import { environmentFor, resolveToolchainBinPath, toolchainEnvironment } from '../utils/toolchain-environment';
 import { affectsSetting, affectsToolSettings, getSetting, SETTINGS_SECTION, updateSetting } from '../utils/settings';
 import { PROJECT_GLOB } from '../utils/project-files';
 import { ToolchainStage } from '../stages/stage';
@@ -886,6 +888,8 @@ export class HdlWorkbench implements vscode.Disposable {
         forgetToolDirectories();
         const missing = this.toolChecklist().filter(tool => !tool.found);
         if (!missing.length) {
+            const accelerators = await this.apiculaAccelerators();
+            if (accelerators?.missing.length) { await this.installAccelerators(accelerators.python, accelerators.missing); return; }
             void vscode.window.showInformationMessage('Las siete herramientas ya están instaladas.', 'Verificar versiones').then(pick => { if (pick) { void this.action('tools'); } });
             return;
         }
@@ -924,6 +928,33 @@ export class HdlWorkbench implements vscode.Disposable {
                 this.showOperation('$(error) Faltan herramientas', true);
                 void vscode.window.showErrorMessage(`La instalación terminó${code ? ' con errores (código ' + code + ')' : ''} y aún falta: ${still.map(tool => tool.executable).join(', ')}. Revisa la terminal «Instalar herramientas HDL».`, 'Configurar rutas').then(pick => { if (pick) { void this.configureTools(); } });
             }
+        } finally { this.installing = false; }
+    }
+
+    /** The interpreter behind gowin_pack and the optional accelerators it lacks; undefined if it cannot be determined. */
+    private async apiculaAccelerators(): Promise<{ python: string; missing: string[] } | undefined> {
+        const pack = this.toolChecklist().find(tool => tool.key === 'gowinPack')?.found;
+        const python = pack && pythonForTool(pack);
+        if (!python) { return undefined; }
+        const missing = await missingAccelerators(python, environmentFor(python, toolchainEnvironment(this.runTools().bin)));
+        return missing ? { python, missing } : undefined;
+    }
+
+    /** pip install of the accelerators into gowin_pack's own interpreter, as a task the student can watch. */
+    private async installAccelerators(python: string, missing: string[]): Promise<void> {
+        const ok = await vscode.window.showInformationMessage(`Las siete herramientas están instaladas. A Apicula le faltan aceleradores opcionales: ${missing.join(', ')}.`,
+            { modal: true, detail: `Hacen más rápida la generación del bitstream. Se instalan con pip en el Python de gowin_pack:\n${python}` }, 'Instalar aceleradores');
+        if (ok !== 'Instalar aceleradores') { return; }
+        const execution = new vscode.ProcessExecution(python, acceleratorInstallArgs(), { env: environmentFor(python, toolchainEnvironment(this.runTools().bin)) as Record<string, string> });
+        const task = new vscode.Task({ type: 'fpgaedu-install' }, vscode.TaskScope.Global, 'Instalar aceleradores de Apicula', 'FPGAeduDesign', execution);
+        task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, focus: false, panel: vscode.TaskPanelKind.Dedicated, clear: true };
+        this.installing = true;
+        try {
+            const running = await vscode.tasks.executeTask(task);
+            await new Promise<void>(resolve => { const listener = vscode.tasks.onDidEndTaskProcess(event => { if (event.execution === running) { listener.dispose(); resolve(); } }); });
+            const still = (await missingAccelerators(python, environmentFor(python, toolchainEnvironment(this.runTools().bin)))) ?? missing;
+            if (!still.length) { void vscode.window.showInformationMessage('Aceleradores de Apicula instalados.'); }
+            else { void vscode.window.showWarningMessage(`No se pudieron instalar: ${still.join(', ')}. Apicula sigue funcionando sin ellos; revisa la terminal «Instalar aceleradores de Apicula».`); }
         } finally { this.installing = false; }
     }
 
@@ -1203,6 +1234,9 @@ export class HdlWorkbench implements vscode.Disposable {
                     }
                     checks.push(`✓ ${tool.executable}${version ? ' · ' + version.slice(0, 90) : ''}\n    ${found}`);
                 }
+                const accelerators = await this.apiculaAccelerators();
+                if (accelerators?.missing.length) { checks.push(`⚠ Apicula sin aceleradores opcionales: ${accelerators.missing.join(', ')} (funciona, pero más lento; Instalar lo que falta los añade)\n    ${accelerators.python}`); }
+                else if (accelerators) { checks.push(`✓ Apicula con aceleradores (${'numpy, msgspec, fastcrc'})\n    ${accelerators.python}`); }
                 this.log(checks.join('\n'));
                 this.output.show(true);
                 void (missing.length
@@ -1302,7 +1336,7 @@ export class HdlWorkbench implements vscode.Disposable {
                     }
                     this.requireTools([{ key: 'openFPGALoader', executable: 'openFPGALoader', purpose: 'programar la placa' }]);
                     if (!this.built) { throw new Error('No hay bitstream para programar.'); }
-                    args.push(this.built.files[0].file, '-v'); if (options.mode === 'flash') { args.push('-f'); }
+                    args.push(this.built.files[0].file); if (options.mode === 'flash') { args.push('-f'); }
                 }
                 this.output.show(true);
                 const destination = options?.mode === 'flash' ? 'Flash' : 'SRAM';
@@ -1311,7 +1345,34 @@ export class HdlWorkbench implements vscode.Disposable {
                 const progress = programmingProgress(percent => this.showOperation(percent === 100
                     ? '$(sync~spin) FPGA · 100 % escrito · Finalizando'
                     : '$(sync~spin) ' + headline + ' · ' + percent + ' %'));
-                await execute(loader.file, args, project.basePath, loader.env, chunk => { this.log(chunk); if (type === 'program') { progress(chunk); } }, this.cancellation);
+                const verbose = getSetting<boolean>('programmer.verbose', false);
+                if (verbose && type === 'program') { args.push('-v'); }
+                const started = Date.now();
+                const run = async (): Promise<string> => {
+                    let text = '';
+                    try {
+                        await execute(loader.file, args, project.basePath, loader.env, chunk => { text += chunk + '\n'; if (verbose) { this.log(chunk); } if (type === 'program') { progress(chunk); } }, this.cancellation);
+                        return text;
+                    } catch (error) {
+                        if (!verbose) { this.log(text); }
+                        const detail = text + '\n' + (error instanceof Error ? error.message : String(error));
+                        if (!this.cancellation?.cancelled && usbOpenFailure(detail)) { throw new ProgrammerUsbError(process.platform, detail); }
+                        if (!this.cancellation?.cancelled && noDeviceFound(detail)) { throw new Error('No se encontró la FPGA. Revisa que la placa esté conectada por USB y que el perfil sea ' + (boards.find(board => board.id === project.board)?.label || project.board) + '.'); }
+                        throw error;
+                    }
+                };
+                let text: string;
+                try { text = await run(); }
+                catch (error) {
+                    // Windows' libusb sometimes refuses the first open right after another program used the cable.
+                    if (!(error instanceof ProgrammerUsbError)) { throw error; }
+                    this.log('No se pudo abrir el programador USB; se reintenta en 1 s…');
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                    text = await run();
+                }
+                if (!verbose) { for (const line of summarizeLoaderOutput(text)) { this.log(line); } }
+                const seconds = ((Date.now() - started) / 1000).toFixed(1).replace('.', ',');
+                this.log(type === 'detect' ? 'Detección terminada.' : 'Programada en ' + destination + ' · ' + seconds + ' s.' + (verbose ? '' : ' (Detalle completo: ajuste fpgaedudesign.programmer.verbose)'));
                 this.showOperation(type === 'detect' ? '$(check) FPGA detectada' : '$(check) FPGA programada · ' + destination, true);
                 return;
             }
@@ -1323,6 +1384,9 @@ export class HdlWorkbench implements vscode.Disposable {
             if (type === 'analyze') { this.rtlStatus(cancelled ? 'stale' : 'error'); }
             else if (hardware) {
                 this.output.show(true); this.showOperation((cancelled ? '$(circle-slash) ' : '$(error) ') + summary, true);
+                if (error instanceof ProgrammerUsbError) {
+                    void vscode.window.showErrorMessage?.(error.message, 'Reintentar').then(pick => { if (pick === 'Reintentar') { void this.action(type, undefined, options); } });
+                }
                 if (error instanceof MissingToolsError) {
                     void vscode.window.showErrorMessage?.(error.message, 'Instalar ahora', 'Configurar rutas').then(pick => {
                         if (pick === 'Instalar ahora') { void this.installTools(); }

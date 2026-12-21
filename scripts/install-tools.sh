@@ -87,6 +87,16 @@ install_oss() {
     TOOLBIN="$dest/bin"
 }
 
+# Opcionales: numpy, msgspec y fastcrc hacen más rápido Apicula (gowin_pack); sin ellos funciona igual.
+ACCEL_PY=""
+accelerators() {
+    local py="$1"; [ -x "$py" ] || { warn "No se encontró el Python de Apicula: se omiten sus aceleradores."; return 0; }
+    ACCEL_PY="$py"
+    say "Aceleradores de Apicula (numpy, msgspec, fastcrc)"
+    "$py" -m pip install --disable-pip-version-check --only-binary=:all: numpy msgspec fastcrc \
+        || warn "No se pudieron instalar los aceleradores: Apicula funciona igual, pero más lento."
+}
+
 install_system() {
     say "Instalando paquetes de la distribución"
     case "$FAMILY" in
@@ -98,6 +108,7 @@ install_system() {
     say "Instalando Apicula (gowin_pack) en ~/.venvs/fpgaedudesign"
     python3 -m venv "$HOME/.venvs/fpgaedudesign"
     "$HOME/.venvs/fpgaedudesign/bin/pip" install --upgrade apycula
+    accelerators "$HOME/.venvs/fpgaedudesign/bin/python"
     TOOLBIN=""
 }
 
@@ -121,6 +132,10 @@ verify() {
         if p=$(PATH="$search" command -v "$tool"); then printf '  \033[32m✓\033[0m %-20s %s\n' "$tool" "$p"
         else printf '  \033[31m✗\033[0m %-20s no encontrado\n' "$tool"; fail=1; fi
     done
+    if [ -n "$ACCEL_PY" ]; then
+        if "$ACCEL_PY" -c 'import numpy, msgspec, fastcrc' 2>/dev/null; then printf '  \033[32m✓\033[0m %-20s %s\n' "aceleradores" "numpy, msgspec, fastcrc"
+        else printf '  \033[33m!\033[0m %-20s %s\n' "aceleradores" "incompletos (opcional: Apicula funciona, pero más lento)"; fi
+    fi
     [ "$fail" = 0 ] && echo "Todo listo. En VS Code: «Verificar herramientas HDL» para confirmarlo." \
         || warn "Faltan herramientas. Prueba el método recomendado: bash $0 (sin --system)."
     return "$fail"
@@ -128,7 +143,10 @@ verify() {
 
 base_tools
 TOOLBIN=""
-if [ "$METHOD" = oss ]; then install_oss; else install_system; fi
+if [ "$METHOD" = oss ]; then
+    install_oss
+    for py in "$HOME/oss-cad-suite/bin/python3" "$HOME/oss-cad-suite/py3bin/python3"; do [ -x "$py" ] && { accelerators "$py"; break; }; done
+else install_system; fi
 [ "$UDEV" = 1 ] && install_udev
 status=0; verify || status=1
 [ -n "$TOOLBIN" ] && echo "La extensión encuentra $TOOLBIN sola. Si prefieres fijarlo: ajuste fpgaedudesign.Toolchain.binPath = $TOOLBIN"

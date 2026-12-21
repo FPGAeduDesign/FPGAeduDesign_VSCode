@@ -46,7 +46,10 @@ export abstract class ToolchainStage {
     protected abstract onCommandPrintErrorLine(line: string): void;
     protected abstract onCommandEnd(): void;
 
-protected runCommand(commandArr: string[]): Promise<number | null> {
+    /** Raw tool output before it reaches Output; a stage may drop known noise. */
+    protected filterRaw(text: string): string { return text; }
+
+    protected runCommand(commandArr: string[]): Promise<number | null> {
         return new Promise<number | null>(async (resolve, reject) => {
             const prog = spawn(commandArr[0], commandArr.slice(1), {
                 env: environmentFor(commandArr[0], toolchainEnvironment(ToolchainStage.ossCadSuiteBinPath)),
@@ -58,7 +61,7 @@ protected runCommand(commandArr: string[]): Promise<number | null> {
             let spareErrData = '';
             this.onCommandStart()
             prog.stdout.on('data', (data) => {
-                ToolchainStage.logger.logToRaw(data.toString());
+                const raw = this.filterRaw(data.toString()); if (raw) { ToolchainStage.logger.logToRaw(raw); }
                 const lines = (spareData + data).toString().split('\n');
                 spareData = '';
                 const lastLine = lines.pop();
@@ -74,7 +77,7 @@ protected runCommand(commandArr: string[]): Promise<number | null> {
                 ToolchainStage.logger.logToBoth(err.name + ' ' + err.message + '\n' + err.stack);
             })
             prog.stderr.on('data', (data) => {
-                ToolchainStage.logger.logToRaw(data.toString());
+                const raw = this.filterRaw(data.toString()); if (raw) { ToolchainStage.logger.logToRaw(raw); }
                 const lines = (spareErrData + data).toString().split('\n');
                 spareErrData = '';
                 const lastLine = lines.pop();

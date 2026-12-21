@@ -62,3 +62,40 @@ test('on Windows a tool from another suite gets its own bin and lib first in PAT
     assert.equal(environmentFor('nextpnr-himbaechel', env, 'win32'), env, 'bare names keep the environment');
     assert.equal(environmentFor('/opt/oss/bin/nextpnr-himbaechel', { PATH: '/usr/bin' }, 'linux').PATH, '/usr/bin', 'Linux wrappers set up their own libraries');
 });
+
+test('the Python behind gowin_pack: a script shebang, a pip .exe launcher, or the interpreter shipped beside it', () => {
+    const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+    const { pythonForTool, acceleratorInstallArgs } = require('../out/utils/python-for-tool');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fpgaedu-python-'));
+    try {
+        const script = path.join(dir, 'gowin_pack');
+        const venv = path.join(dir, 'myenv-python3'); fs.writeFileSync(venv, '');
+        fs.writeFileSync(script, '#!' + venv + '\nimport sys\n');
+        assert.equal(pythonForTool(script, 'linux'), venv);
+        fs.writeFileSync(script, '#!/nonexistent/python3\n');
+        assert.notEqual(pythonForTool(script, 'linux'), '/nonexistent/python3', 'an interpreter that does not exist is never chosen');
+        fs.writeFileSync(script, '#!/usr/bin/env python3\n');
+        assert.equal(pythonForTool(script, 'linux'), 'python3');
+        const launcher = path.join(dir, 'gowin_pack.exe');
+        fs.writeFileSync(launcher, Buffer.concat([Buffer.from([0x4d, 0x5a, 0, 1, 2]), Buffer.from('\0\0#!C:\\msys64\\ucrt64\\bin\\python.exe\r\nPK\x03\x04', 'latin1')]));
+        assert.equal(pythonForTool(launcher, 'win32'), 'C:\\msys64\\ucrt64\\bin\\python.exe');
+        const oss = path.join(dir, 'oss'); fs.mkdirSync(path.join(oss, 'bin'), { recursive: true }); fs.mkdirSync(path.join(oss, 'lib'));
+        fs.writeFileSync(path.join(oss, 'bin', 'gowin_pack.exe'), 'MZ native launcher');
+        fs.writeFileSync(path.join(oss, 'lib', 'python3.exe'), '');
+        assert.equal(pythonForTool(path.join(oss, 'bin', 'gowin_pack.exe'), 'win32'), path.join(oss, 'bin', '..', 'lib', 'python3.exe'));
+        assert.equal(pythonForTool(path.join(dir, 'missing'), 'linux'), undefined);
+        assert.ok(acceleratorInstallArgs().includes('--only-binary=:all:'));
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Apicula accelerator warnings become a single note in Output', () => {
+    const { GowinPackStage } = require('../out/stages/gowin-pack');
+    const { ToolchainStage } = require('../out/stages/stage');
+    const logged = [];
+    ToolchainStage.initialize('', { logToBoth: t => logged.push(t), logToRaw: t => logged.push(t), logToSummary: () => {}, writeToBoth: () => {} }, {});
+    const stage = new GowinPackStage({ basePath: '.', name: 'x', board: 'tangnano9k' });
+    const raw = 'C:\\oss\\apycula\\bitmatrix.py:60: UserWarning: Numpy is not available, performance will be degraded.\n  warnings.warn("Numpy is not available, performance will be degraded.")\nC:\\oss\\apycula\\crc16.py:19: UserWarning: fastcrc is not available, performance will be degraded.\n  warnings.warn("fastcrc is not available, performance will be degraded.")\nreal line\n';
+    assert.equal(stage.filterRaw(raw), 'real line\n');
+    stage.onCommandEnd();
+    assert.ok(logged.some(line => /Apicula funciona sin sus aceleradores opcionales \(fastcrc, numpy\)/.test(line)));
+});

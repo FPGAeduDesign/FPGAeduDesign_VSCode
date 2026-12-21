@@ -26,6 +26,9 @@ add iverilog iverilog
 add nextpnr nextpnr
 add openFPGALoader openFPGALoader openfpgaloader
 APICULA=0; pkg=$(pick apicula python-apycula) && { wanted+=("$pkg"); APICULA=1; }
+# Opcionales que aceleran Apicula; se completan con pip más abajo si MSYS2 no los empaqueta.
+pkg=$(pick numpy python-numpy 2>/dev/null) && wanted+=("$pkg")
+pkg=$(pick msgspec python-msgspec 2>/dev/null) && wanted+=("$pkg")
 
 say "Instalando: ${wanted[*]#$P}"
 pacman -S --needed --noconfirm "${wanted[@]}" || warn "Algún paquete no se pudo instalar; revisa el mensaje de pacman."
@@ -33,6 +36,13 @@ pacman -S --needed --noconfirm "${wanted[@]}" || warn "Algún paquete no se pudo
 if [ "$APICULA" = 0 ]; then
     say "Instalando Apicula (gowin_pack) con pip"
     python -m pip install --upgrade --break-system-packages apycula || python -m pip install --upgrade apycula
+fi
+
+accel=$(python -c 'import importlib.util as u;print(" ".join(m for m in ("numpy","msgspec","fastcrc") if not u.find_spec(m)))' 2>/dev/null)
+if [ -n "$accel" ]; then
+    say "Aceleradores de Apicula que faltan: $accel"
+    python -m pip install --disable-pip-version-check --only-binary=:all: --break-system-packages $accel \
+        || warn "No se pudieron instalar ($accel): Apicula funciona igual, pero más lento."
 fi
 
 say "Verificación (/ucrt64/bin)"

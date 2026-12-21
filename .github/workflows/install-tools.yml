@@ -94,3 +94,26 @@ jobs:
           if ($LASTEXITCODE -or -not (Test-Path demo.fs)) { Write-Output '::error title=Windows::gowin_pack falló'; exit 1 }
           Write-Output "::notice title=Windows · bitstream::demo.fs $((Get-Item demo.fs).Length) bytes"
 
+      - uses: actions/setup-node@v5
+        if: always()
+        with: { node-version: 20 }
+      - name: Apicula accelerators (the extension's own detection)
+        if: always()
+        shell: pwsh
+        run: |
+          npm ci --no-audit --no-fund *> $null; npm run -s compile
+          $oss = "$env:USERPROFILE\oss-cad-suite"
+          Get-ChildItem $oss -Recurse -Depth 2 -Include 'python3.exe','python.exe' -File | ForEach-Object { Write-Output "::notice title=Windows · Python de OSS::$($_.FullName)" }
+          $fail = 0
+          foreach ($pack in "$oss\bin\gowin_pack.exe", 'C:\msys64\ucrt64\bin\gowin_pack.exe') {
+            $env:PATH = "$(Split-Path $pack);$(Join-Path (Split-Path (Split-Path $pack)) 'lib');C:\msys64\ucrt64\bin;$env:PATH"
+            $r = node -e "const p=require('./out/utils/python-for-tool');const py=p.pythonForTool(process.argv[1]);p.missingAccelerators(py||'none').then(m=>console.log((py||'sin Python')+' · faltan: '+(m?m.join(',')||'ninguno':'no ejecuta')))" $pack
+            Write-Output "::notice title=Windows · $(Split-Path -Leaf (Split-Path (Split-Path $pack)))::$r"
+            if ($pack -like "$oss*" -and $r -notmatch 'faltan: ninguno') { $fail = 1 }
+          }
+          $env:PATH = "$oss\bin;$oss\lib;$env:PATH"
+          Set-Location examples/hdl/demo-verilog
+          $warn = (& "$oss\bin\gowin_pack.exe" -d GW1N-9C -o oss.fs pnr.json 2>&1) -join "`n"
+          Write-Output ("::notice title=Windows · gowin_pack de OSS::" + ($(if ($warn -match 'not available') { 'con avisos: ' + ($warn -replace "`n", '%0A') } else { 'sin avisos' })) + " · $((Get-Item oss.fs).Length) bytes")
+          if ($warn -match 'not available') { $fail = 1 }
+          exit $fail

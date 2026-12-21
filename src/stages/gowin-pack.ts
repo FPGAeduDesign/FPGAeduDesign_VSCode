@@ -28,19 +28,37 @@ export class GowinPackStage extends ToolchainStage {
     protected onCommandStart(): void {
         ToolchainStage.logger.logToBoth('Starting Bitstream Generation with Apicula');
     }
+    private missingAccelerators = new Set<string>();
+
+    /** Apicula warns once per optional accelerator (numpy, msgspec, fastcrc): replaced by a single note. */
+    protected filterRaw(text: string): string {
+        const kept = text.split(/(?<=\n)/).filter(line => {
+            const missing = /UserWarning: (\w+) is not available, performance will be degraded/.exec(line);
+            if (missing) { this.missingAccelerators.add(missing[1].toLowerCase()); return false; }
+            return !/warnings\.warn\(".*performance will be degraded/.test(line);
+        });
+        return kept.join('');
+    }
     protected onCommandPrintLine(line: string): void {
-        if (line.toLowerCase().includes('numpy')) {
+        if (isAcceleratorNoise(line)) {
             return;
         }
         ToolchainStage.logger.logToSummary(line);
     }
     protected onCommandPrintErrorLine(line: string): void {
-        if (line.toLowerCase().includes('numpy')) {
+        if (isAcceleratorNoise(line)) {
             return;
         }
         ToolchainStage.logger.logToSummary(line);
     }
     protected onCommandEnd(): void {
+        if (this.missingAccelerators.size) {
+            ToolchainStage.logger.logToBoth(`Nota: Apicula funciona sin sus aceleradores opcionales (${[...this.missingAccelerators].sort().join(', ')}), pero más lento. Instálalos con Herramientas → Instalar lo que falta.`);
+        }
         ToolchainStage.logger.logToBoth('Finished Bitstream Generation');
-    }   
+    }
+}
+
+function isAcceleratorNoise(line: string): boolean {
+    return /is not available, performance will be degraded/.test(line);
 }

@@ -78,9 +78,7 @@
     "onCommand:fpgaedu.hdl.selectSignal",
     "onCommand:fpgaedu.hdl.signalClock",
     "onCommand:fpgaedu.hdl.signalPulse",
-    "onCommand:fpgaedu.hdl.useTestbench",
-    "onCommand:fpgaedu.hdl.migrateProject",
-    "onCommand:fpgaedu.migrateSettings"
+    "onCommand:fpgaedu.hdl.useTestbench"
   ],
   "publisher": "fpgaedudesign",
   "main": "./out/extension.js",
@@ -269,16 +267,6 @@
         "enablement": "!fpgaedu.busy"
       },
       {
-        "command": "fpgaedu.hdl.migrateProject",
-        "title": "Migrar proyecto al formato .fpgaedudesign.json",
-        "category": "FPGAeduDesign"
-      },
-      {
-        "command": "fpgaedu.migrateSettings",
-        "title": "Copiar ajustes antiguos (lushay.*) a fpgaedudesign.*",
-        "category": "FPGAeduDesign"
-      },
-      {
         "command": "fpgaedu.hdl.build",
         "title": "Generar bitstream",
         "icon": "$(package)",
@@ -459,20 +447,6 @@
             "default": "",
             "description": "The path to OSS Cad Suite"
           },
-          "fpgaedudesign.Build.toolchain": {
-            "type": "string",
-            "enum": [
-              "open-source",
-              "cloud"
-            ],
-            "description": "The toolchain to use for building",
-            "default": "open-source"
-          },
-          "fpgaedudesign.Build.cloudApiKey": {
-            "type": "string",
-            "description": "API Key for cloud build",
-            "default": ""
-          },
           "fpgaedudesign.Build.overrideNextpnrPath": {
             "type": "string",
             "description": "Override the path to nextpnr",
@@ -528,10 +502,7 @@
     ],
     "jsonValidation": [
       {
-        "fileMatch": [
-          "*.fpgaedudesign.json",
-          "*.lushay.json"
-        ],
+        "fileMatch": "*.fpgaedudesign.json",
         "url": "./fpgaedudesign.schema.json"
       }
     ],

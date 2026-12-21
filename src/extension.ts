@@ -17,8 +17,8 @@ import { ModuleDebuggerWebviewContentProvider } from './panels/module-debugger';
 import { usesVhdl } from './utils/yosys-command';
 import { HdlWorkbench } from './hdl/workbench';
 import { resolveToolchainBinPath, toolchainEnvironment } from './utils/toolchain-environment';
-import { getSetting, migrateLegacySettings, pendingLegacySettings, SETTINGS_SECTION, updateSetting } from './utils/settings';
-import { PROJECT_GLOB, preferCurrentFormat, projectNameFromFile, withProjectSuffix } from './utils/project-files';
+import { getSetting, SETTINGS_SECTION, updateSetting } from './utils/settings';
+import { PROJECT_GLOB, projectNameFromFile, withProjectSuffix } from './utils/project-files';
 
 let myStatusBarItem: vscode.StatusBarItem;
 let projectStatusBarItem: vscode.StatusBarItem;
@@ -182,8 +182,6 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(projectStatusBarItem);
     context.subscriptions.push(vscode.commands.registerCommand(SELECT_PROJECT_CMD_ID, selectProjectFile));
     projectStatusBarItem.show();
-    context.subscriptions.push(vscode.commands.registerCommand('fpgaedu.migrateSettings', () => copyLegacySettings(true)));
-    void offerSettingsMigration(context);
 
     context.subscriptions.push(vscode.window.onDidChangeActiveTextEditor((editor) => {
         updateStatusBarItem();
@@ -242,7 +240,7 @@ async function selectProjectFile(): Promise<void> {
         vscode.window.showErrorMessage('No workspace open');
         return;
     }
-    const projectFiles = (await vscode.workspace.findFiles(PROJECT_GLOB)).filter((file, _index, all) => preferCurrentFormat(all.map(item => item.fsPath)).includes(file.fsPath));
+    const projectFiles = await vscode.workspace.findFiles(PROJECT_GLOB);
     const projectMap: Record<string, string> = {};
     const projectFullMap: Record<string, string> = {};
     let useFullMap = false;
@@ -391,12 +389,9 @@ async function clickedPanelButton(): Promise<void> {
         logToSummary,
         writeToBoth
     }
-    const apiKey = getSetting<string>('Build.cloudApiKey', '');
-
     ToolchainStage.initialize(
         ossCadPath,
         logger,
-        apiKey,
         await getConfigOverrides()
     )
 
@@ -451,7 +446,6 @@ async function clickedPanelButton(): Promise<void> {
     }
 
     logToBoth('Starting FPGA Toolchain');
-    const toolchain = getSetting<'open-source' | 'cloud'>('Build.toolchain', 'open-source');
 
     const validSettings = await validateProjectFileAndOption(projectFile, option as CommandOption);
     if (!validSettings) {
@@ -459,7 +453,7 @@ async function clickedPanelButton(): Promise<void> {
     }
     let stages;
     try {
-        stages = getStagesForOption(projectFile, option as CommandOption, toolchain);
+        stages = getStagesForOption(projectFile, option as CommandOption);
     } catch (error) {
         logToBoth('Error: ' + String(error));
         return;
@@ -683,27 +677,6 @@ function closeCurrentConnection(): Promise<void> {
             resolve();
         })
     });
-}
-
-const SETTINGS_PROMPT_KEY = 'fpgaedudesign.settingsMigration.dismissed';
-
-async function copyLegacySettings(reportNothing: boolean): Promise<void> {
-    const copied = await migrateLegacySettings();
-    if (copied) {
-        vscode.window.showInformationMessage(`Se copiaron ${copied} ajuste(s) a ${SETTINGS_SECTION}.*. Los ajustes antiguos se conservan para versiones anteriores.`);
-    } else if (reportNothing) {
-        vscode.window.showInformationMessage(`No hay ajustes lushay.* ni fpgaedu.* pendientes de copiar a ${SETTINGS_SECTION}.*.`);
-    }
-}
-
-async function offerSettingsMigration(context: vscode.ExtensionContext): Promise<void> {
-    if (context.globalState.get<boolean>(SETTINGS_PROMPT_KEY) || !pendingLegacySettings().length) { return; }
-    const copy = 'Copiar ajustes', never = 'No volver a preguntar';
-    const choice = await vscode.window.showInformationMessage(
-        `FPGAeduDesign ahora guarda sus ajustes en ${SETTINGS_SECTION}.*. Tus ajustes lushay.* siguen funcionando; ¿quieres copiarlos al nombre nuevo?`,
-        copy, 'Ahora no', never);
-    if (choice === copy) { await copyLegacySettings(false); }
-    if (choice === never) { await context.globalState.update(SETTINGS_PROMPT_KEY, true); }
 }
 
 export function deactivate() {}

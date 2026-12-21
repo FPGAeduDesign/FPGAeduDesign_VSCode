@@ -1,5 +1,4 @@
 {
   "fpgaedudesign.Toolchain.binPath": "",
-  "fpgaedudesign.OssCadSuite.path": "/opt/oss-cad-suite",
-  "fpgaedudesign.Build.toolchain": "open-source"
+  "fpgaedudesign.OssCadSuite.path": "/opt/oss-cad-suite"
 }

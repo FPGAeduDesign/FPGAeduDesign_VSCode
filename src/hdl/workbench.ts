@@ -10,11 +10,7 @@ import { Analysis, analyze, schematic, simulate, Tools } from './engine';
 import { Cancellation, execute, programmingProgress } from './process';
 import { resolveToolchainBinPath, toolchainEnvironment } from '../utils/toolchain-environment';
 import { affectsSetting, affectsToolSettings, getSetting, SETTINGS_SECTION, updateSetting } from '../utils/settings';
-import { isLegacyProjectFile, migratedProjectPath, PROJECT_GLOB, PROJECT_SUFFIX, preferCurrentFormat } from '../utils/project-files';
-
-const MIGRATION_DISMISSED_KEY = 'fpgaedudesign.projectMigration.dismissed';
-/** workspaceState keys that are suffixed with a project path and must follow a renamed project. */
-const PROJECT_STATE_PREFIXES = ['fpgaedu.simulation.', 'fpgaedu.tb.', 'fpgaedu.autoAnalyze.'];
+import { PROJECT_GLOB } from '../utils/project-files';
 import { ToolchainStage } from '../stages/stage';
 import { getStagesForOption } from '../stages';
 import { CommandOption } from '../utils/command-options';
@@ -79,7 +75,6 @@ export class HdlWorkbench implements vscode.Disposable {
         register('chooseProject', () => this.choose());
         register('activateProject', (file: string) => this.useProject(file, false));
         register('removeProject', (node: ExplorerNode) => this.removeProject(node));
-        register('migrateProject', (target?: string | ExplorerNode) => this.migrateProject(typeof target === 'string' ? target : target?.projectPath));
         register('refresh', () => this.explorer?.discover());
         register('view', (view: string, options?: any) => this.navigate(view, options));
         register('file', async (file: string) => { const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(file)); await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One, preview: false }); });
@@ -171,7 +166,7 @@ export class HdlWorkbench implements vscode.Disposable {
     private async ensureProject(): Promise<void> {
         if (this.projectPath && fs.existsSync(this.projectPath)) { return; }
         const found = await vscode.workspace.findFiles(PROJECT_GLOB, '**/{node_modules,.fpgaedu_hdl}/**', 100);
-        const files = preferCurrentFormat(found.map(file => file.fsPath)).filter(file => !this.explorer?.isHidden(file));
+        const files = found.map(file => file.fsPath).filter(file => !this.explorer?.isHidden(file));
         if (files.length === 1) { await this.useProject(files[0], false); }
     }
 
@@ -509,7 +504,6 @@ export class HdlWorkbench implements vscode.Disposable {
         if (this.busy) { throw new Error('Espera a que termine la operación antes de cambiar de proyecto.'); }
         const project = loadProject(file);
         this.explorer?.rememberProject(file);
-        void this.offerProjectMigration(file);
         if (this.projectPath === file) { this.sendProject(); return; }
         this.resetAutomatic(); this.clearSource();
         this.post({ type: 'projectReset' });
@@ -524,54 +518,6 @@ export class HdlWorkbench implements vscode.Disposable {
         void this.panels.get('waves')?.webview.postMessage({ type: 'waveControl', action: 'configure', ...this.simulationConfig() });
         const location = revealTop ? moduleSource(project, project.top || 'top') : undefined;
         if (location) { await this.revealSource(location); }
-    }
-
-    private readonly migrationOffered = new Set<string>();
-
-    /** Asks once per session; the user can also silence it per project. */
-    private async offerProjectMigration(file: string): Promise<void> {
-        if (!isLegacyProjectFile(file) || this.migrationOffered.has(file) || typeof vscode.window.showInformationMessage !== 'function') { return; }
-        if (this.context.workspaceState.get<string[]>(MIGRATION_DISMISSED_KEY, []).includes(file)) { return; }
-        this.migrationOffered.add(file);
-        const migrate = 'Migrar', never = 'No volver a preguntar';
-        const choice = await vscode.window.showInformationMessage(
-            `El proyecto ${path.basename(file)} usa el formato antiguo .lushay.json. ¿Renombrarlo a ${path.basename(migratedProjectPath(file))}? Su contenido no cambia.`,
-            migrate, 'Ahora no', never);
-        if (choice === migrate) {
-            try { await this.migrateProject(file); } catch (error) { await vscode.window.showErrorMessage(String(error)); }
-        } else if (choice === never) {
-            await this.context.workspaceState.update(MIGRATION_DISMISSED_KEY, [...this.context.workspaceState.get<string[]>(MIGRATION_DISMISSED_KEY, []), file]);
-        }
-    }
-
-    /** Renames <name>.lushay.json to <name>.fpgaedudesign.json and carries its saved session state along. */
-    private async migrateProject(file?: string): Promise<string | undefined> {
-        const source = file || this.projectPath;
-        if (!source) { throw new Error('Abre un proyecto HDL.'); }
-        if (!isLegacyProjectFile(source)) {
-            void vscode.window.showInformationMessage?.(`${path.basename(source)} ya usa el formato ${PROJECT_SUFFIX}.`);
-            return source;
-        }
-        if (this.busy) { throw new Error('Espera a que termine la operación antes de migrar el proyecto.'); }
-        const target = migratedProjectPath(source);
-        if (fs.existsSync(target)) { throw new Error(`Ya existe ${path.basename(target)} junto a ${path.basename(source)}. Revisa cuál conservar antes de migrar.`); }
-        if (vscode.workspace.textDocuments.some(document => document.uri.fsPath === source && document.isDirty)) { throw new Error('Guarda primero el archivo del proyecto antes de migrarlo.'); }
-        fs.renameSync(source, target);
-        const state = this.context.workspaceState;
-        for (const prefix of PROJECT_STATE_PREFIXES) {
-            const value = state.get(prefix + source);
-            if (value !== undefined) { await state.update(prefix + target, value); await state.update(prefix + source, undefined); }
-        }
-        if (this.projectPath === source) {
-            this.projectPath = target;
-            await state.update('fpgaedu.project', target);
-            this.invalidateBuild();
-            this.select(loadProject(target));
-            this.sendProject();
-        }
-        await this.explorer?.renameProject(source, target);
-        void vscode.window.showInformationMessage?.(`Proyecto migrado a ${path.basename(target)}.`);
-        return target;
     }
 
     private async removeProject(node?: ExplorerNode): Promise<void> {
@@ -623,7 +569,7 @@ export class HdlWorkbench implements vscode.Disposable {
     private async choose(): Promise<void> {
         if (this.busy) { throw new Error('Espera a que termine la operación antes de cambiar de proyecto.'); }
         const files = await vscode.window.showOpenDialog({
-            canSelectMany: false, openLabel: 'Abrir proyecto HDL', filters: { ['Proyecto FPGAeduDesign (.fpgaedudesign.json, .lushay.json)']: ['json'] },
+            canSelectMany: false, openLabel: 'Abrir proyecto HDL', filters: { ['Proyecto FPGAeduDesign (.fpgaedudesign.json)']: ['json'] },
             defaultUri: this.projectPath ? vscode.Uri.file(path.dirname(this.projectPath)) : undefined
         });
         if (files?.[0]) {
@@ -786,7 +732,7 @@ export class HdlWorkbench implements vscode.Disposable {
             const actions: (vscode.QuickPickItem & { action: 'empty' | 'example' | 'open' })[] = [
                 { label: '$(new-file) Crear proyecto vacío', description: 'Configuración y pines', action: 'empty' },
                 { label: '$(beaker) Crear proyecto de ejemplo', description: 'RTL, FSM y testbench', action: 'example' },
-                { label: '$(folder-opened) Abrir proyecto existente', description: '.fpgaedudesign.json o .lushay.json', action: 'open' }
+                { label: '$(folder-opened) Abrir proyecto existente', description: '.fpgaedudesign.json', action: 'open' }
             ];
             const choice = await vscode.window.showQuickPick(actions, { title: 'Añadir proyecto HDL', placeHolder: 'Elige cómo empezar' });
             if (!choice) { return; }
@@ -1187,9 +1133,9 @@ export class HdlWorkbench implements vscode.Disposable {
 
     private async build(project: HdlProject): Promise<string[]> {
         const {bin,overrides}=this.searchTools();
-        ToolchainStage.initialize(bin || '', { logToBoth: this.log, logToRaw: this.log, logToSummary: () => {}, writeToBoth: this.log }, '', overrides);
+        ToolchainStage.initialize(bin || '', { logToBoth: this.log, logToRaw: this.log, logToSummary: () => {}, writeToBoth: this.log }, overrides);
         let previous: ToolchainStage | undefined;
-        const stages = getStagesForOption(project, CommandOption.BUILD_ONLY, 'open-source');
+        const stages = getStagesForOption(project, CommandOption.BUILD_ONLY);
         for (const [index, stageClass] of stages.entries()) {
             if (this.cancellation?.cancelled) { throw new Error('Operacion cancelada.'); }
             const stage = new stageClass(project);

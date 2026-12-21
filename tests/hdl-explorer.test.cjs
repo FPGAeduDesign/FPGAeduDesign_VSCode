@@ -431,26 +431,3 @@ test('openFPGALoader percentages survive split and colored chunks, and ignore er
     progress('5.80%\r\x1b[32mLoad SRAM [xxxxx] 100%\x1b[0m\r');
     assert.deepEqual(values, [15,100]);
 });
-test('legacy .lushay.json projects still open and migrate to .fpgaedudesign.json keeping their saved state',async()=>{
-    const x=setup();
-    try {
-        const current=createProject(env.dir,'old','vhdl','tangnano9k'),legacy=current.replace(/\.fpgaedudesign\.json$/,'.lushay.json');
-        fs.renameSync(current,legacy);
-        await x.wb.useProject(legacy);
-        assert.equal(x.wb.projectPath,legacy);
-        x.saved['fpgaedu.autoAnalyze.'+legacy]=false;
-        await env.commands.get('fpgaedu.hdl.migrateProject')();
-        assert.equal(x.wb.projectPath,current);
-        assert.ok(fs.existsSync(current));
-        assert.ok(!fs.existsSync(legacy));
-        assert.equal(x.saved['fpgaedu.project'],current);
-        assert.equal(x.saved['fpgaedu.autoAnalyze.'+current],false);
-        assert.equal(x.saved['fpgaedu.autoAnalyze.'+legacy],undefined);
-        assert.ok(x.saved['fpgaedu.projects.opened'].includes(current));
-        assert.ok(!x.saved['fpgaedu.projects.opened'].includes(legacy));
-        fs.copyFileSync(current,legacy);
-        await env.commands.get('fpgaedu.hdl.migrateProject')(legacy);
-        assert.match(env.errors.at(-1),/Ya existe/);
-        assert.ok(fs.existsSync(legacy)&&fs.existsSync(current));
-    } finally { x.close(); }
-});

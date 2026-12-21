@@ -1,4 +1,3 @@
 {
-  "fpgaedudesign.Toolchain.binPath": "C:/msys64/ucrt64/bin",
-  "fpgaedudesign.Build.toolchain": "open-source"
+  "fpgaedudesign.Toolchain.binPath": "C:/msys64/ucrt64/bin"
 }

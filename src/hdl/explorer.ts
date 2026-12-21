@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
 import { boards, HdlProject, loadProject } from './model';
-import { PROJECT_GLOB, preferCurrentFormat } from '../utils/project-files';
+import { PROJECT_GLOB } from '../utils/project-files';
 import { declaredInstances, declaredUnits, findDeclaredUnit, findProjectTop } from './source-index';
 import type { Analysis } from './engine';
 import { simulationTime, timeLabel } from './simulation-time';
@@ -67,7 +67,7 @@ export class HdlExplorer implements vscode.Disposable {
         const generation = ++this.generation;
         const files = await vscode.workspace.findFiles(PROJECT_GLOB, '**/{node_modules,.git,.fpgaedu_hdl}/**', 100);
         if (generation !== this.generation) { return; }
-        this.files = preferCurrentFormat(files.map(file => file.fsPath)).sort(); this.refresh();
+        this.files = files.map(file => file.fsPath).sort(); this.refresh();
     }
     public refresh(): void { for (const provider of this.providers) { provider.fire(undefined); } }
     public projectPaths(): string[] {
@@ -82,14 +82,6 @@ export class HdlExplorer implements vscode.Disposable {
         if (this.openedProjects.includes(file)) { return; }
         this.openedProjects = [...this.openedProjects.filter(project => fs.existsSync(project)), file];
         void this.context.workspaceState.update('fpgaedu.projects.opened', this.openedProjects);
-    }
-    /** Keeps remembered and hidden entries when a project file is renamed by migration. */
-    public async renameProject(from: string, to: string): Promise<void> {
-        this.openedProjects = [...new Set(this.openedProjects.map(project => project === from ? to : project))];
-        if (this.hiddenProjects.delete(from)) { this.hiddenProjects.add(to); }
-        await this.context.workspaceState.update('fpgaedu.projects.hidden', [...this.hiddenProjects]);
-        await this.context.workspaceState.update('fpgaedu.projects.opened', this.openedProjects);
-        await this.discover();
     }
     public async forgetProject(file: string): Promise<void> {
         this.hiddenProjects.add(file);

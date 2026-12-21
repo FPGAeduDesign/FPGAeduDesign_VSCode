@@ -38,12 +38,11 @@ test('pin parsing preserves non-zero and ascending indices', () => {
     assert.deepEqual(portsFromYosysLine('some unrelated log message'), []);
 });
 
-test('unsupported VHDL operations stop before cloud, simulation or mixed-language builds', () => {
+test('unsupported VHDL operations stop before simulation or mixed-language builds', () => {
     const project = projectAt('/tmp/example');
-    assert.throws(() => getStagesForOption(project, CommandOption.BUILD_ONLY, 'cloud'), /local open-source/);
-    assert.throws(() => getStagesForOption(project, CommandOption.RUN_TESTBENCH, 'open-source'), /iVerilog/);
-    assert.throws(() => getStagesForOption({ ...project, includedFilePaths: ['a.vhd', 'b.v'] }, CommandOption.BUILD_ONLY, 'open-source'), /Mixed/);
-    assert.equal(getStagesForOption(project, CommandOption.PROGRAM_ONLY, 'cloud').length, 1);
+    assert.throws(() => getStagesForOption(project, CommandOption.RUN_TESTBENCH), /iVerilog/);
+    assert.throws(() => getStagesForOption({ ...project, includedFilePaths: ['a.vhd', 'b.v'] }, CommandOption.BUILD_ONLY), /Mixed/);
+    assert.equal(getStagesForOption(project, CommandOption.PROGRAM_ONLY).length, 1);
 });
 
 test('built-in and external plugin configurations are supported', () => {
@@ -67,13 +66,13 @@ test('project parser discovers VHDL and preserves an explicit dependency order',
     for (const file of sourceFiles) {
         fs.writeFileSync(path.join(basePath, file), '');
     }
-    const projectPath = path.join(basePath, 'demo.lushay.json');
+    const projectPath = path.join(basePath, 'demo.fpgaedudesign.json');
     const originalLoad = Module._load;
     const vscode = {
         workspace: {
             workspaceFolders: [{ name: 'example', uri: { fsPath: basePath } }],
             findFiles: async glob => {
-                const names = glob.includes('lushay}.json') ? ['demo.lushay.json'] :
+                const names = glob.endsWith('*.fpgaedudesign.json') ? ['demo.fpgaedudesign.json'] :
                     glob.includes('{') ? sourceFiles.filter(file => /\.(v|vhd|vhdl)$/i.test(file)) :
                     glob.endsWith('*.v') ? sourceFiles.filter(file => file.endsWith('.v')) : [];
                 return names.map(name => ({ fsPath: path.join(basePath, name) }));
@@ -110,7 +109,7 @@ test('real GHDL/Yosys integration and Gowin bitstreams', { skip: !suite }, async
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lushay VHDL integration '));
     const messages = [];
     const logger = Object.fromEntries(['logToBoth', 'logToRaw', 'logToSummary', 'writeToBoth'].map(method => [method, message => messages.push(message)]));
-    ToolchainStage.initialize(bin, logger, '', {});
+    ToolchainStage.initialize(bin, logger, {});
 
     function fixture(name) {
         const basePath = path.join(root, name);
@@ -119,7 +118,7 @@ test('real GHDL/Yosys integration and Gowin bitstreams', { skip: !suite }, async
     }
     async function build(project) {
         let previous;
-        for (const Stage of getStagesForOption(project, CommandOption.BUILD_ONLY, 'open-source')) {
+        for (const Stage of getStagesForOption(project, CommandOption.BUILD_ONLY)) {
             const stage = new Stage(project);
             const status = await stage.runProg(previous);
             assert.equal(status, 0, messages.join('\n').slice(-7000));

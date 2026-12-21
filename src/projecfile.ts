@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import { boardToToolchain, ToolchainProject } from './utils/device-info';
 import { isSynthesisFile } from './utils/yosys-command';
 import { loadProject } from './hdl/model';
-import { PROJECT_GLOB, preferCurrentFormat, projectNameFromFile } from './utils/project-files';
+import { PROJECT_GLOB, projectNameFromFile } from './utils/project-files';
 
 export interface ProjectFile {
     name: string;
@@ -49,9 +49,7 @@ export async function parseProjectFile(logger?: Logger, selectedProject?: string
         return;
     }
 
-    const foundProjects = await vscode.workspace.findFiles(PROJECT_GLOB);
-    const current = new Set(preferCurrentFormat(foundProjects.map(file => file.fsPath)));
-    const projectFiles = foundProjects.filter(file => current.has(file.fsPath));
+    const projectFiles = await vscode.workspace.findFiles(PROJECT_GLOB);
     if (!vscode.workspace.workspaceFolders?.length) {
         logger?.logToBoth('Error no <project>.fpgaedudesign.json file or workspace found');
         return;

@@ -29,9 +29,9 @@ test('real HDL flow: elaborate, extract FSM, render hierarchy, simulate and gene
                 assert.match(sim.output, /PASS: 24 flancos verificados/);
                 assert.ok(sim.trace.signals.some(signal => /state_view/.test(signal.name)));
                 assert.ok(sim.trace.signals.some(signal => /\.led$/.test(signal.name) && signal.changes.some(([, value]) => value === '1')));
-                ToolchainStage.initialize(bin, { logToBoth: log, logToRaw: log, logToSummary: () => {}, writeToBoth: log }, '', {});
+                ToolchainStage.initialize(bin, { logToBoth: log, logToRaw: log, logToSummary: () => {}, writeToBoth: log }, {});
                 let previous;
-                for (const Stage of getStagesForOption(project, CommandOption.BUILD_ONLY, 'open-source')) {
+                for (const Stage of getStagesForOption(project, CommandOption.BUILD_ONLY)) {
                     const stage = new Stage(project); assert.equal(await stage.runProg(previous), 0, 'See tools.log'); previous = stage;
                 }
                 assert.ok(fs.statSync(path.join(project.basePath, project.name + '.fs')).size > 1000);

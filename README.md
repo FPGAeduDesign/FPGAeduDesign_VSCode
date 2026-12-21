@@ -17,7 +17,7 @@ En RTL, **Vista → Compacta** reúne cadenas de AND, OR y XOR en símbolos de v
 
 **Para comenzar**
 
-1. Abre FPGAeduDesign en la barra lateral y pulsa **Añadir proyecto HDL**. Crea uno vacío, elige un ejemplo o abre un archivo `.fpgaedudesign.json`. Los proyectos anteriores `.lushay.json` se siguen abriendo, y la extensión ofrece migrarlos.
+1. Abre FPGAeduDesign en la barra lateral y pulsa **Añadir proyecto HDL**. Crea uno vacío, elige un ejemplo o abre un archivo `.fpgaedudesign.json`.
 2. Crea o añade tus archivos en **Sources**, selecciona el **Top** y pulsa **Analizar RTL** en Diseño.
 3. En **Simulación → Configuración**, elige el testbench o el modo interactivo, ajusta los tiempos y ejecuta la simulación.
 4. Asigna los pines de tu placa y utiliza **Generar bitstream** y **Programar FPGA en SRAM** en Diseño. Su menú ofrece la programación en Flash.

@@ -3,7 +3,6 @@ import { EcpPackStage } from './stages/ecp-pack';
 import { GowinPackStage } from './stages/gowin-pack';
 import { IcePackStage } from './stages/ice-pack';
 import { IVerilogTestbenchStage } from './stages/iverilog';
-import { SendToServerStage, YosysGowinPrepareProjectStage } from './stages/lushay-cloud-stages';
 import { NextPnrEcp5Stage, NextPnrGowinStage, NextPnrIce40Stage } from './stages/nextpnr';
 import { OpenFPGALoaderExternalFlashStage } from './stages/openfpgaloader-external-flash';
 import { OpenFPGALoaderProgramStage } from './stages/openfpgaloader-program';
@@ -41,14 +40,11 @@ export function getBuildStagesForToolchain(toolchain: ToolchainProject): StageCl
     throw new Error('Unknown toolchain');
 }
 
-export function getStagesForOption(projectFile: ProjectFile, option: CommandOption, toolchainSource: 'open-source' | 'cloud'): StageClass[] {
+export function getStagesForOption(projectFile: ProjectFile, option: CommandOption): StageClass[] {
     const building = option === CommandOption.BUILD_ONLY || option === CommandOption.BUILD_AND_PROGRAM;
     if (usesVhdl(projectFile)) {
         if (building && !projectFile.includedFilePaths.every(isVhdlFile)) {
             throw new Error('Mixed VHDL/Verilog synthesis is not supported yet. Select one source language in includedFiles.');
-        }
-        if (building && toolchainSource === 'cloud') {
-            throw new Error('VHDL synthesis requires the local open-source toolchain; cloud builds are not supported by this integration.');
         }
         if (option === CommandOption.RUN_TESTBENCH) {
             throw new Error('Run Testbench currently uses iVerilog and does not support VHDL projects. Use GHDL to run VHDL testbenches.');
@@ -58,23 +54,6 @@ export function getStagesForOption(projectFile: ProjectFile, option: CommandOpti
         throw new Error('VHDL testbenches must be run with GHDL; iVerilog accepts Verilog testbenches only.');
     }
     const toolchain = boardToToolchain(projectFile.board);
-    if (toolchain == ToolchainProject.APICULA && toolchainSource === 'cloud') {
-        if (option === CommandOption.BUILD_ONLY) {
-            return [
-                ...(projectFile.skipCstChecking ? [] : [YosysCSTCheckStage]),
-                YosysGowinPrepareProjectStage,
-                SendToServerStage
-            ]
-        }
-        if (option === CommandOption.BUILD_AND_PROGRAM) {
-            return [
-                ...(projectFile.skipCstChecking ? [] : [YosysCSTCheckStage]),
-                YosysGowinPrepareProjectStage,
-                SendToServerStage,
-                OpenFPGALoaderProgramStage
-            ];
-        }
-    }
     if (option === CommandOption.BUILD_ONLY) {
         return [
             ...(projectFile.skipCstChecking ? [] : [YosysCSTCheckStage]),

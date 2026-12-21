@@ -5,18 +5,15 @@ import { toolchainEnvironment } from '../utils/toolchain-environment';
 export abstract class ToolchainStage {
     protected static ossCadSuiteBinPath: string;
     protected static logger: Logger;
-    public static apiKey: string;
     protected static overrides: Record<string, string> = {};
 
     public static initialize(
         ossCadSuitPath: string,
         logger: Logger,
-        apiKey: string,
         overrides: Record<string, string>
     ) {
         this.ossCadSuiteBinPath = ossCadSuitPath;
         this.logger = logger;
-        this.apiKey = apiKey;
         this.overrides = overrides;
     }
 

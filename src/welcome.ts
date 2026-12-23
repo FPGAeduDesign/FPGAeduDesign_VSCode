@@ -1,7 +1,10 @@
 import * as fs from 'fs';
+import * as os from 'os';
+import { execFileSync } from 'child_process';
 import * as path from 'path';
 import { randomBytes } from 'crypto';
 import * as vscode from 'vscode';
+import { cuscoScene, cuscoStyle } from './cusco';
 import { Language, language } from './i18n';
 import { getSetting, updateSetting, affectsSetting } from './utils/settings';
 
@@ -28,7 +31,7 @@ const actions: Record<string, string> = {
 
 const texts: Record<Language, Record<string, string>> = {
     es: {
-        title: 'Bienvenida', subtitle: 'Diseña, simula y programa tu FPGA desde VS Code.',
+        title: 'Bienvenida', meaning: 'FPGA Educación &amp; Diseño', subtitle: 'Diseña, simula y programa tu FPGA desde VS Code.',
         start: 'Tu primer circuito en 4 pasos',
         install: 'Instala las herramientas', installText: 'Yosys, GHDL, nextpnr y openFPGALoader, entre otras.', installButton: 'Instalar',
         verify: 'Comprueba que todo responde', verifyText: 'Te dice qué falta y dónde está cada una.', verifyButton: 'Verificar',
@@ -41,10 +44,11 @@ const texts: Record<Language, Record<string, string>> = {
         coffee: 'Invítame un café', coffeeText: 'Yape (Perú) o PayPal, el monto que quieras.', donate: 'Ver cómo donar',
         work: 'Talleres y empresas', workText: 'Cursos de FPGA y auspicios.', web: 'Contactar',
         scan: 'Escanea con Yape (Perú)', paypal: 'Donar con PayPal', close: 'Cerrar', thanks: '¡Gracias por apoyar el proyecto!',
+        madeIn: 'Hecho en <b>Cusco - Perú</b> para el mundo',
         credit: 'FPGAeduDesign HDL Workbench parte del proyecto de código abierto Lushay Code.'
     },
     en: {
-        title: 'Welcome', subtitle: 'Design, simulate and program your FPGA from VS Code.',
+        title: 'Welcome', meaning: 'FPGA Education &amp; Design', subtitle: 'Design, simulate and program your FPGA from VS Code.',
         start: 'Your first circuit in 4 steps',
         install: 'Install the tools', installText: 'Yosys, GHDL, nextpnr and openFPGALoader, among others.', installButton: 'Install',
         verify: 'Check that everything responds', verifyText: 'It tells you what is missing and where each one is.', verifyButton: 'Check',
@@ -57,13 +61,33 @@ const texts: Record<Language, Record<string, string>> = {
         coffee: 'Buy me a coffee', coffeeText: 'Yape (Peru) or PayPal, any amount.', donate: 'How to donate',
         work: 'Workshops and companies', workText: 'FPGA courses and sponsorships.', web: 'Contact',
         scan: 'Scan with Yape (Peru)', paypal: 'Donate with PayPal', close: 'Close', thanks: 'Thank you for supporting the project!',
+        madeIn: 'Made in <b>Cusco - Peru</b> for the world',
         credit: 'FPGAeduDesign HDL Workbench is based on the open source Lushay Code project.'
     }
 };
 
 let panel: vscode.WebviewPanel | undefined;
+/** First run, between the language question and the page: ask the name, then greet with the simulation. */
+let intro: '' | 'name' | 'hello' = '';
 
-export function welcomeHtml(lang: Language, extensionPath: string, nonce: string, logo: string, askLanguage = false): string {
+/** «ask» the language; in it, ask the «name» and say «hello»; then the welcome «page». */
+export type Screen = 'ask' | 'name' | 'hello' | 'page';
+
+/** First name from Git or from the computer account, to say hello. It never leaves the machine. */
+export function friendlyName(gitName: string, account: string): string {
+    const first = (gitName.trim() || account.trim()).split(/[\s._\\]+/)[0] || '';
+    if (first.length < 2 || /^(user|usuario|admin|administrador|administrator|root|pc|owner|estudiante|student|alumno|lab)\d*$/i.test(first)) { return ''; }
+    return first.charAt(0).toUpperCase() + first.slice(1);
+}
+
+function userName(): string {
+    let git = '', account = '';
+    try { git = execFileSync('git', ['config', '--global', 'user.name'], { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { /* no git */ }
+    try { account = os.userInfo().username; } catch { /* no account name */ }
+    return friendlyName(git, account);
+}
+
+export function welcomeHtml(lang: Language, extensionPath: string, nonce: string, logo: string, screen: Screen = 'page', name = ''): string {
     const t = texts[lang], folder = path.join(extensionPath, 'resources', 'welcome');
     const icon = (name: string) => name === 'linkedin'
         ? '<svg viewBox="0 0 24 24"><rect width="24" height="24" rx="3"/><text x="12" y="17" text-anchor="middle" font-size="13" font-weight="700">in</text></svg>'
@@ -92,17 +116,37 @@ button.main{background:var(--vscode-button-background);color:var(--vscode-button
 section p{margin-top:0}.tiers{display:flex;flex-wrap:wrap;gap:10px}.card{flex:1;min-width:170px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:14px;border:1px solid var(--vscode-widget-border,#8884);border-radius:8px}.card button{margin-top:auto}.ico{font-size:28px}
 dialog{background:var(--vscode-editor-background);color:var(--vscode-foreground);border:1px solid var(--vscode-widget-border,#8886);border-radius:10px;padding:20px 28px;max-width:320px;text-align:center}dialog::backdrop{background:#000a}
 dialog[open]{display:flex;flex-direction:column;align-items:center;gap:10px}dialog h2{margin:0}dialog img{width:220px;border-radius:8px;background:#fff}button.paypal{background:#0070ba;color:#fff}
-footer{margin-top:20px;font-size:11px;opacity:.6}
-.first{display:flex;flex-direction:column;align-items:center;gap:16px;margin-top:12vh;text-align:center}.first img{width:96px;height:96px}.first button{font-size:15px;padding:12px 28px}
+footer{margin-top:20px;font-size:11px;opacity:.6;text-align:center}
+.origin{margin-top:28px;text-align:center;font-size:13px}.origin p{margin:8px 0 0}
+${cuscoStyle}
+.first{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:2vh;text-align:center}.first img{width:72px;height:72px}.first h1,.first p{margin-top:0;margin-bottom:0}.first button{font-size:15px;padding:12px 28px}.meaning{margin:2px 0;color:#4fb862;letter-spacing:2px;font-size:12px;text-transform:uppercase}.brand{font-size:22px;font-weight:700;text-align:center}
+.first small{display:block;font-size:.65em;font-weight:400;opacity:.6}.then{margin-top:18px;animation:motto .9s .3s both}
+.first input{font:inherit;font-size:18px;text-align:center;width:min(300px,80vw);padding:10px;border-radius:8px;color:var(--vscode-input-foreground);background:var(--vscode-input-background);border:1px solid var(--vscode-input-border,#8886)}.first input:focus{outline:1px solid #7ee08a}
+.first .begin{margin-top:14px;gap:14px;padding:6px 6px 6px 26px;border-radius:999px;border-color:transparent;font-weight:600;animation:motto 1s 1.5s both;transition:box-shadow .25s,filter .25s}
+.begin i{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:#7ee08a;color:#10240f}
+.begin svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;animation:nudge 1.6s ease-in-out infinite}@keyframes nudge{50%{transform:translateX(3px)}}
+.begin:hover{filter:brightness(1.1);box-shadow:0 3px 12px #0005}.begin:focus-visible{outline:1px solid #7ee08a;outline-offset:3px}@media (prefers-reduced-motion:reduce){.begin svg{animation:none}}
 </style></head><body>`;
-    const tail = `<script nonce="${nonce}">const api=acquireVsCodeApi();document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.open)document.getElementById(d.open).showModal();else if(d.close)document.getElementById(d.close).close();else api.postMessage({...d})});</script>
+    const tail = `<script nonce="${nonce}">const api=acquireVsCodeApi();document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='name')document.querySelector('[data-save]').click()});document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.open)document.getElementById(d.open).showModal();else if(d.close)document.getElementById(d.close).close();else if(d.save)api.postMessage({name:document.getElementById('name').value});else api.postMessage({...d})});</script>
 </body></html>`;
-    // First run: only the language question; a menu opened during start-up gets closed by VS Code.
-    if (askLanguage) {
-        return `${head}<div class="first"><img src="${logo}" alt="FPGAeduDesign"><h1>FPGAeduDesign</h1><p>Elige tu idioma · Choose your language</p><div class="row">${choice('es', 'Español')}${choice('en', 'English')}</div></div>${tail}`;
+    // First run: the language question, then the greeting; a menu opened during start-up gets closed by VS Code.
+    const who = name.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+    const mark = `<img src="${logo}" alt="FPGAeduDesign">`;
+    const next = (label: string, data: string) => `<button class="main begin" ${data}><span>${label}</span><i><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i></button>`;
+    if (screen === 'ask') {
+        // Spanish first and highlighted: most of the students are in Latin America.
+        return `${head}<div class="first">${mark}<div class="brand">FPGAeduDesign<small>${texts.es.meaning} · ${texts.en.meaning}</small></div><div class="row then"><button class="main" data-language="es">Español</button><button data-language="en">English</button></div></div>${tail}`;
+    }
+    if (screen === 'name') {
+        const es = lang === 'es';
+        return `${head}<div class="first">${mark}<h1>${es ? '¿Cómo te llamas?' : 'What is your name?'}</h1><input id="name" maxlength="40" value="${who}" placeholder="${es ? 'Tu nombre (opcional)' : 'Your name (optional)'}" aria-label="${es ? 'Tu nombre' : 'Your name'}" autofocus><p><small>${es ? 'Solo se guarda en tu equipo.' : 'It is only saved on your computer.'}</small></p>${next(es ? 'Continuar' : 'Continue', 'data-save="name"')}</div>${tail}`;
+    }
+    if (screen === 'hello') {
+        const hi = lang === 'es' ? `¡Hola${who ? ', ' + who : ''}! Bienvenido a FPGAeduDesign` : `Hi${who ? ', ' + who : ''}! Welcome to FPGAeduDesign`;
+        return `${head}<div class="first">${mark}<h1>${hi}</h1><p class="meaning">${t.meaning}</p>${cuscoScene(lang)}<p class="motto">${t.madeIn}</p>${next(lang === 'es' ? 'Empezar' : 'Get started', 'data-start="page"')}</div>${tail}`;
     }
     return `${head}
-<header><img src="${logo}" alt="FPGAeduDesign"><div><h1>FPGAeduDesign</h1><p>${t.subtitle}</p></div>
+<header><img src="${logo}" alt="FPGAeduDesign"><div><h1>FPGAeduDesign</h1><p class="meaning">${t.meaning}</p><p>${t.subtitle}</p></div>
 <div class="row">${choice('es', 'Español')}${choice('en', 'English')}</div></header>
 <section><h2>${t.start}</h2>${['install', 'verify', 'create', 'panel'].map((id, i) => step(id, i + 1)).join('')}
 ${tutorial ? `<div class="row center"><button data-link="tutorial">▶ ${t.tutorial}</button></div>` : ''}</section>
@@ -115,6 +159,7 @@ ${tutorial ? `<div class="row center"><button data-link="tutorial">▶ ${t.tutor
 </div></section>
 <dialog id="donate"><h2>${t.coffee} ☕</h2><img src="${logo.replace(/logo\.png$/, 'yape-qr.png')}" alt="Yape QR"><b>${t.scan}</b><span>Roly Sandro Gutierrez Benito</span>
 <button class="paypal" data-link="paypal">${t.paypal}</button><span>${t.thanks}</span><button data-close="donate">${t.close}</button></dialog>
+<div class="origin"><span class="flag"><i></i><i></i><i></i></span><p>${t.madeIn}</p></div>
 <footer>${t.credit}</footer>
 ${tail}`;
 }
@@ -124,19 +169,29 @@ function render(context: vscode.ExtensionContext): void {
     const lang = language();
     panel.title = 'FPGAeduDesign · ' + texts[lang].title;
     const logo = panel.webview.asWebviewUri(vscode.Uri.joinPath(context.extensionUri, 'resources', 'welcome', 'logo.png')).toString();
-    panel.webview.html = welcomeHtml(lang, context.extensionUri.fsPath, randomBytes(18).toString('base64'), logo, !getSetting<string>('language', ''));
+    panel.webview.html = welcomeHtml(lang, context.extensionUri.fsPath, randomBytes(18).toString('base64'), logo,
+        !getSetting<string>('language', '') ? 'ask' : intro || 'page', context.globalState.get<string>('fpgaedu.name') ?? userName());
 }
 
-export function showWelcome(context: vscode.ExtensionContext): void {
+export function showWelcome(context: vscode.ExtensionContext, onStart?: () => void): void {
     if (panel) { panel.reveal(); return; }
     panel = vscode.window.createWebviewPanel('fpgaedu.welcome', 'FPGAeduDesign', vscode.ViewColumn.One,
         { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'resources', 'welcome')] });
-    panel.onDidDispose(() => { panel = undefined; });
+    panel.onDidDispose(() => { panel = undefined; intro = ''; });
     panel.webview.onDidReceiveMessage(async message => {
         const address = message?.link === 'tutorial' ? tutorial : links[message?.link];
         if (address) { await vscode.env.openExternal(vscode.Uri.parse(address)); }
         else if (actions[message?.action]) { await vscode.commands.executeCommand(actions[message.action]); }
-        else if (message?.language === 'es' || message?.language === 'en') { await updateSetting('language', message.language, vscode.ConfigurationTarget.Global); }
+        else if (typeof message?.name === 'string') {
+            await context.globalState.update('fpgaedu.name', message.name.trim().slice(0, 40));
+            intro = 'hello';
+            render(context);
+        }
+        else if (message?.start === 'page') { intro = ''; render(context); onStart?.(); }
+        else if (message?.language === 'es' || message?.language === 'en') {
+            if (!getSetting<string>('language', '')) { intro = 'name'; }
+            await updateSetting('language', message.language, vscode.ConfigurationTarget.Global);
+        }
     });
     render(context);
 }
@@ -151,22 +206,34 @@ export async function chooseLanguage(): Promise<void> {
 export function registerWelcome(context: vscode.ExtensionContext): void {
     // The language the window was loaded with: only a different one needs a reload.
     const loaded = language();
+    const offerReload = () => {
+        if (language() === loaded) { return; }
+        const [text, button] = language() === 'en'
+            ? ['Reload the window to apply the language to the panels and the side bar.', 'Reload window']
+            : ['Recarga la ventana para aplicar el idioma a los paneles y la barra lateral.', 'Recargar ventana'];
+        void vscode.window.showInformationMessage(text, button).then(async answer => {
+            if (!answer) { return; }
+            // The welcome page does not survive a reload: open it again afterwards.
+            await context.globalState.update('fpgaedu.reopen', Boolean(panel));
+            await vscode.commands.executeCommand('workbench.action.reloadWindow');
+        });
+    };
+    const open = () => showWelcome(context, offerReload);
     context.subscriptions.push(
-        vscode.commands.registerCommand('fpgaedu.welcome', () => showWelcome(context)),
+        vscode.commands.registerCommand('fpgaedu.welcome', open),
         vscode.commands.registerCommand('fpgaedu.language', chooseLanguage),
         vscode.workspace.onDidChangeConfiguration(event => {
             if (!affectsSetting(event, 'language')) { return; }
             render(context);
-            if (language() === loaded) { return; }
-            const [text, button] = language() === 'en'
-                ? ['Reload the window to apply the language to the panels and the side bar.', 'Reload window']
-                : ['Recarga la ventana para aplicar el idioma a los paneles y la barra lateral.', 'Recargar ventana'];
-            void vscode.window.showInformationMessage(text, button).then(answer => { if (answer) { void vscode.commands.executeCommand('workbench.action.reloadWindow'); } });
+            // During the first run the notice waits for «Empezar».
+            if (!intro) { offerReload(); }
         })
     );
-    if (context.extensionMode === vscode.ExtensionMode.Test || context.globalState.get('fpgaedu.welcomed')) { return; }
+    if (context.extensionMode === vscode.ExtensionMode.Test) { return; }
+    if (context.globalState.get('fpgaedu.welcomed') && !context.globalState.get('fpgaedu.reopen')) { return; }
     void (async () => {
         await context.globalState.update('fpgaedu.welcomed', true);
-        showWelcome(context);
+        await context.globalState.update('fpgaedu.reopen', false);
+        open();
     })();
 }

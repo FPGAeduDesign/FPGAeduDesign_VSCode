@@ -208,9 +208,19 @@ test('the welcome page speaks both languages and only opens the official links',
         for (const id of ['youtube', 'tiktok', 'instagram', 'facebook', 'linkedin', 'github', 'whatsapp', 'telegram', 'paypal', 'star', 'web']) { assert.ok(html.includes(`data-link="${id}"`), id); }
         assert.doesNotMatch(html, /undefined/);
         assert.ok(html.includes('src="yape-qr.png"') && html.includes('data-open="donate"'));
-        const first = welcomeHtml(lang, root, 'n', 'logo.png', true);
+        const first = welcomeHtml(lang, root, 'n', 'logo.png', 'ask', '<Ana>');
         assert.ok(first.includes('data-language="es"') && first.includes('data-language="en"'));
-        assert.ok(!first.includes('data-link='), 'only the language question the first time');
+        assert.ok(!first.includes('data-link=') && !first.includes('machu_picchu'), 'only the language question the first time');
+        const hello = welcomeHtml(lang, root, 'n', 'logo.png', 'hello', 'Ana');
+        assert.ok(hello.includes('machu_picchu') && hello.includes('data-start="page"') && hello.includes(lang === 'es' ? '¡Hola, Ana!' : 'Hi, Ana!'));
+        assert.ok(hello.includes(lang === 'es' ? '>bandera<' : '>flag<'), 'the signals are named in the chosen language');
+        const meaning = lang === 'es' ? 'FPGA Educación &amp; Diseño' : 'FPGA Education &amp; Design';
+        assert.ok(html.includes(meaning) && hello.includes(meaning) && first.includes('Educación') && first.includes('Education'), 'the name is spelled out');
+        const asked = welcomeHtml(lang, root, 'n', 'logo.png', 'name', '<Ana">');
+        assert.ok(asked.includes('value="&lt;Ana&quot;&gt;"') && asked.includes(lang === 'es' ? '¿Cómo te llamas?' : 'What is your name?'));
+        assert.ok(first.indexOf('>Español<') < first.indexOf('>English<') && first.includes('class="main" data-language="es"'), 'Spanish first and highlighted');
+        assert.doesNotMatch(first + hello + html, / style="/, 'inline styles are blocked by the page policy');
+        assert.ok(html.includes(lang === 'es' ? 'Hecho en <b>Cusco - Perú</b>' : 'Made in <b>Cusco - Peru</b>'));
     }
 });
 
@@ -233,4 +243,47 @@ test('a webview translates what it shows now and what appears later, leaving cod
     assert.equal(d.querySelector('pre').textContent, 'Cancelar');
     assert.equal(d.getElementById('p').textContent, 'Analyzing RTL…');
     dom.window.close();
+});
+
+test('the greeting uses the first name and ignores generic accounts', () => {
+    const Module = require('node:module'), load = Module._load;
+    Module._load = function (request, ...rest) { return request === 'vscode' ? {} : load.call(this, request, ...rest); };
+    let friendlyName;
+    try { ({ friendlyName } = require('../out/welcome')); } finally { Module._load = load; }
+    assert.equal(friendlyName('Ana María Quispe', 'aq'), 'Ana');
+    assert.equal(friendlyName('', 'roly'), 'Roly');
+    for (const account of ['user', 'Admin', 'estudiante01', 'root', '']) { assert.equal(friendlyName('', account), '', account); }
+});
+
+test('first run: language, then name, then the greeting, then the page', async () => {
+    const Module = require('node:module'), load = Module._load, root = require('node:path').join(__dirname, '..');
+    const settings = {}, state = new Map(), listeners = {}, notices = [];
+    let receive;
+    const panel = { webview: { asWebviewUri: uri => uri, onDidReceiveMessage: handler => { receive = handler; } }, onDidDispose() {}, reveal() {} };
+    const vscode = {
+        Uri: { joinPath: () => 'logo.png' }, ViewColumn: { One: 1 }, ConfigurationTarget: { Global: 1 }, ExtensionMode: { Test: 3 },
+        env: { language: 'en' }, commands: { registerCommand: () => ({}), executeCommand: async () => {} },
+        window: { createWebviewPanel: () => panel, showInformationMessage: async text => { notices.push(text); } },
+        workspace: {
+            getConfiguration: () => ({ get: (key, fallback) => settings[key] ?? fallback, update: async (key, value) => { settings[key] = value; listeners.change({ affectsConfiguration: () => true }); } }),
+            onDidChangeConfiguration: handler => { listeners.change = handler; return {}; }
+        }
+    };
+    Module._load = function (request, ...rest) { return request === 'vscode' ? vscode : load.call(this, request, ...rest); };
+    const fresh = () => { for (const key of Object.keys(require.cache)) { if (/out[\\/](welcome|i18n|utils[\\/]settings)\.js$/.test(key)) { delete require.cache[key]; } } };
+    try {
+        fresh();
+        require('../out/welcome').registerWelcome({ subscriptions: [], extensionMode: 1, extensionUri: { fsPath: root }, globalState: { get: key => state.get(key), update: async (key, value) => { state.set(key, value); } } });
+        await new Promise(resolve => setTimeout(resolve, 20));
+        assert.ok(panel.webview.html.includes('data-language="en"') && !panel.webview.html.includes('machu_picchu'));
+        await receive({ language: 'es' });
+        assert.ok(panel.webview.html.includes('¿Cómo te llamas?'));
+        await receive({ name: '  Ana  ' });
+        assert.ok(panel.webview.html.includes('¡Hola, Ana!') && panel.webview.html.includes('machu_picchu'));
+        assert.equal(notices.length, 0, 'the reload notice waits for the start button');
+        await receive({ start: 'page' });
+        assert.ok(panel.webview.html.includes('Tu primer circuito'));
+        assert.equal(notices.length, 1);
+        assert.equal(state.get('fpgaedu.name'), 'Ana');
+    } finally { Module._load = load; fresh(); }
 });

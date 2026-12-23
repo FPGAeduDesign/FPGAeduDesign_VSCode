@@ -1,5 +1,11 @@
 # FPGAeduDesign HDL Workbench
 
+![Hecho en Cusco - Perú para el mundo · Made in Cusco - Peru for the world](docs/images/cusco.png)
+
+**FPGAeduDesign** = **FPGA Educación & Diseño** (FPGA Education & Design)
+
+**Español** · [English](#english)
+
 Entorno de diseño digital para VS Code con soporte de VHDL, Verilog y SystemVerilog. Gestiona proyectos, explora su arquitectura, simula señales, asigna pines y programa la FPGA desde el editor.
 
 | Herramienta | Qué puedes hacer |
@@ -102,3 +108,31 @@ Para comunicar un problema, indica la versión de la extensión, el sistema oper
 [Comunidad de WhatsApp](https://chat.whatsapp.com/IIigqKF1jvv48SNSFCM1Sm) · [Telegram](https://t.me/FPGAeduDesign) · [YouTube](https://www.youtube.com/@FPGAeduDesign) · [TikTok](https://www.tiktok.com/@FPGAeduDesign) · [Instagram](https://www.instagram.com/fpgaedudesign) · [Facebook](https://www.facebook.com/FPGAeduDesign/) · [Web](https://www.fpgaedudesign.com)
 
 La extensión es libre y completa. Si te sirve, puedes dejar una estrella en GitHub, compartirla con tu clase o [invitar un café por PayPal](https://paypal.me/fpgaedudesign). Desde Perú, el QR de Yape está en la página de bienvenida.
+
+## English
+
+FPGAeduDesign stands for **FPGA Education & Design**.
+
+A digital design environment for VS Code with VHDL, Verilog and SystemVerilog support, made in Cusco, Peru, for the world. Manage projects, explore their architecture, simulate signals, assign pins and program the FPGA from the editor. The extension speaks Spanish and English.
+
+| Tool | What you can do |
+|---|---|
+| Projects | Create an empty or example project, manage Sources and Testbenches, choose the Top and explore its instances. |
+| RTL | Inspect hierarchical circuits, follow connections and jump from diagram elements to their HDL. |
+| FSM | Explore states and transitions, their conditions and sources, and export the diagram. |
+| Waves | Run a testbench or edit interactive stimuli, expand buses, step through edges and measure with A/B cursors. |
+| Board and pins | Assign ports on the board picture or in a table (CST, PCF or LPF). |
+| Build and program | Generate the bitstream and program SRAM or Flash. |
+
+**Getting started**
+
+1. Open FPGAeduDesign in the side bar and press **Add HDL project**, or open the Welcome page from Projects → «…».
+2. Add your files to **Sources**, select the **Top** and press **Analyze RTL**.
+3. Choose a testbench or the interactive mode and run the simulation.
+4. Assign the pins of your board and press **Program FPGA (SRAM)**.
+
+**Tools:** the **Tools** view shows what is missing and installs it on Windows and Linux: GHDL (VHDL), Icarus Verilog (Verilog/SystemVerilog), Yosys, nextpnr, the packer of your board and openFPGALoader. See the [screenshots above](#recorrido).
+
+**Community and support:** [WhatsApp community](https://chat.whatsapp.com/IIigqKF1jvv48SNSFCM1Sm) · [Telegram](https://t.me/FPGAeduDesign) · [YouTube](https://www.youtube.com/@FPGAeduDesign) · [Report a bug](https://github.com/FPGAeduDesign/FPGAeduDesign_VSCode/issues). The extension is free, open source and complete. If it helps you, star it on GitHub or [buy us a coffee with PayPal](https://paypal.me/fpgaedudesign).
+
+Created by Roly Sandro Gutierrez Benito, FPGAeduDesign, Cusco, Peru. Based on Lushay Code by Lushay Labs ([credits and licences](THIRD_PARTY_NOTICES.md)).

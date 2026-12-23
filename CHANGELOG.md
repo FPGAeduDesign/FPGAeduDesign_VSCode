@@ -1,3 +1,9 @@
+# v0.17.1 · Hecho en Cusco para el mundo · 2026-12-23
+
+- El primer arranque pregunta el idioma; ya en él, pregunta tu nombre (opcional, solo en tu equipo) y muestra «Cusco en simulación» en ese idioma: un cursor revela el reloj, Machu Picchu, la bandera del Perú como bus y el origen.
+- La bienvenida y el README llevan la firma «Hecho en Cusco - Perú para el mundo».
+- README en español e inglés.
+
 # v0.17.0 · Español e inglés, y bienvenida · 2026-12-23
 
 - **Idioma**: la primera vez se elige Español o English; se cambia cuando quieras desde Proyectos → «…» → Idioma / Language. Paneles, avisos, menús desplegables y árbol lateral salen en el idioma elegido. Los nombres de comandos y menús siguen el idioma de VS Code.

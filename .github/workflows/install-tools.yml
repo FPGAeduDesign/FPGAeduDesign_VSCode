@@ -54,8 +54,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Install
-        shell: pwsh
-        run: ./scripts/install-tools.ps1 -NoSettings *>&1 | Tee-Object install.log
+        # Windows PowerShell 5.1, started exactly as the extension does: pwsh 7 hides 5.1's failures.
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-tools.ps1 -NoSettings *>&1 | Tee-Object install.log
+          exit $LASTEXITCODE
       - name: Report
         if: always()
         shell: pwsh
@@ -110,6 +114,19 @@ jobs:
           $summary = (Get-Content rtl.log | Where-Object { $_ -notmatch '^\s+at ' -and $_ -notmatch '^\s*✔' -and $_.Trim() } | Select-Object -Last 70 | ForEach-Object { $_ -replace '%', '%25' }) -join '%0A'
           Write-Output "::notice title=Windows · referencias RTL/FSM::$summary"
           exit $code
+      - name: RTL/FSM references, OSS CAD Suite tools and a folder with accents (diagnostic)
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $oss = "$env:USERPROFILE\oss-cad-suite"
+          $env:PATH = "$oss\bin;$oss\lib;$env:PATH"; $env:HDL_TOOLCHAIN_BIN = "$oss\bin"; $env:HDL_SKIP_BITSTREAM = '1'
+          $env:HDL_ARTIFACT_DIR = "$env:RUNNER_TEMP\Diseño de José"
+          $have = foreach ($t in 'yosys','ghdl','iverilog','vvp') { "$t=" + (Test-Path "$oss\bin\$t.exe") }
+          Write-Output "::notice title=Windows · OSS CAD Suite::$($have -join ' ')"
+          node --test tests/hdl-integration.test.cjs *>&1 | Tee-Object rtl-oss.log
+          $summary = (Get-Content rtl-oss.log | Where-Object { $_ -notmatch '^\s+at ' -and $_ -match 'not ok|error:|# (pass|fail)|actual|→' } | Select-Object -Last 50 | ForEach-Object { $_ -replace '%', '%25' }) -join '%0A'
+          Write-Output "::notice title=Windows · referencias con OSS CAD Suite::$summary"
       - name: Apicula accelerators (the extension's own detection)
         if: always()
         shell: pwsh

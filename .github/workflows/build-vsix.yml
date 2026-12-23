@@ -110,5 +110,5 @@ jobs:
               | awk -v tag="$RELEASE_TAG" 'index($0, "# " tag " ")==1 {on=1; print; next} on && /^# v/ {exit} on' > notes.md
             [ -s notes.md ] || echo "$RELEASE_TAG" > notes.md
             gh release create "$RELEASE_TAG" release-assets/*.vsix release-assets/*.sha256 \
-              --repo "$GH_REPO" --verify-tag --title "$(head -1 notes.md | sed 's/^# //')" --notes-file notes.md
+              --repo "$GH_REPO" --verify-tag --title "$(head -1 notes.md | sed 's/^# //; s/ · [0-9-]\{10\}$//')" --notes-file <(tail -n +2 notes.md)
           fi

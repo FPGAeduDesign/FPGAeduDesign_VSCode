@@ -819,6 +819,8 @@ export class HdlWorkbench implements vscode.Disposable {
                     if (!this.analysis || this.signature !== this.fingerprint(project)) { throw new Error('Analiza las fuentes actuales para localizar esta celda.'); }
                     const reference = cellReference(project, this.analysis, module, message.cell, ['gates', 'interface', 'compact'].includes(message.view) ? message.view : 'logic');
                     location = reference.location;
+                    const kinds: Record<string, string> = { exact: 'exacta', related: 'relacionada', declaration: 'declaración', module: 'solo el módulo', none: 'sin origen' };
+                    this.log(`RTL ${module.replace(/^\$paramod\\/, '').split('\\')[0]} · ${message.cell} (${message.view || 'logic'}) → ${location ? path.basename(location.file) + ':' + (location.line + 1) : '—'} [${kinds[reference.kind] || reference.kind}]`);
                     if (reference.alternatives?.length) {
                         const choice = await vscode.window.showQuickPick(reference.alternatives.map(position => ({ label: path.basename(position.file) + ':' + (position.line + 1), description: fs.readFileSync(position.file, 'utf8').split(/\r?\n/)[position.line]?.trim(), position })), { title: 'Selecciona una ubicación en el HDL' });
                         if (!choice) { return; }

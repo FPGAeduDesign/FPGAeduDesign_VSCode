@@ -1,3 +1,8 @@
+# Sin publicar
+
+- **Windows, «Instalar lo que falta»**: Windows PowerShell 5.1 (el de Windows 10/11) leía mal el instalador y lo rechazaba por un error de sintaxis; además, un aviso de pacman podía detenerlo. La CI lo ejecuta ahora con ese mismo PowerShell. Si OSS CAD Suite ya está en `C:\oss-cad-suite`, no se vuelve a descargar.
+- Cada clic en una celda del RTL anota en **Output** a qué archivo y línea llevó y si la referencia es exacta.
+
 # v0.16.2 · FSM con nombres y transiciones exactas, RTL sin saltos a la entidad, Windows · 2026-12-21
 
 - **FSM: todos los estados con su nombre**, también en Verilog (`localparam`) y en VHDL cuando la comparación no lo dice (orden del `type … is (…)`, que es como codifica GHDL). Los nombres se contrastan entre sí; si algo no cuadra, no se inventa ninguno.

@@ -111,3 +111,11 @@ test('PowerShell installers: no "$name:" inside double quotes (PowerShell reads 
         assert.deepEqual(bad, [], file);
     }
 });
+
+// The extension runs the installer with Windows PowerShell 5.1, which reads a file without BOM as ANSI: a "✓" then
+// contains a quote character and breaks the script. PowerShell 7 (pwsh) does not show this.
+test('the Windows installer is readable by Windows PowerShell 5.1', () => {
+    const raw = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'scripts', 'install-tools.ps1'));
+    assert.deepEqual([...raw.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'UTF-8 with BOM');
+    assert.match(raw.toString('utf8'), /function Msys[\s\S]{0,600}\$ErrorActionPreference = 'Continue'/, 'stderr of pacman is not fatal');
+});

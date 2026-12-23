@@ -1,4 +1,4 @@
-<#
+﻿<#
 FPGAeduDesign HDL Workbench · instalación de herramientas en Windows (MSYS2 UCRT64)
 
   powershell -ExecutionPolicy Bypass -File scripts\install-tools.ps1
@@ -23,6 +23,9 @@ if (-not (Test-Path $bash)) {
 
 function Msys([string]$command) {
     $env:MSYSTEM = 'UCRT64'; $env:CHERE_INVOKING = '1'
+    # Windows PowerShell 5.1 turns any stderr line of a redirected program into a fatal error under 'Stop'
+    # (pacman writes its warnings there). Judge these commands by their exit code only.
+    $ErrorActionPreference = 'Continue'
     & $bash -lc $command 2>&1 | ForEach-Object { Write-Host $_ }
     return $LASTEXITCODE
 }
@@ -40,6 +43,8 @@ $nextpnr = Join-Path $bin 'nextpnr-himbaechel.exe'
 if (-not (Test-Path $nextpnr)) {
     $oss = Join-Path $env:USERPROFILE 'oss-cad-suite'
     $nextpnr = Join-Path $oss 'bin\nextpnr-himbaechel.exe'
+    # A suite already unpacked in C:\ (the usual manual install) is reused instead of downloading it again.
+    if (-not (Test-Path $nextpnr) -and (Test-Path 'C:\oss-cad-suite\bin\nextpnr-himbaechel.exe')) { $nextpnr = 'C:\oss-cad-suite\bin\nextpnr-himbaechel.exe' }
     if (-not (Test-Path $nextpnr)) {
         Say 'nextpnr de MSYS2 no soporta Gowin: descargando OSS CAD Suite para Windows (≈ 600 MB)'
         # curl.exe y tar.exe vienen con Windows 10/11. La redirección de releases/latest evita el límite de la API de GitHub.
@@ -66,7 +71,7 @@ $code = if ($missing) { Write-Host "  ✗ Faltan: $($missing -join ', ')" -Foreg
 if (-not $NoSettings) {
     $settings = Join-Path $env:APPDATA 'Code\User\settings.json'
     if (Test-Path $settings) {
-        $text = Get-Content $settings -Raw
+        $text = Get-Content $settings -Raw -Encoding UTF8
         if ($text -notmatch 'fpgaedudesign\.Toolchain\.binPath') {
             Copy-Item $settings "$settings.bak" -Force
             $line = '    "fpgaedudesign.Toolchain.binPath": "' + ($bin -replace '\\', '/') + '",'

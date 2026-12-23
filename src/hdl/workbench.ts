@@ -19,7 +19,7 @@ import { findExecutable, forgetToolDirectories } from '../utils/tool-search';
 import { describeCells, focusColumns, hierarchyLinks, moduleSource, cellReference, netReference, SourceLocation } from './presentation';
 import { designTargets, testbenchTops, prepareInteractive, runInteractive, defaultStimuli, validateStimuli, InteractiveSession } from './interactive';
 import { decodeDiagramImage, ImageFormat } from './image-export';
-import { interfacePreview, RtlView, interfaceCell, hasGateView } from './schematic-view';
+import { schematicModule, interfacePreview, RtlView, interfaceCell, hasGateView } from './schematic-view';
 import { declaredPinPorts, declaredUnits, findDeclaredUnit, findProjectTop } from './source-index';
 import { HdlExplorer, ExplorerSnapshot, ExplorerNode, SimulationUi } from './explorer';
 import { editProjectFiles, setProjectTop, setSimulationLimit, createHdlFile } from './project-edit';
@@ -821,6 +821,11 @@ export class HdlWorkbench implements vscode.Disposable {
                     location = reference.location;
                     const kinds: Record<string, string> = { exact: 'exacta', related: 'relacionada', declaration: 'declaración', module: 'solo el módulo', none: 'sin origen' };
                     this.log(`RTL ${module.replace(/^\$paramod\\/, '').split('\\')[0]} · ${message.cell} (${message.view || 'logic'}) → ${location ? path.basename(location.file) + ':' + (location.line + 1) : '—'} [${kinds[reference.kind] || reference.kind}]`);
+                    if (reference.kind === 'none' || reference.kind === 'module') {
+                        // Without this, a missing reference cannot be diagnosed from a user's machine.
+                        const cell = schematicModule(this.analysis, module, message.view || 'logic')?.cells?.[message.cell];
+                        this.log(`  origen en la netlist: ${cell ? cell.attributes?.src || '(la celda no trae src)' : '(no es una celda)'} · tipo ${cell?.type || '—'} · ${process.platform} · proyecto ${project.basePath}`);
+                    }
                     if (reference.alternatives?.length) {
                         const choice = await vscode.window.showQuickPick(reference.alternatives.map(position => ({ label: path.basename(position.file) + ':' + (position.line + 1), description: fs.readFileSync(position.file, 'utf8').split(/\r?\n/)[position.line]?.trim(), position })), { title: 'Selecciona una ubicación en el HDL' });
                         if (!choice) { return; }

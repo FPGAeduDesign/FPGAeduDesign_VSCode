@@ -180,7 +180,7 @@
         $('cellHint').textContent = cell?.sourceKind === 'module' ? 'Origen aproximado · declaración del módulo' : approximate ? 'Origen asociado' : '';
         $('diagram').querySelectorAll('[data-selection-overlay]').forEach(item=>item.remove());
         $('diagram').querySelectorAll('[data-cell]').forEach(group => {const selected=group.dataset.cell===selectedCell;group.classList.toggle('rtl-selected',selected);if(selected)graphics.decorate(group,'rtl');});
-        if (cell && (!analysisState?.stale || currentView === 'interface') && (cell.source || cell.sourceFallback)) send('source', { module: currentModule, cell: selectedCell,...(currentView==='logic'?{}:{view:currentView}) });
+        if (cell && (!analysisState?.stale || currentView === 'interface')) send('source', { module: currentModule, cell: selectedCell,...(currentView==='logic'?{}:{view:currentView}) });
         enable();
     }
     // Following a wire across levels: links come with every diagram (instance pins and module ports with their bits).

@@ -1,3 +1,7 @@
+# v0.16.4 · Diagnóstico de referencias RTL · 2026-12-23
+
+- **Todo clic en una celda del RTL llega a Output** (canal FPGAeduDesign). Antes, una celda sin referencia al código no hacía nada al pulsarla; ahora avisa en la barra de estado y anota el origen que dio Yosys, el tipo de celda, el sistema y la ruta del proyecto, para localizar el fallo en Windows.
+
 # v0.16.3 · Instalador de Windows · 2026-12-23
 
 - **Windows, «Instalar lo que falta»**: con Windows PowerShell 5.1 (el de Windows 10/11) el instalador fallaba: lo leía mal y lo rechazaba por un error de sintaxis, y al llamar a MSYS2 perdía unas comillas, así que **no instalaba yosys, ghdl, iverilog, gowin_pack ni openFPGALoader**. Corregido; la CI lo ejecuta ahora con ese mismo PowerShell. Si OSS CAD Suite ya está en `C:\oss-cad-suite`, no se vuelve a descargar.

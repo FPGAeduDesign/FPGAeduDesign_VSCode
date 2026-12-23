@@ -50,7 +50,9 @@ export function asciiText(text: string, directories: (string | undefined)[] = []
     for (const prefix of [...new Set(prefixes)].sort((a, b) => b.length - a.length)) {
         const link = alias(prefix);
         if (!link) { continue; }
-        for (const [from, to] of [[prefix, link], [prefix.replace(/\\/g, '/'), link.replace(/\\/g, '/')]]) {
+        // As written, with forward slashes (Yosys commands) and escaped for a Tcl string (doubled backslashes).
+        const forms = [(value: string) => value, (value: string) => value.replace(/\\/g, '/'), (value: string) => value.replace(/[\\"$\[\]]/g, '\\$&')];
+        for (const [from, to] of forms.map(form => [form(prefix), form(link)])) {
             const pattern = new RegExp(from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[\\\\/"\';])', process.platform === 'win32' ? 'gi' : 'g');
             result = result.replace(pattern, () => to);
         }

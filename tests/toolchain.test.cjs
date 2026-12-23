@@ -172,6 +172,10 @@ test('tools get an ASCII alias of folders with accents; names like "Wilder. H" a
         assert.match(alias, /^[\x20-\x7e]+$/);
         assert.equal(fs.realpathSync(path.join(alias, 'top.v')), fs.realpathSync(path.join(accented, 'top.v')));
         assert.ok(script.includes(sibling), 'a different folder that shares the prefix is not touched');
+        const tcl = value => value.replace(/[\\"$\[\]]/g, '\\$&');
+        const money = path.join(dotted, 'Señal $1');
+        fs.mkdirSync(money);
+        assert.doesNotMatch(asciiText(`yosys read_rtlil "${tcl(path.join(money, 'fsm.il'))}"`, [money]), /Se/, 'Tcl-escaped paths are rewritten too');
     } finally {
         for (const [name, value] of [['FPGAEDU_ASCII_ALIAS', before.flag], ['PUBLIC', before.shared]]) { if (value === undefined) { delete process.env[name]; } else { process.env[name] = value; } }
         fs.rmSync(root, { recursive: true, force: true });

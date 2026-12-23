@@ -127,6 +127,8 @@ jobs:
           $code = $LASTEXITCODE
           $summary = (Get-Content rtl-acc.log | Where-Object { $_ -notmatch '^\s+at ' -and $_ -match 'not ok|✖|error:|ERROR|pass |fail ' } | Select-Object -Last 50 | ForEach-Object { $_ -replace '%', '%25' }) -join '%0A'
           Write-Output "::notice title=Windows · acentos (RTL y simulación)::$summary"
+          $detail = (Select-String -Path rtl-acc.log -Pattern 'AssertionError' -Context 22,6 | Select-Object -First 1 | Out-String) -replace '%', '%25' -replace "`r?`n", '%0A'
+          if ($detail) { Write-Output "::notice title=Windows · acentos (aserción)::$detail" }
           node tests/windows-accents.cjs *>&1 | Tee-Object acc-bit.log
           if ($LASTEXITCODE) { Write-Output ("::error title=Windows · acentos (bitstream)::" + ((Get-Content acc-bit.log | Select-Object -Last 25) -join '%0A')); $code = 1 }
           exit $code

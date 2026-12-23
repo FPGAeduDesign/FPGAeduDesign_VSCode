@@ -15,7 +15,7 @@ import { affectsSetting, affectsToolSettings, getSetting, SETTINGS_SECTION, upda
 import { PROJECT_GLOB } from '../utils/project-files';
 import { ToolchainStage } from '../stages/stage';
 import { getBuildStages, requiredBuildTools, RequiredTool } from '../stages';
-import { findExecutable, forgetToolDirectories } from '../utils/tool-search';
+import { findExecutable, forgetToolDirectories, toolFile } from '../utils/tool-search';
 import { describeCells, focusColumns, hierarchyLinks, moduleSource, cellReference, netReference, SourceLocation } from './presentation';
 import { designTargets, testbenchTops, prepareInteractive, runInteractive, defaultStimuli, validateStimuli, InteractiveSession } from './interactive';
 import { decodeDiagramImage, ImageFormat } from './image-export';
@@ -1120,7 +1120,7 @@ export class HdlWorkbench implements vscode.Disposable {
     private searchTools(): {mode:'path'|'bin';bin:string;overrides:Record<string,string>} {
         let local: HdlProject | undefined;try { if(this.projectPath) { local=loadProject(this.projectPath); } } catch { /* Tool settings remain available to repair a project. */ }
         const search=local?.toolchain,bin=search?(search.mode==='bin'?path.resolve(local!.basePath,search.bin):''):resolveToolchainBinPath(getSetting<string>('Toolchain.binPath',''),getSetting<string>('OssCadSuite.path',''))||'';
-        return {mode:bin?'bin':'path',bin,overrides:Object.fromEntries(Object.entries(this.toolSettings).map(([tool,setting])=>[tool,search?.overrides?.[tool]??getSetting<string>('Build.'+setting,'')]))};
+        return {mode:bin?'bin':'path',bin,overrides:Object.fromEntries(Object.entries(this.toolSettings).map(([tool,setting])=>[tool,toolFile(tool,search?.overrides?.[tool]??getSetting<string>('Build.'+setting,''))]))};
     }
 
     private tools(): Tools {

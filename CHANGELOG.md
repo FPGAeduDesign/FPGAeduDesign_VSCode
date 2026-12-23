@@ -1,3 +1,8 @@
+# v0.16.5 · Rutas de herramientas más tolerantes · 2026-12-23
+
+- **Gowin pack puede ser el Python de un entorno virtual** (`~/myenv/bin/python`): se ejecuta como `python -m apycula.gowin_pack`. Antes la etapa del bitstream fallaba con `can't open file '…/GW1N-9C'`.
+- **Una ruta de herramienta puede ser su carpeta** (`/usr/bin/`): se usa el ejecutable que hay dentro.
+
 # v0.16.4 · Diagnóstico de referencias RTL · 2026-12-23
 
 - **Todo clic en una celda del RTL llega a Output** (canal FPGAeduDesign). Antes, una celda sin referencia al código no hacía nada al pulsarla; ahora avisa en la barra de estado y anota el origen que dio Yosys, el tipo de celda, el sistema y la ruta del proyecto, para localizar el fallo en Windows.

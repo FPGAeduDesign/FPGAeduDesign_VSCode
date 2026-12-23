@@ -1,5 +1,6 @@
 import { ToolchainStage } from "./stage";
 import * as path from 'path';
+import { pythonModuleArgs } from "../utils/tool-search";
 import { gowinDeviceInfo } from "../utils/device-info";
 
 export class GowinPackStage extends ToolchainStage {
@@ -15,6 +16,7 @@ export class GowinPackStage extends ToolchainStage {
         const {family} = gowinDeviceInfo(this.projectFile.board);
         const bitstreamCommand = [
             gowinPackPath,
+            ...pythonModuleArgs(gowinPackPath),
             '-d',
             family,
             '-o',

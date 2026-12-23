@@ -50,3 +50,24 @@ export function findExecutable(name: string, searchPath: string, platform: NodeJ
     }
     return undefined;
 }
+
+/** Executable names behind each tool setting, in order of preference. */
+const TOOL_EXECUTABLES: Record<string, string[]> = {
+    gowinPack: ['gowin_pack'], nextpnr: ['nextpnr-himbaechel', 'nextpnr-gowin', 'nextpnr-ice40', 'nextpnr-ecp5']
+};
+
+/** A tool setting may name the folder that holds the executable (/usr/bin/): use the file inside it. */
+export function toolFile(key: string, value: string, platform: NodeJS.Platform = process.platform): string {
+    const file = value.trim();
+    try { if (!fs.statSync(file).isDirectory()) { return file; } } catch { return file; }
+    for (const name of TOOL_EXECUTABLES[key] || [key]) {
+        const found = findExecutable(path.resolve(file, name), '', platform);
+        if (found) { return platform === 'win32' && !fs.existsSync(found) ? found + '.exe' : found; }
+    }
+    return file;
+}
+
+/** A Python interpreter chosen as "Gowin pack" (a virtualenv's python) runs Apicula as a module. */
+export function pythonModuleArgs(tool: string): string[] {
+    return /^(python|pypy)[\d.]*(\.exe)?$/i.test(tool.split(/[\\/]/).pop() || '') ? ['-m', 'apycula.gowin_pack'] : [];
+}

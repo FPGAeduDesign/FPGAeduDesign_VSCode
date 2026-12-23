@@ -122,3 +122,18 @@ test('the Windows installer is readable by Windows PowerShell 5.1', () => {
     assert.match(text, /& \$bash -l \$script/, 'the MSYS2 script path is a separate argument');
     assert.doesNotMatch(text, /Msys "[^\n]*`"/, '5.1 drops quotes embedded in a command string');
 });
+
+test('a tool setting may name its folder, and a virtualenv python runs gowin_pack as a module', () => {
+    const fs = require('node:fs'), path = require('node:path');
+    const { toolFile, pythonModuleArgs } = require('../out/utils/tool-search');
+    const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'fpgaedu-tool-'));
+    const file = path.join(dir, 'openFPGALoader');
+    fs.writeFileSync(file, '');
+    assert.equal(toolFile('openFPGALoader', dir + '/', 'linux'), file);
+    assert.equal(toolFile('yosys', dir, 'linux'), dir);
+    assert.equal(toolFile('openFPGALoader', '', 'linux'), '');
+    assert.deepEqual(pythonModuleArgs('/home/a/myenv/bin/python'), ['-m', 'apycula.gowin_pack']);
+    assert.deepEqual(pythonModuleArgs('C:\\venv\\Scripts\\python.exe'), ['-m', 'apycula.gowin_pack']);
+    assert.deepEqual(pythonModuleArgs('/home/a/myenv/bin/gowin_pack'), []);
+    fs.rmSync(dir, { recursive: true, force: true });
+});

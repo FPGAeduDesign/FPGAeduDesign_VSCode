@@ -1,4 +1,4 @@
-# Sin publicar
+# v0.16.3 · Instalador de Windows · 2026-12-23
 
 - **Windows, «Instalar lo que falta»**: con Windows PowerShell 5.1 (el de Windows 10/11) el instalador fallaba: lo leía mal y lo rechazaba por un error de sintaxis, y al llamar a MSYS2 perdía unas comillas, así que **no instalaba yosys, ghdl, iverilog, gowin_pack ni openFPGALoader**. Corregido; la CI lo ejecuta ahora con ese mismo PowerShell. Si OSS CAD Suite ya está en `C:\oss-cad-suite`, no se vuelve a descargar.
 - Cada clic en una celda del RTL anota en **Output** a qué archivo y línea llevó y si la referencia es exacta.

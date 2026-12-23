@@ -2,7 +2,7 @@
   "name": "fpgaedudesign",
   "displayName": "FPGAeduDesign HDL Workbench",
   "description": "Entorno HDL para VHDL, Verilog y SystemVerilog con RTL jerárquico, FSM, simulación, editor visual de pines y programación FPGA.",
-  "version": "0.16.7",
+  "version": "0.17.0",
   "author": {
     "name": "Roly Sandro Gutierrez Benito"
   },
@@ -99,7 +99,7 @@
       "panel": [
         {
           "id": "fpgaedu-waves",
-          "title": "Ondas",
+          "title": "%fpgaedu.2%",
           "icon": "resources/hdl/icons/pulse-dark.svg"
         }
       ]
@@ -108,27 +108,27 @@
       "fpgaedu-explorer": [
         {
           "id": "fpgaedu.projects",
-          "name": "Proyectos",
+          "name": "%fpgaedu.3%",
           "visibility": "visible"
         },
         {
           "id": "fpgaedu.design",
-          "name": "Diseño",
+          "name": "%fpgaedu.4%",
           "visibility": "collapsed"
         },
         {
           "id": "fpgaedu.simulation",
-          "name": "Simulación",
+          "name": "%fpgaedu.5%",
           "visibility": "collapsed"
         },
         {
           "id": "fpgaedu.signals",
-          "name": "Señales",
+          "name": "%fpgaedu.6%",
           "visibility": "collapsed"
         },
         {
           "id": "fpgaedu.tools",
-          "name": "Herramientas",
+          "name": "%fpgaedu.7%",
           "visibility": "collapsed"
         }
       ],
@@ -136,7 +136,7 @@
         {
           "type": "webview",
           "id": "fpgaedu.waves",
-          "name": "Ondas",
+          "name": "%fpgaedu.2%",
           "when": "config.fpgaedudesign.waves.location != editor"
         }
       ]
@@ -144,7 +144,7 @@
     "customEditors": [
       {
         "viewType": "lushay-code.constraintsEditor",
-        "displayName": "Placa y pines",
+        "displayName": "%fpgaedu.8%",
         "selector": [
           {
             "filenamePattern": "*.cst"
@@ -162,13 +162,13 @@
     "commands": [
       {
         "command": "fpgaedu.hdl.open",
-        "title": "Detalles del proyecto HDL",
+        "title": "%fpgaedu.9%",
         "shortTitle": "Detalles del proyecto HDL",
         "category": "FPGAeduDesign"
       },
       {
         "command": "fpgaedu.hdl.createProject",
-        "title": "Añadir proyecto HDL",
+        "title": "%fpgaedu.10%",
         "shortTitle": "Añadir proyecto HDL",
         "category": "FPGAeduDesign",
         "icon": "$(new-folder)",
@@ -176,7 +176,7 @@
       },
       {
         "command": "fpgaedu.hdl.simulate",
-        "title": "Simular proyecto HDL",
+        "title": "%fpgaedu.11%",
         "shortTitle": "Simular proyecto HDL",
         "category": "FPGAeduDesign"
       },
@@ -203,21 +203,21 @@
       },
       {
         "command": "fpgaedu.hdl.pins",
-        "title": "Placa y pines",
+        "title": "%fpgaedu.8%",
         "icon": "$(plug)",
         "shortTitle": "Placa y pines",
         "category": "FPGAeduDesign"
       },
       {
         "command": "fpgaedu.hdl.tools",
-        "title": "Herramientas HDL",
+        "title": "%fpgaedu.15%",
         "icon": "$(settings-gear)",
         "shortTitle": "Herramientas HDL",
         "category": "FPGAeduDesign"
       },
       {
         "command": "fpgaedu.hdl.analyze",
-        "title": "Analizar RTL",
+        "title": "%fpgaedu.16%",
         "icon": "$(run-all)",
         "shortTitle": "Analizar RTL",
         "category": "FPGAeduDesign",
@@ -225,35 +225,35 @@
       },
       {
         "command": "fpgaedu.hdl.constraints",
-        "title": "Abrir editor visual de pines",
+        "title": "%fpgaedu.17%",
         "icon": "$(plug)",
         "shortTitle": "Abrir editor visual de pines",
         "category": "FPGAeduDesign"
       },
       {
         "command": "fpgaedu.hdl.exportImage",
-        "title": "Exportar vista como imagen",
+        "title": "%fpgaedu.18%",
         "icon": "$(export)",
         "shortTitle": "Exportar vista como imagen",
         "category": "FPGAeduDesign"
       },
       {
         "command": "fpgaedu.hdl.chooseProject",
-        "title": "Abrir proyecto HDL",
+        "title": "%fpgaedu.19%",
         "icon": "$(folder-opened)",
         "shortTitle": "Abrir proyecto HDL",
         "category": "FPGAeduDesign"
       },
       {
         "command": "fpgaedu.hdl.refresh",
-        "title": "Actualizar explorador",
+        "title": "%fpgaedu.20%",
         "icon": "$(refresh)",
         "shortTitle": "Actualizar explorador",
         "category": "FPGAeduDesign"
       },
       {
         "command": "fpgaedu.hdl.removeProject",
-        "title": "Quitar proyecto del explorador",
+        "title": "%fpgaedu.21%",
         "shortTitle": "Quitar proyecto",
         "category": "FPGAeduDesign",
         "icon": "$(close)",
@@ -261,7 +261,7 @@
       },
       {
         "command": "fpgaedu.hdl.build",
-        "title": "Generar bitstream",
+        "title": "%fpgaedu.22%",
         "icon": "$(package)",
         "shortTitle": "Generar bitstream",
         "category": "FPGAeduDesign",
@@ -269,7 +269,7 @@
       },
       {
         "command": "fpgaedu.hdl.program",
-        "title": "Programar FPGA en SRAM",
+        "title": "%fpgaedu.23%",
         "icon": "$(plug)",
         "shortTitle": "Programar FPGA en SRAM",
         "category": "FPGAeduDesign",
@@ -277,7 +277,7 @@
       },
       {
         "command": "fpgaedu.hdl.addSources",
-        "title": "Añadir archivo existente",
+        "title": "%fpgaedu.24%",
         "shortTitle": "Añadir archivo existente",
         "category": "FPGAeduDesign",
         "icon": "$(add)",
@@ -285,7 +285,7 @@
       },
       {
         "command": "fpgaedu.hdl.addTests",
-        "title": "Añadir testbench existente",
+        "title": "%fpgaedu.25%",
         "shortTitle": "Añadir testbench existente",
         "category": "FPGAeduDesign",
         "icon": "$(add)",
@@ -293,7 +293,7 @@
       },
       {
         "command": "fpgaedu.hdl.removeFile",
-        "title": "Quitar del proyecto",
+        "title": "%fpgaedu.26%",
         "shortTitle": "Quitar del proyecto",
         "category": "FPGAeduDesign",
         "icon": "$(close)",
@@ -301,7 +301,7 @@
       },
       {
         "command": "fpgaedu.hdl.sourceUp",
-        "title": "Subir en orden de compilación",
+        "title": "%fpgaedu.27%",
         "shortTitle": "Subir en orden de compilación",
         "category": "FPGAeduDesign",
         "icon": "$(arrow-up)",
@@ -309,7 +309,7 @@
       },
       {
         "command": "fpgaedu.hdl.sourceDown",
-        "title": "Bajar en orden de compilación",
+        "title": "%fpgaedu.28%",
         "shortTitle": "Bajar en orden de compilación",
         "category": "FPGAeduDesign",
         "icon": "$(arrow-down)",
@@ -317,7 +317,7 @@
       },
       {
         "command": "fpgaedu.hdl.chooseTop",
-        "title": "Seleccionar Top",
+        "title": "%fpgaedu.29%",
         "shortTitle": "Seleccionar Top",
         "category": "FPGAeduDesign",
         "icon": "$(circuit-board)",
@@ -325,7 +325,7 @@
       },
       {
         "command": "fpgaedu.hdl.runSimulation",
-        "title": "Ejecutar simulación",
+        "title": "%fpgaedu.30%",
         "shortTitle": "Ejecutar simulación",
         "category": "FPGAeduDesign",
         "icon": "$(play)",
@@ -333,56 +333,56 @@
       },
       {
         "command": "fpgaedu.hdl.cancel",
-        "title": "Cancelar operación",
+        "title": "%fpgaedu.31%",
         "shortTitle": "Cancelar operación",
         "category": "FPGAeduDesign",
         "icon": "$(debug-stop)"
       },
       {
         "command": "fpgaedu.hdl.signals",
-        "title": "Mostrar señales",
+        "title": "%fpgaedu.32%",
         "shortTitle": "Mostrar señales",
         "category": "FPGAeduDesign",
         "icon": "$(list-tree)"
       },
       {
         "command": "fpgaedu.hdl.addSignal",
-        "title": "Añadir al visor",
+        "title": "%fpgaedu.33%",
         "shortTitle": "Añadir al visor",
         "category": "FPGAeduDesign",
         "icon": "$(add)"
       },
       {
         "command": "fpgaedu.hdl.removeSignal",
-        "title": "Quitar del visor",
+        "title": "%fpgaedu.34%",
         "shortTitle": "Quitar del visor",
         "category": "FPGAeduDesign",
         "icon": "$(close)"
       },
       {
         "command": "fpgaedu.hdl.selectSignal",
-        "title": "Seleccionar señal",
+        "title": "%fpgaedu.35%",
         "shortTitle": "Seleccionar señal",
         "category": "FPGAeduDesign",
         "icon": "$(symbol-variable)"
       },
       {
         "command": "fpgaedu.hdl.signalClock",
-        "title": "Generar reloj en la entrada",
+        "title": "%fpgaedu.36%",
         "shortTitle": "Generar reloj en la entrada",
         "category": "FPGAeduDesign",
         "icon": "$(pulse)"
       },
       {
         "command": "fpgaedu.hdl.signalPulse",
-        "title": "Generar pulso en la entrada",
+        "title": "%fpgaedu.37%",
         "shortTitle": "Generar pulso en la entrada",
         "category": "FPGAeduDesign",
         "icon": "$(arrow-small-up)"
       },
       {
         "command": "fpgaedu.hdl.useTestbench",
-        "title": "Usar como testbench",
+        "title": "%fpgaedu.38%",
         "shortTitle": "Usar como testbench",
         "category": "FPGAeduDesign",
         "icon": "$(beaker)",
@@ -390,7 +390,7 @@
       },
       {
         "command": "fpgaedu.hdl.createSource",
-        "title": "Crear archivo HDL",
+        "title": "%fpgaedu.39%",
         "shortTitle": "Crear archivo HDL",
         "category": "FPGAeduDesign",
         "icon": "$(new-file)",
@@ -398,7 +398,7 @@
       },
       {
         "command": "fpgaedu.hdl.createTestbench",
-        "title": "Crear testbench",
+        "title": "%fpgaedu.40%",
         "shortTitle": "Crear testbench",
         "category": "FPGAeduDesign",
         "icon": "$(new-file)",
@@ -406,68 +406,80 @@
       },
       {
         "command": "fpgaedu.hdl.logs",
-        "title": "Abrir Output · FPGAeduDesign",
+        "title": "%fpgaedu.41%",
         "icon": "$(output)",
         "category": "FPGAeduDesign"
       },
       {
         "command": "fpgaedu.hdl.programFlash",
-        "title": "Programar FPGA en Flash",
+        "title": "%fpgaedu.42%",
         "icon": "$(database)",
         "category": "FPGAeduDesign",
         "enablement": "fpgaedu.bitstreamReady && !fpgaedu.busy"
       },
       {
         "command": "fpgaedu.hdl.detect",
-        "title": "Detectar FPGA",
+        "title": "%fpgaedu.43%",
         "icon": "$(search)",
         "category": "FPGAeduDesign",
         "enablement": "!fpgaedu.busy"
       },
       {
         "command": "fpgaedu.hdl.toggleAutoAnalyze",
-        "title": "Alternar análisis al guardar",
+        "title": "%fpgaedu.44%",
         "icon": "$(save)",
         "category": "FPGAeduDesign"
       },
       {
         "command": "fpgaedu.hdl.layoutDesign",
-        "title": "Disposición: Diseño (código | RTL)",
+        "title": "%fpgaedu.45%",
         "shortTitle": "Diseño",
         "category": "FPGAeduDesign",
         "icon": "$(layout-sidebar-right)"
       },
       {
         "command": "fpgaedu.hdl.layoutSimulation",
-        "title": "Disposición: Simulación (ondas abajo)",
+        "title": "%fpgaedu.46%",
         "shortTitle": "Simulación",
         "category": "FPGAeduDesign",
         "icon": "$(layout-panel)"
       },
       {
         "command": "fpgaedu.hdl.wavesWindow",
-        "title": "Ondas en ventana aparte",
+        "title": "%fpgaedu.47%",
         "shortTitle": "Ventana aparte",
         "category": "FPGAeduDesign",
         "icon": "$(multiple-windows)"
       },
       {
         "command": "fpgaedu.hdl.verifyTools",
-        "title": "Verificar herramientas HDL",
+        "title": "%fpgaedu.48%",
         "category": "FPGAeduDesign",
         "icon": "$(check-all)"
       },
       {
         "command": "fpgaedu.hdl.installTools",
-        "title": "Instalar herramientas HDL que faltan",
+        "title": "%fpgaedu.49%",
         "category": "FPGAeduDesign",
         "icon": "$(cloud-download)"
       },
       {
         "command": "fpgaedu.hdl.exportWaves",
-        "title": "Exportar imagen de las ondas",
+        "title": "%fpgaedu.50%",
         "category": "FPGAeduDesign",
         "icon": "$(export)"
+      },
+      {
+        "command": "fpgaedu.welcome",
+        "title": "%fpgaedu.51%",
+        "category": "FPGAeduDesign",
+        "icon": "$(home)"
+      },
+      {
+        "command": "fpgaedu.language",
+        "title": "Idioma / Language",
+        "category": "FPGAeduDesign",
+        "icon": "$(globe)"
       }
     ],
     "configuration": [
@@ -477,62 +489,78 @@
           "fpgaedudesign.OssCadSuite.path": {
             "type": "string",
             "default": "",
-            "description": "The path to OSS Cad Suite"
+            "description": "%fpgaedu.53%"
           },
           "fpgaedudesign.Build.overrideNextpnrPath": {
             "type": "string",
-            "description": "Override the path to nextpnr",
+            "description": "%fpgaedu.54%",
             "default": ""
           },
           "fpgaedudesign.Build.overrideYosysPath": {
             "type": "string",
-            "description": "Override the path to yosys",
+            "description": "%fpgaedu.55%",
             "default": ""
           },
           "fpgaedudesign.Build.overrideOpenFpgaLoaderPath": {
             "type": "string",
-            "description": "Override the path to openFPGALoader",
+            "description": "%fpgaedu.56%",
             "default": ""
           },
           "fpgaedudesign.Toolchain.binPath": {
             "type": "string",
             "default": "",
-            "description": "Explicit FPGA tool binary directory, for example C:/msys64/ucrt64/bin. Takes priority over OssCadSuite.path."
+            "description": "%fpgaedu.57%"
           },
           "fpgaedudesign.Build.overrideGowinPackPath": {
             "type": "string",
             "default": "",
-            "description": "Override the Apicula gowin_pack executable path."
+            "description": "%fpgaedu.58%"
           },
           "fpgaedudesign.Build.overrideGhdlPath": {
             "type": "string",
             "default": "",
-            "description": "Ruta al ejecutable Ghdl, si no esta en Toolchain.binPath ni en PATH."
+            "description": "%fpgaedu.59%"
           },
           "fpgaedudesign.Build.overrideIverilogPath": {
             "type": "string",
             "default": "",
-            "description": "Ruta al ejecutable Iverilog, si no esta en Toolchain.binPath ni en PATH."
+            "description": "%fpgaedu.60%"
           },
           "fpgaedudesign.Build.overrideVvpPath": {
             "type": "string",
             "default": "",
-            "description": "Ruta al ejecutable Vvp, si no esta en Toolchain.binPath ni en PATH."
+            "description": "%fpgaedu.61%"
+          },
+          "fpgaedudesign.language": {
+            "type": "string",
+            "enum": [
+              "",
+              "es",
+              "en"
+            ],
+            "enumDescriptions": [
+              "%fpgaedu.62%",
+              "Español",
+              "English"
+            ],
+            "default": "",
+            "scope": "application",
+            "description": "%fpgaedu.65%"
           }
         }
       },
       {
-        "title": "FPGAeduDesign · Interfaz",
+        "title": "%fpgaedu.66%",
         "properties": {
           "fpgaedudesign.ui.internalTabs": {
             "type": "boolean",
             "default": false,
-            "description": "Mostrar también las pestañas RTL/FSM/Ondas/Pines dentro del visor. Los accesos nativos de la barra superior permanecen disponibles."
+            "description": "%fpgaedu.67%"
           },
           "fpgaedudesign.programmer.verbose": {
             "type": "boolean",
             "default": false,
-            "description": "Mostrar en Output · FPGAeduDesign toda la salida de openFPGALoader (-v) al programar. Por defecto se muestra un resumen; si falla, siempre se muestra completa."
+            "description": "%fpgaedu.68%"
           },
           "fpgaedudesign.waves.location": {
             "type": "string",
@@ -541,11 +569,11 @@
               "editor"
             ],
             "enumDescriptions": [
-              "Pestaña «Ondas» en el panel inferior, junto a Output, Terminal y Debug Console.",
-              "Pestaña de editor en un grupo inferior (formato anterior a la v0.16.0)."
+              "%fpgaedu.69%",
+              "%fpgaedu.70%"
             ],
             "default": "panel",
-            "description": "Dónde se abren las ondas de simulación."
+            "description": "%fpgaedu.71%"
           }
         }
       }
@@ -752,6 +780,16 @@
           "command": "fpgaedu.hdl.wavesWindow",
           "when": "view == fpgaedu.waves",
           "group": "navigation@2"
+        },
+        {
+          "command": "fpgaedu.welcome",
+          "when": "view == fpgaedu.projects",
+          "group": "2_fpgaedu@1"
+        },
+        {
+          "command": "fpgaedu.language",
+          "when": "view == fpgaedu.projects",
+          "group": "2_fpgaedu@2"
         }
       ],
       "view/item/context": [
@@ -846,19 +884,19 @@
     "viewsWelcome": [
       {
         "view": "fpgaedu.projects",
-        "contents": "[Añadir proyecto](command:fpgaedu.hdl.createProject)"
+        "contents": "%fpgaedu.72%"
       },
       {
         "view": "fpgaedu.design",
-        "contents": "Selecciona un proyecto y añade una fuente HDL en Sources."
+        "contents": "%fpgaedu.73%"
       },
       {
         "view": "fpgaedu.simulation",
-        "contents": "Añade una fuente HDL o un testbench en Proyectos."
+        "contents": "%fpgaedu.74%"
       },
       {
         "view": "fpgaedu.signals",
-        "contents": "Ejecuta una simulación para ver sus señales."
+        "contents": "%fpgaedu.75%"
       }
     ]
   },

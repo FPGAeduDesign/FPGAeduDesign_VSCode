@@ -1,3 +1,5 @@
+import { registerWelcome } from './welcome';
+import { tr } from './i18n';
 import * as vscode from 'vscode';
 import { statSync } from 'fs';
 import { ConstraintsEditor } from './panels/constraints-editor';
@@ -13,10 +15,11 @@ export function activate(context: vscode.ExtensionContext): void {
     });
     const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 101);
     status.text = '$(circuit-board) FPGAeduDesign';
-    status.tooltip = 'Abrir FPGAeduDesign HDL Workbench';
+    status.tooltip = tr('Abrir FPGAeduDesign HDL Workbench');
     status.command = 'fpgaedu.hdl.open';
     status.show();
     context.subscriptions.push(status);
+    registerWelcome(context);
     context.subscriptions.push(ConstraintsEditor.register(context, toolchainBinPath, () => selectedProject, toolOverrides));
 }
 

@@ -1,3 +1,4 @@
+import { webviewTranslation } from '../i18n';
 import { editorIcon } from '../utils/editor-icons';
 import { getSetting } from '../utils/settings';
 import { prepareYosysCommand } from '../hdl/frontend';
@@ -712,6 +713,7 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
                     </style>
                 </head>
                 <body>
+                    ${webviewTranslation(undefined, webview.asWebviewUri(Uri.joinPath(this._context.extensionUri, 'resources', 'hdl', 'i18n.js')).toString())}
                     <div id="editor-container">
                         <h1><vscode-button id="back-workbench" appearance="icon" aria-label="Volver al Workbench"><span class="codicon codicon-arrow-left"></span></vscode-button> Placa y pines
                         <vscode-dropdown id="board-select" position="below">

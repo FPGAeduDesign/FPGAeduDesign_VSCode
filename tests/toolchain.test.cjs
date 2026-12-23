@@ -184,3 +184,53 @@ test('tools get an ASCII alias of folders with accents; names like "Wilder. H" a
         fs.rmSync(root, { recursive: true, force: true });
     }
 });
+
+test('English translation: exact texts, templates, concatenations and untouched user text', () => {
+    const { createTranslator } = require('../resources/hdl/i18n.js');
+    const tr = createTranslator(require('../resources/i18n/en.json'));
+    assert.equal(tr('Analizar RTL'), 'Analyze RTL');
+    assert.equal(tr('  Cancelar '), '  Cancel ');
+    assert.equal(tr('La etapa GowinPackStage falló (2). Revisa Output · FPGAeduDesign.'), 'Stage GowinPackStage failed (2). Check Output · FPGAeduDesign.');
+    assert.equal(tr('Ruta de gowinPack'), 'Path of gowinPack');
+    assert.equal(tr('led_sweep_top'), 'led_sweep_top');
+    assert.equal(tr('count = N'), 'count = N');
+});
+
+test('the welcome page speaks both languages and only opens the official links', () => {
+    const Module = require('node:module'), load = Module._load;
+    Module._load = function (request, ...rest) { return request === 'vscode' ? {} : load.call(this, request, ...rest); };
+    let welcomeHtml;
+    try { ({ welcomeHtml } = require('../out/welcome')); } finally { Module._load = load; }
+    const root = require('node:path').join(__dirname, '..');
+    for (const [lang, word] of [['es', 'Tu primer circuito en 4 pasos'], ['en', 'Your first circuit in 4 steps']]) {
+        const html = welcomeHtml(lang, root, 'n', 'logo.png');
+        assert.ok(html.includes(word));
+        for (const id of ['youtube', 'tiktok', 'instagram', 'facebook', 'linkedin', 'github', 'whatsapp', 'telegram', 'paypal', 'star', 'web']) { assert.ok(html.includes(`data-link="${id}"`), id); }
+        assert.doesNotMatch(html, /undefined/);
+        assert.ok(html.includes('src="yape-qr.png"') && html.includes('data-open="donate"'));
+        const first = welcomeHtml(lang, root, 'n', 'logo.png', true);
+        assert.ok(first.includes('data-language="es"') && first.includes('data-language="en"'));
+        assert.ok(!first.includes('data-link='), 'only the language question the first time');
+    }
+});
+
+test('every manifest text has a Spanish and an English version', () => {
+    const used = [...require('node:fs').readFileSync(require('node:path').join(__dirname, '../package.json'), 'utf8').matchAll(/%(fpgaedu\.\d+)%/g)].map(match => match[1]);
+    for (const file of ['../package.nls.json', '../package.nls.es.json']) { assert.deepEqual(used.filter(key => !require(file)[key]), [], file); }
+});
+
+test('a webview translates what it shows now and what appears later, leaving code alone', async () => {
+    const fs = require('node:fs'), path = require('node:path'), { JSDOM } = require('jsdom');
+    const dom = new JSDOM('<body><button title="Cancelar">Analizar RTL</button><pre>Cancelar</pre><p id="p"></p></body>', { runScripts: 'outside-only' });
+    dom.window.eval(fs.readFileSync(path.join(__dirname, '../resources/hdl/i18n.js'), 'utf8'));
+    dom.window.FpgaeduI18n.start(require('../resources/i18n/en.json'));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const d = dom.window.document;
+    d.getElementById('p').textContent = 'Analizando RTL…';
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(d.querySelector('button').textContent, 'Analyze RTL');
+    assert.equal(d.querySelector('button').title, 'Cancel');
+    assert.equal(d.querySelector('pre').textContent, 'Cancelar');
+    assert.equal(d.getElementById('p').textContent, 'Analyzing RTL…');
+    dom.window.close();
+});

@@ -9,3 +9,7 @@ FPGAeduDesign HDL Workbench tiene como responsable de su creación, dirección, 
 - No se ha copiado código ni recursos de TerosHDL. La similitud está en las funciones educativas solicitadas.
 
 - `resources/hdl/classic.svg` deriva de `netlistsvg/lib/default.svg` (MIT, Neil Turley). Se conservan sus formas y puertos; se adapta el estilo, el espaciado y se omiten dos alias de entrada complementada que no equivalen a NAND/NOR.
+
+## Simple Icons
+
+The social network icons in `resources/welcome/*.svg` come from Simple Icons (https://simpleicons.org), released under CC0 1.0. The names and logos are trademarks of their owners.

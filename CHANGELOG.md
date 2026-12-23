@@ -1,3 +1,9 @@
+# v0.17.0 · Español e inglés, y bienvenida · 2026-12-23
+
+- **Idioma**: la primera vez se elige Español o English; se cambia cuando quieras desde Proyectos → «…» → Idioma / Language. Paneles, avisos, menús desplegables y árbol lateral salen en el idioma elegido. Los nombres de comandos y menús siguen el idioma de VS Code.
+- **Bienvenida**: instalar y verificar herramientas, crear el ejemplo, redes de FPGAeduDesign, comunidad (WhatsApp, Telegram) y cómo apoyar el proyecto (estrella, Yape o PayPal, talleres). Se reabre desde Proyectos → «…» → Bienvenida.
+- El registro de Output y las plantillas de código siguen en español.
+
 # v0.16.7 · Rutas con acentos y ñ en Windows · 2026-12-23
 
 - **Carpetas como `Diseño de José` ya funcionan** en Windows (análisis, simulación, compilación y programación), también cuando los acentos están en el nombre de usuario. Las herramientas reciben un alias sin acentos (una unión de directorio en `C:\Users\Public\FPGAeduDesign`); tus archivos no se mueven ni se renombran.

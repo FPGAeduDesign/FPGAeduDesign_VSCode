@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
@@ -47,10 +48,18 @@ export class HdlExplorer implements vscode.Disposable {
                 showCollapseAll: true,
                 treeDataProvider: {
                     onDidChangeTreeData: event.event,
-                    getTreeItem: item => this.treeItem(item),
+                    getTreeItem: item => {
+                        const view = this.treeItem(item);
+                        view.label = tr(view.label);
+                        view.description = tr(view.description);
+                        view.tooltip = tr(view.tooltip);
+                        return view;
+                    },
                     getChildren: item => item ? item.loadChildren?.() || item.children || [] : this.nodes(kind)
                 }
             });
+            // The manifest names follow the language of VS Code; here they follow the one of the extension.
+            tree.title = tr({ projects: 'Proyectos', design: 'Diseño', simulation: 'Simulación', tools: 'Herramientas', signals: 'Señales' }[kind]);
             const save = (item: ExplorerNode, expanded: boolean) => {
                 this.expanded[item.id] = expanded;
                 void context.workspaceState.update('fpgaedu.explorer.expanded', this.expanded);

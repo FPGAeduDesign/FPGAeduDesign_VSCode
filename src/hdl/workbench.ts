@@ -1,3 +1,4 @@
+import { ui, tr, webviewTranslation } from '../i18n';
 import { editorIcon } from '../utils/editor-icons';
 import * as vscode from 'vscode';
 import * as fs from 'fs';
@@ -91,7 +92,7 @@ export class HdlWorkbench implements vscode.Disposable {
         context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => { if (affectsSetting(event, 'ui.internalTabs')) { this.sendUiSettings(); } if (affectsSetting(event, 'waves.location')) { void this.moveWaves().catch(error => this.log('No se pudieron mover las ondas: ' + String(error))); } if (affectsToolSettings(event)) { this.updateToolStatus(); this.invalidateBuild(); this.sendToolSettings(); } }));
         context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(document => this.documentSaved(document.uri.fsPath)));
         const register = (name: string, handler: (...args: any[]) => any) => context.subscriptions.push(vscode.commands.registerCommand('fpgaedu.hdl.' + name, async (...args: any[]) => {
-            try { return await handler(...args); } catch (error) { await vscode.window.showErrorMessage(String(error)); }
+            try { return await handler(...args); } catch (error) { await ui.showErrorMessage(String(error)); }
         }));
         register('open', (file?: string | ExplorerNode) => this.open(typeof file === 'string' ? file : file?.projectPath));
         register('createProject', () => this.addProject());
@@ -174,7 +175,7 @@ export class HdlWorkbench implements vscode.Disposable {
         const pending = context.globalState.get<string>('fpgaedu.pendingProject');
         if (pending && vscode.workspace.workspaceFolders?.some(folder => path.dirname(pending) === folder.uri.fsPath)) {
             void context.globalState.update('fpgaedu.pendingProject', undefined);
-            void this.useProject(pending, false).then(() => this.focusProjects()).catch(error => vscode.window.showErrorMessage(String(error)));
+            void this.useProject(pending, false).then(() => this.focusProjects()).catch(error => ui.showErrorMessage(String(error)));
         } else {
             this.sendProject();
         }
@@ -255,6 +256,7 @@ export class HdlWorkbench implements vscode.Disposable {
         const nonce = randomBytes(18).toString('base64');
         let html = fs.readFileSync(path.join(resources.fsPath, 'index.html'), 'utf8').replace(/__NONCE__/g, nonce).replace(/__CSP__/g, created.webview.cspSource).replace('__VIEW__', view).replace('__HOST__', host);
         for (const [token, file] of Object.entries({ script: 'workbench.js', waves: 'waves.js', graphics: 'graphics.js', workflow: 'workflow.js', resultLayout: 'result-layout.js', style: 'workbench.css', logo: 'logo.png' })) { html = html.replace('__' + (token === 'resultLayout' ? 'RESULT_LAYOUT' : token.toUpperCase()) + '__', created.webview.asWebviewUri(vscode.Uri.joinPath(resources, file)).toString()); }
+        html = html.replace(/<body[^>]*>/, body => body + webviewTranslation(nonce, created.webview.asWebviewUri(vscode.Uri.joinPath(resources, 'i18n.js')).toString()));
         html = html.replace('__ICONS__', created.webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'node_modules', '@vscode', 'codicons', 'dist', 'codicon.css')).toString());
         created.onDidDispose(() => { readyResolve(); if (this.panels.get(view) !== created) { return; } this.ready.delete(view); this.hydrated.delete(view); this.panels.delete(view); if (this.panel === created) { this.panel = undefined; } });
         created.onDidChangeViewState(event => { if (event.webviewPanel.active) { this.panel = created; if (view !== 'tools') { this.previousView = view; } } });
@@ -286,6 +288,7 @@ export class HdlWorkbench implements vscode.Disposable {
     }
 
     private resolveWavesView(webviewView: vscode.WebviewView): void {
+        webviewView.title = tr('Ondas');
         webviewView.webview.options = { enableScripts: true, localResourceRoots: this.webviewRoots() };
         const listeners: ((event: { webviewPanel: vscode.WebviewPanel }) => void)[] = [];
         // The rest of the workbench speaks to editor panels: the view answers the same members.
@@ -335,7 +338,7 @@ export class HdlWorkbench implements vscode.Disposable {
                 // Never leave a simulation without waves: fall back to the editor tab of earlier versions.
                 this.wavesPanelUnavailable = true;
                 this.log('La pestaña Ondas del panel inferior no está disponible todavía; las ondas se abren en el editor. Recarga la ventana (Developer: Reload Window) para usar el panel.');
-                void vscode.window.showInformationMessage?.('Las ondas se abrieron en el editor: recarga la ventana para tenerlas en el panel inferior, junto a Output y Terminal.', 'Recargar ventana').then(pick => { if (pick) { void vscode.commands.executeCommand('workbench.action.reloadWindow'); } });
+                void ui.showInformationMessage?.('Las ondas se abrieron en el editor: recarga la ventana para tenerlas en el panel inferior, junto a Output y Terminal.', 'Recargar ventana').then(pick => { if (pick) { void vscode.commands.executeCommand('workbench.action.reloadWindow'); } });
                 return false;
             }
         } else { host.reveal(undefined, false); }
@@ -483,7 +486,7 @@ export class HdlWorkbench implements vscode.Disposable {
         if (key === 'testbench') {
             const files = Array.isArray(project.testBenches) ? project.testBenches : [];
             if (!files.length) { return this.chooseTestbench(); }
-            const pick = await vscode.window.showQuickPick(
+            const pick = await ui.showQuickPick(
                 [...files.map(file => ({ label: path.basename(file), description: path.relative(project.basePath, file), file })), { label: 'Elegir otro archivo…', file: '' }],
                 { title: 'Seleccionar testbench' }
             );
@@ -491,7 +494,7 @@ export class HdlWorkbench implements vscode.Disposable {
             return pick.file ? this.selectTestbench(pick.file) : this.chooseTestbench();
         }
         if (key === 'stopTime') {
-            const value = await vscode.window.showInputBox({
+            const value = await ui.showInputBox({
                 title: 'Tiempo máximo del testbench', value: project.simulation.stopTime,
                 prompt: 'El testbench puede finalizar antes de este tiempo.',
                 validateInput: text => simulationTime(text) ? undefined : 'Usa una duración positiva, por ejemplo 20 µs o 1.5 ms.'
@@ -510,15 +513,15 @@ export class HdlWorkbench implements vscode.Disposable {
                 { label: 'Estímulos interactivos', mode: 'interactive' },
                 { label: 'Archivo testbench', mode: 'testbench' }
             ];
-            const choice = await vscode.window.showQuickPick(modes, { title: 'Modo de simulación' });
+            const choice = await ui.showQuickPick(modes, { title: 'Modo de simulación' });
             if (choice) { changes = { mode: choice.mode }; }
         } else if (key === 'target') {
             const targets = designTargets(project);
             if (!targets.length) { throw new Error('Crea o añade una entidad o módulo en Sources antes de simular.'); }
-            const target = targets.length === 1 ? targets[0] : await vscode.window.showQuickPick(targets, { title: 'Módulo para simulación interactiva' });
+            const target = targets.length === 1 ? targets[0] : await ui.showQuickPick(targets, { title: 'Módulo para simulación interactiva' });
             if (target) { changes = { target }; }
         } else if (key === 'stepNs') {
-            const value = await vscode.window.showInputBox({
+            const value = await ui.showInputBox({
                 title: 'Duración de cada intervalo', value: timeLabel(config.stepNs),
                 prompt: 'La ventana es el paso multiplicado por el número de intervalos.',
                 validateInput: text => interactiveStep(text) !== undefined ? undefined : 'Usa un múltiplo de 1 ns, hasta 1 ms por intervalo. Ejemplo: 10 µs.'
@@ -526,7 +529,7 @@ export class HdlWorkbench implements vscode.Disposable {
             const stepNs = value === undefined ? undefined : interactiveStep(value);
             if (stepNs !== undefined) { changes = { stepNs }; }
         } else if (key === 'steps') {
-            const steps = await vscode.window.showQuickPick(['16', '32', '64', '128', '256', '512'], { title: 'Número de intervalos' });
+            const steps = await ui.showQuickPick(['16', '32', '64', '128', '256', '512'], { title: 'Número de intervalos' });
             if (steps) { changes = { steps: Number(steps) }; }
         }
         if (!changes || this.projectPath !== project.projectPath || this.busy) { return false; }
@@ -558,7 +561,7 @@ export class HdlWorkbench implements vscode.Disposable {
 
     private async newHdlFile(kind: 'sources' | 'tests', node?: ExplorerNode): Promise<void> {
         const project=this.editableProject(node?.projectPath),ext=project.language==='vhdl'?'vhd':project.language==='systemverilog'?'sv':'v';
-        const name=await vscode.window.showInputBox({title:kind==='sources'?'Crear archivo HDL en Sources':'Crear testbench',prompt:'Se crea en la carpeta del proyecto y se añade solo ese archivo.',value:(kind==='sources'?'design':'design_tb')+'.'+ext,validateInput:value=>!value.trim()||/[\\/]/.test(value)?'Indica un nombre de archivo, sin rutas.':undefined});
+        const name=await ui.showInputBox({title:kind==='sources'?'Crear archivo HDL en Sources':'Crear testbench',prompt:'Se crea en la carpeta del proyecto y se añade solo ese archivo.',value:(kind==='sources'?'design':'design_tb')+'.'+ext,validateInput:value=>!value.trim()||/[\\/]/.test(value)?'Indica un nombre de archivo, sin rutas.':undefined});
         if(name===undefined) { return; }
         const current=this.editableProject(project.projectPath),file=createHdlFile(current,kind,name.trim());
         if (kind==='tests') {
@@ -574,7 +577,7 @@ export class HdlWorkbench implements vscode.Disposable {
         let project = this.editableProject(node?.projectPath), files = node?.file ? [node.file] : [];
         if (operation === 'add') {
             const extension = project.language === 'vhdl' ? ['vhd', 'vhdl'] : project.language === 'systemverilog' ? ['sv'] : ['v'];
-            const selected = await vscode.window.showOpenDialog({ canSelectMany: true, defaultUri: vscode.Uri.file(project.basePath), openLabel: kind === 'sources' ? 'Añadir fuentes al proyecto' : 'Añadir testbenches al proyecto', filters: { ['HDL']: extension } });
+            const selected = await ui.showOpenDialog({ canSelectMany: true, defaultUri: vscode.Uri.file(project.basePath), openLabel: kind === 'sources' ? 'Añadir fuentes al proyecto' : 'Añadir testbenches al proyecto', filters: { ['HDL']: extension } });
             if (!selected?.length) { return; } files = selected.map(uri => uri.fsPath);
         }
         project = this.editableProject(project.projectPath);
@@ -586,7 +589,7 @@ export class HdlWorkbench implements vscode.Disposable {
         if (!await vscode.workspace.saveAll(false)) { return; }
         const project=this.editableProject(node?.projectPath),all=declaredUnits(project),units=node?.unit?all.filter(unit=>unit.name===node.unit):node?.kind==='sources'&&node.file?all.filter(unit=>unit.source.file===node.file):all;
         if (!units.length) { throw new Error('Crea o añade una entidad o módulo en Sources y guarda el archivo antes de seleccionar Top.'); }
-        const choice=units.length===1?units[0]:await vscode.window.showQuickPick(units.map(unit=>({label:unit.name,description:path.basename(unit.source.file),unit})),{title:'Seleccionar entidad/módulo Top'}).then(pick=>pick?.unit);
+        const choice=units.length===1?units[0]:await ui.showQuickPick(units.map(unit=>({label:unit.name,description:path.basename(unit.source.file),unit})),{title:'Seleccionar entidad/módulo Top'}).then(pick=>pick?.unit);
         if(!choice) { return; }
         if (choice.name === project.top) { await this.useProject(project.projectPath, false); return; }
         setProjectTop(this.editableProject(project.projectPath),choice.name);await this.refreshEditedProject(project.projectPath,project.top);
@@ -594,14 +597,14 @@ export class HdlWorkbench implements vscode.Disposable {
 
     private async chooseImageFormat(view: string): Promise<void> {
         if (!['active', 'schematic', 'fsm', 'waves'].includes(view)) { return; }
-        const choice = await vscode.window.showQuickPick([{ label: 'SVG', description: 'Vectorial, conserva la nitidez al ampliar', value: 'svg' as ImageFormat }, { label: 'PNG', description: 'Imagen para documentos o compartir', value: 'png' as ImageFormat }], { title: 'Exportar imagen de la vista' });
+        const choice = await ui.showQuickPick([{ label: 'SVG', description: 'Vectorial, conserva la nitidez al ampliar', value: 'svg' as ImageFormat }, { label: 'PNG', description: 'Imagen para documentos o compartir', value: 'png' as ImageFormat }], { title: 'Exportar imagen de la vista' });
         if (choice) { this.post({ type: 'imageExportRequest', view, format: choice.value }); }
     }
     private async saveImage(message: any): Promise<void> {
         if (!['schematic', 'fsm', 'waves'].includes(message.view) || !['svg', 'png'].includes(message.format)) { throw new Error('Vista o formato de exportación no válido.'); }
         const bytes = decodeDiagramImage(message.format, message.data);
         const folder = this.projectPath ? path.dirname(this.projectPath) : vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || this.context.extensionPath;
-        const destination = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(folder, 'FPGAeduDesign-' + message.view + '.' + message.format)), filters: { [String(message.format).toUpperCase()]: [message.format] }, saveLabel: 'Guardar imagen' });
+        const destination = await ui.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(folder, 'FPGAeduDesign-' + message.view + '.' + message.format)), filters: { [String(message.format).toUpperCase()]: [message.format] }, saveLabel: 'Guardar imagen' });
         if (destination) { await vscode.workspace.fs.writeFile(destination, bytes); this.post({ type: 'notice', text: 'Imagen guardada: ' + destination.fsPath }); }
     }
     private async openConstraints(): Promise<void> {
@@ -697,7 +700,7 @@ export class HdlWorkbench implements vscode.Disposable {
 
     private async choose(): Promise<void> {
         if (this.busy) { throw new Error('Espera a que termine la operación antes de cambiar de proyecto.'); }
-        const files = await vscode.window.showOpenDialog({
+        const files = await ui.showOpenDialog({
             canSelectMany: false, openLabel: 'Abrir proyecto HDL', filters: { ['Proyecto FPGAeduDesign (.fpgaedudesign.json)']: ['json'] },
             defaultUri: this.projectPath ? vscode.Uri.file(path.dirname(this.projectPath)) : undefined
         });
@@ -710,7 +713,7 @@ export class HdlWorkbench implements vscode.Disposable {
     private async chooseTestbench(): Promise<boolean> {
         if (!this.projectPath) { return false; }
         const project = loadProject(this.projectPath);
-        const files = await vscode.window.showOpenDialog({ canSelectMany: false, defaultUri: vscode.Uri.file(project.basePath), openLabel: 'Elegir testbench', filters: { ['HDL']: project.language === 'vhdl' ? ['vhd', 'vhdl'] : project.language === 'systemverilog' ? ['sv'] : ['v'] } });
+        const files = await ui.showOpenDialog({ canSelectMany: false, defaultUri: vscode.Uri.file(project.basePath), openLabel: 'Elegir testbench', filters: { ['HDL']: project.language === 'vhdl' ? ['vhd', 'vhdl'] : project.language === 'systemverilog' ? ['sv'] : ['v'] } });
         if (!files?.[0] || this.projectPath !== project.projectPath) { return false; }
         return this.selectTestbench(files[0].fsPath);
     }
@@ -720,7 +723,7 @@ export class HdlWorkbench implements vscode.Disposable {
         if (!projectPath || this.busy) { return false; }
         const project = loadProject(projectPath), tops = testbenchTops(file, project.language === 'vhdl');
         if (!tops.length) { throw new Error('No se encontró una entidad o módulo en el archivo seleccionado.'); }
-        const top = tops.length === 1 ? tops[0] : await vscode.window.showQuickPick(tops, { title: 'Entidad o módulo superior del testbench' });
+        const top = tops.length === 1 ? tops[0] : await ui.showQuickPick(tops, { title: 'Entidad o módulo superior del testbench' });
         if (!top || this.projectPath !== projectPath || this.busy) { return false; }
         if (this.chosenTestbench?.file !== file || this.chosenTestbench.top !== top) {
             this.chosenTestbench = { file, top };
@@ -738,7 +741,7 @@ export class HdlWorkbench implements vscode.Disposable {
         const file = this.waveFiles.get(mode);
         if (!file || !fs.existsSync(file)) { throw new Error('Ejecuta una simulación antes de guardar las ondas.'); }
         const extension = path.extname(file).slice(1);
-        const destination = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(path.dirname(this.projectPath!), 'ondas.' + extension)), filters: { [extension.toUpperCase()]: [extension] }, saveLabel: 'Guardar ondas' });
+        const destination = await ui.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(path.dirname(this.projectPath!), 'ondas.' + extension)), filters: { [extension.toUpperCase()]: [extension] }, saveLabel: 'Guardar ondas' });
         if (destination) { fs.copyFileSync(file, destination.fsPath); this.post({ type: 'notice', text: 'Ondas guardadas: ' + destination.fsPath }); }
     }
 
@@ -761,20 +764,20 @@ export class HdlWorkbench implements vscode.Disposable {
             { label: '$(folder) Elegir carpeta bin…', description: current.mode === 'bin' ? current.bin : 'OSS CAD Suite, MSYS2…', action: 'bin' },
             { label: '$(wrench) Ruta de una herramienta concreta…', action: 'tool' }
         ];
-        const choice = await vscode.window.showQuickPick(items, { title: 'Herramientas HDL', placeHolder: this.projectPath ? 'Los cambios se guardan en el proyecto activo' : 'Los cambios se guardan en el espacio de trabajo' });
+        const choice = await ui.showQuickPick(items, { title: 'Herramientas HDL', placeHolder: this.projectPath ? 'Los cambios se guardan en el proyecto activo' : 'Los cambios se guardan en el espacio de trabajo' });
         if (!choice) { return; }
         if (choice.action === 'verify') { await this.action('tools'); return; }
         let { mode, bin } = current;
         const overrides = { ...current.overrides };
         if (choice.action === 'path') { mode = 'path'; bin = ''; }
         else if (choice.action === 'bin') {
-            const folders = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, canSelectMany: false, openLabel: 'Usar esta carpeta bin', defaultUri: bin ? vscode.Uri.file(bin) : undefined });
+            const folders = await ui.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, canSelectMany: false, openLabel: 'Usar esta carpeta bin', defaultUri: bin ? vscode.Uri.file(bin) : undefined });
             if (!folders?.[0]) { return; }
             mode = 'bin'; bin = folders[0].fsPath;
         } else {
-            const tool = await vscode.window.showQuickPick(Object.keys(this.toolSettings).map(name => ({ label: name, description: overrides[name] || 'automático' })), { title: 'Elige la herramienta' });
+            const tool = await ui.showQuickPick(Object.keys(this.toolSettings).map(name => ({ label: name, description: overrides[name] || 'automático' })), { title: 'Elige la herramienta' });
             if (!tool) { return; }
-            const value = await vscode.window.showInputBox({ title: 'Ruta de ' + tool.label, prompt: 'Ruta completa del ejecutable. Déjalo vacío para buscarlo automáticamente.', value: overrides[tool.label] || '' });
+            const value = await ui.showInputBox({ title: 'Ruta de ' + tool.label, prompt: 'Ruta completa del ejecutable. Déjalo vacío para buscarlo automáticamente.', value: overrides[tool.label] || '' });
             if (value === undefined) { return; }
             overrides[tool.label] = value.trim();
         }
@@ -827,7 +830,7 @@ export class HdlWorkbench implements vscode.Disposable {
                         this.log(`  origen en la netlist: ${cell ? cell.attributes?.src || '(la celda no trae src)' : '(no es una celda)'} · tipo ${cell?.type || '—'} · ${process.platform} · proyecto ${project.basePath}`);
                     }
                     if (reference.alternatives?.length) {
-                        const choice = await vscode.window.showQuickPick(reference.alternatives.map(position => ({ label: path.basename(position.file) + ':' + (position.line + 1), description: fs.readFileSync(position.file, 'utf8').split(/\r?\n/)[position.line]?.trim(), position })), { title: 'Selecciona una ubicación en el HDL' });
+                        const choice = await ui.showQuickPick(reference.alternatives.map(position => ({ label: path.basename(position.file) + ':' + (position.line + 1), description: fs.readFileSync(position.file, 'utf8').split(/\r?\n/)[position.line]?.trim(), position })), { title: 'Selecciona una ubicación en el HDL' });
                         if (!choice) { return; }
                         location = choice.position;
                     }
@@ -852,7 +855,7 @@ export class HdlWorkbench implements vscode.Disposable {
         if (!location) { throw new Error('Esta ruta no conserva un origen HDL. Selecciona su bloque para inspeccionarlo.'); }
         const request = ++this.sourceRequest;
         if (reference.alternatives?.length) {
-            const choice = await vscode.window.showQuickPick(reference.alternatives.map(position => ({ label:path.basename(position.file) + ':' + (position.line + 1), description:fs.readFileSync(position.file, 'utf8').split(/\r?\n/)[position.line]?.trim(), position })), { title:'Origen HDL de la ruta' });
+            const choice = await ui.showQuickPick(reference.alternatives.map(position => ({ label:path.basename(position.file) + ':' + (position.line + 1), description:fs.readFileSync(position.file, 'utf8').split(/\r?\n/)[position.line]?.trim(), position })), { title:'Origen HDL de la ruta' });
             if (!choice) { return; }
             location = choice.position;
         }
@@ -925,7 +928,7 @@ export class HdlWorkbench implements vscode.Disposable {
                 { label: '$(beaker) Crear proyecto de ejemplo', description: 'Ejemplo de la placa (Tang Nano 9K: barrido de LEDs estructural con FSM) para validar todo el flujo', action: 'example' },
                 { label: '$(folder-opened) Abrir proyecto existente', description: '.fpgaedudesign.json', action: 'open' }
             ];
-            const choice = await vscode.window.showQuickPick(actions, { title: 'Añadir proyecto HDL', placeHolder: 'Elige cómo empezar' });
+            const choice = await ui.showQuickPick(actions, { title: 'Añadir proyecto HDL', placeHolder: 'Elige cómo empezar' });
             if (!choice) { return; }
             if (choice.action === 'open') { await this.choose(); return; }
 
@@ -934,9 +937,9 @@ export class HdlWorkbench implements vscode.Disposable {
                 { label: 'Verilog', language: 'verilog' },
                 { label: 'SystemVerilog', language: 'systemverilog' }
             ];
-            const language = await vscode.window.showQuickPick(languages, { title: 'Lenguaje del proyecto', placeHolder: 'Selecciona el lenguaje de Sources' });
+            const language = await ui.showQuickPick(languages, { title: 'Lenguaje del proyecto', placeHolder: 'Selecciona el lenguaje de Sources' });
             if (!language) { return; }
-            const board = await vscode.window.showQuickPick(
+            const board = await ui.showQuickPick(
                 boards.map(item => ({ label: item.label, description: item.family + ' · ' + item.frequency + ' MHz', id: item.id })),
                 { title: 'Placa del proyecto', placeHolder: 'Busca una placa' }
             );
@@ -944,12 +947,12 @@ export class HdlWorkbench implements vscode.Disposable {
             const previousParent = this.context.workspaceState.get<string>('fpgaedu.projectParent');
             const defaultUri = previousParent && fs.existsSync(previousParent)
                 ? vscode.Uri.file(previousParent) : vscode.workspace.workspaceFolders?.[0]?.uri;
-            const [folder] = await vscode.window.showOpenDialog({
+            const [folder] = await ui.showOpenDialog({
                 title: 'Carpeta donde crear el proyecto', openLabel: 'Elegir carpeta',
                 defaultUri, canSelectFiles: false, canSelectFolders: true, canSelectMany: false
             }) || [];
             if (!folder) { return; }
-            const name = await vscode.window.showInputBox({
+            const name = await ui.showInputBox({
                 title: 'Nombre del proyecto HDL', placeHolder: 'p. ej., registro_4bits',
                 prompt: 'Se creará una carpeta nueva dentro de ' + folder.fsPath,
                 validateInput: value => projectNameError(folder.fsPath, value.trim())
@@ -984,7 +987,7 @@ export class HdlWorkbench implements vscode.Disposable {
      * terminal where sudo or Windows can ask for confirmation, and its end is known, so the tools are checked again.
      */
     public async installTools(): Promise<void> {
-        if (this.installing) { void vscode.window.showInformationMessage('La instalación ya está en marcha: mira la terminal «Instalar herramientas HDL».'); return; }
+        if (this.installing) { void ui.showInformationMessage('La instalación ya está en marcha: mira la terminal «Instalar herramientas HDL».'); return; }
         forgetToolDirectories();
         const missing = this.toolChecklist().filter(tool => !tool.found);
         if (!missing.length) {
@@ -994,12 +997,12 @@ export class HdlWorkbench implements vscode.Disposable {
                 const alternative = process.platform === 'win32' ? await this.acceleratedGowinPack(pack) : undefined;
                 if (alternative) { await this.useGowinPack(alternative, accelerators.missing); return; }
                 if (process.platform === 'win32' && /oss-cad-suite/i.test(pack)) {
-                    void vscode.window.showWarningMessage(`Al gowin_pack de OSS CAD Suite le faltan aceleradores (${accelerators.missing.join(', ')}) y en Windows su Python no puede instalarlos. Funciona igual, pero más lento. El gowin_pack de MSYS2 los trae: instala MSYS2 con scripts/install-tools.ps1 y configura su carpeta en Herramientas.`, 'Configurar rutas').then(pick => { if (pick) { void this.configureTools(); } });
+                    void ui.showWarningMessage(`Al gowin_pack de OSS CAD Suite le faltan aceleradores (${accelerators.missing.join(', ')}) y en Windows su Python no puede instalarlos. Funciona igual, pero más lento. El gowin_pack de MSYS2 los trae: instala MSYS2 con scripts/install-tools.ps1 y configura su carpeta en Herramientas.`, 'Configurar rutas').then(pick => { if (pick) { void this.configureTools(); } });
                     return;
                 }
                 await this.installAccelerators(accelerators.python, accelerators.missing); return;
             }
-            void vscode.window.showInformationMessage('Las siete herramientas ya están instaladas.', 'Verificar versiones').then(pick => { if (pick) { void this.action('tools'); } });
+            void ui.showInformationMessage('Las siete herramientas ya están instaladas.', 'Verificar versiones').then(pick => { if (pick) { void this.action('tools'); } });
             return;
         }
         const names = missing.map(tool => tool.executable).join(', ');
@@ -1012,11 +1015,11 @@ export class HdlWorkbench implements vscode.Disposable {
             execution = new vscode.ProcessExecution('bash', [path.join(scripts, 'install-tools.sh')], { cwd: scripts });
             detail = 'Se instalará OSS CAD Suite en ~/oss-cad-suite (≈ 500 MB, con todas las herramientas) y una regla USB para programar la placa sin sudo: la terminal pedirá tu contraseña.';
         } else {
-            void vscode.window.showWarningMessage('La instalación automática está disponible en Windows y Linux. En macOS instala OSS CAD Suite y configura su carpeta bin en Herramientas.', 'Abrir OSS CAD Suite')
+            void ui.showWarningMessage('La instalación automática está disponible en Windows y Linux. En macOS instala OSS CAD Suite y configura su carpeta bin en Herramientas.', 'Abrir OSS CAD Suite')
                 .then(pick => { if (pick) { void vscode.env.openExternal(vscode.Uri.parse('https://github.com/YosysHQ/oss-cad-suite-build/releases/latest')); } });
             return;
         }
-        const ok = await vscode.window.showWarningMessage(`Faltan: ${names}.`, { modal: true, detail }, 'Instalar');
+        const ok = await ui.showWarningMessage(`Faltan: ${names}.`, { modal: true, detail }, 'Instalar');
         if (ok !== 'Instalar') { return; }
         const task = new vscode.Task({ type: 'fpgaedu-install' }, vscode.TaskScope.Global, 'Instalar herramientas HDL', 'FPGAeduDesign', execution);
         task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, focus: true, panel: vscode.TaskPanelKind.Dedicated, clear: true };
@@ -1032,10 +1035,10 @@ export class HdlWorkbench implements vscode.Disposable {
             this.explorer?.refresh(); this.updateToolStatus();
             if (!still.length) {
                 this.showOperation('$(check) Herramientas instaladas', true);
-                void vscode.window.showInformationMessage('Herramientas instaladas: las siete responden.' + (process.platform === 'win32' ? ' Para programar por USB, instala una vez el driver WinUSB con Zadig (detalle en la terminal).' : ''), 'Verificar versiones').then(pick => { if (pick) { void this.action('tools'); } });
+                void ui.showInformationMessage('Herramientas instaladas: las siete responden.' + (process.platform === 'win32' ? ' Para programar por USB, instala una vez el driver WinUSB con Zadig (detalle en la terminal).' : ''), 'Verificar versiones').then(pick => { if (pick) { void this.action('tools'); } });
             } else {
                 this.showOperation('$(error) Faltan herramientas', true);
-                void vscode.window.showErrorMessage(`La instalación terminó${code ? ' con errores (código ' + code + ')' : ''} y aún falta: ${still.map(tool => tool.executable).join(', ')}. Revisa la terminal «Instalar herramientas HDL».`, 'Configurar rutas').then(pick => { if (pick) { void this.configureTools(); } });
+                void ui.showErrorMessage(`La instalación terminó${code ? ' con errores (código ' + code + ')' : ''} y aún falta: ${still.map(tool => tool.executable).join(', ')}. Revisa la terminal «Instalar herramientas HDL».`, 'Configurar rutas').then(pick => { if (pick) { void this.configureTools(); } });
             }
         } finally { this.installing = false; }
     }
@@ -1062,16 +1065,16 @@ export class HdlWorkbench implements vscode.Disposable {
     }
 
     private async useGowinPack(candidate: string, missing: string[]): Promise<void> {
-        const ok = await vscode.window.showInformationMessage(`A tu gowin_pack le faltan aceleradores opcionales (${missing.join(', ')}). El de MSYS2 los tiene.`,
+        const ok = await ui.showInformationMessage(`A tu gowin_pack le faltan aceleradores opcionales (${missing.join(', ')}). El de MSYS2 los tiene.`,
             { modal: true, detail: `Se usará para generar el bitstream:\n${candidate}\n(ajuste fpgaedudesign.Build.overrideGowinPackPath)` }, 'Usar el de MSYS2');
         if (ok !== 'Usar el de MSYS2') { return; }
         await updateSetting('Build.overrideGowinPackPath', candidate, vscode.ConfigurationTarget.Global);
-        void vscode.window.showInformationMessage('Listo: el bitstream se generará con el gowin_pack de MSYS2, con aceleradores.');
+        void ui.showInformationMessage('Listo: el bitstream se generará con el gowin_pack de MSYS2, con aceleradores.');
     }
 
     /** pip install of the accelerators into gowin_pack's own interpreter, as a task the student can watch. */
     private async installAccelerators(python: string, missing: string[]): Promise<void> {
-        const ok = await vscode.window.showInformationMessage(`Las siete herramientas están instaladas. A Apicula le faltan aceleradores opcionales: ${missing.join(', ')}.`,
+        const ok = await ui.showInformationMessage(`Las siete herramientas están instaladas. A Apicula le faltan aceleradores opcionales: ${missing.join(', ')}.`,
             { modal: true, detail: `Hacen más rápida la generación del bitstream. Se instalan con pip en el Python de gowin_pack:\n${python}` }, 'Instalar aceleradores');
         if (ok !== 'Instalar aceleradores') { return; }
         const execution = new vscode.ProcessExecution(python, acceleratorInstallArgs(), { env: environmentFor(python, toolchainEnvironment(this.runTools().bin)) as Record<string, string> });
@@ -1082,8 +1085,8 @@ export class HdlWorkbench implements vscode.Disposable {
             const running = await vscode.tasks.executeTask(task);
             await new Promise<void>(resolve => { const listener = vscode.tasks.onDidEndTaskProcess(event => { if (event.execution === running) { listener.dispose(); resolve(); } }); });
             const still = (await missingAccelerators(python, environmentFor(python, toolchainEnvironment(this.runTools().bin)))) ?? missing;
-            if (!still.length) { void vscode.window.showInformationMessage('Aceleradores de Apicula instalados.'); }
-            else { void vscode.window.showWarningMessage(`No se pudieron instalar: ${still.join(', ')}. Apicula sigue funcionando sin ellos; revisa la terminal «Instalar aceleradores de Apicula».`); }
+            if (!still.length) { void ui.showInformationMessage('Aceleradores de Apicula instalados.'); }
+            else { void ui.showWarningMessage(`No se pudieron instalar: ${still.join(', ')}. Apicula sigue funcionando sin ellos; revisa la terminal «Instalar aceleradores de Apicula».`); }
         } finally { this.installing = false; }
     }
 
@@ -1325,9 +1328,9 @@ export class HdlWorkbench implements vscode.Disposable {
         if (!this.operationStatus) {
             this.operationStatus = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 40);
             this.operationStatus.command = 'fpgaedu.hdl.logs';
-            this.operationStatus.tooltip = 'Abrir Output · FPGAeduDesign';
+            this.operationStatus.tooltip = tr('Abrir Output · FPGAeduDesign');
         }
-        this.operationStatus.text = text;
+        this.operationStatus.text = tr(text);
         this.operationStatus.show();
         if (done) { this.statusTimer = setTimeout(() => this.operationStatus?.hide(), 9000); }
     }
@@ -1369,11 +1372,11 @@ export class HdlWorkbench implements vscode.Disposable {
                 this.log(checks.join('\n'));
                 this.output.show(true);
                 void (missing.length
-                    ? vscode.window.showWarningMessage?.(`No se encontró: ${missing.join(', ')}.`, 'Instalar ahora', 'Configurar rutas').then(pick => {
+                    ? ui.showWarningMessage?.(`No se encontró: ${missing.join(', ')}.`, 'Instalar ahora', 'Configurar rutas').then(pick => {
                         if (pick === 'Instalar ahora') { void this.installTools(); }
                         else if (pick) { void this.configureTools(); }
                     })
-                    : vscode.window.showInformationMessage?.(`Las ${all.length} herramientas responden. Detalle en Output · FPGAeduDesign.`));
+                    : ui.showInformationMessage?.(`Las ${all.length} herramientas responden. Detalle en Output · FPGAeduDesign.`));
                 this.post({ type: 'notice', text: checks.join('\n') }); return;
             }
             let project = loadProject(this.projectPath!);
@@ -1381,7 +1384,7 @@ export class HdlWorkbench implements vscode.Disposable {
                 const units=declaredUnits(project);
                 if(!units.length) { throw new Error('Crea o añade una entidad/módulo en Sources antes de analizar o implementar.'); }
                 if(!findProjectTop(units,project.top)) {
-                    const choice=units.length===1?units[0]:await vscode.window.showQuickPick(units.map(unit=>({label:unit.name,description:path.basename(unit.source.file),unit})),{title:'Elige el Top antes de continuar'}).then(pick=>pick?.unit);
+                    const choice=units.length===1?units[0]:await ui.showQuickPick(units.map(unit=>({label:unit.name,description:path.basename(unit.source.file),unit})),{title:'Elige el Top antes de continuar'}).then(pick=>pick?.unit);
                     if(!choice) { this.post({type:'notice',text:'Operación cancelada: selecciona Top en el árbol del proyecto.'});return; }
                     setProjectTop(project,choice.name);project=loadProject(project.projectPath);this.post({type:'notice',text:'Top actualizado: '+choice.name});
                 }
@@ -1514,10 +1517,10 @@ export class HdlWorkbench implements vscode.Disposable {
             else if (hardware) {
                 this.output.show(true); this.showOperation((cancelled ? '$(circle-slash) ' : '$(error) ') + summary, true);
                 if (error instanceof ProgrammerUsbError) {
-                    void vscode.window.showErrorMessage?.(error.message, 'Reintentar').then(pick => { if (pick === 'Reintentar') { void this.action(type, undefined, options); } });
+                    void ui.showErrorMessage?.(error.message, 'Reintentar').then(pick => { if (pick === 'Reintentar') { void this.action(type, undefined, options); } });
                 }
                 if (error instanceof MissingToolsError) {
-                    void vscode.window.showErrorMessage?.(error.message, 'Instalar ahora', 'Configurar rutas').then(pick => {
+                    void ui.showErrorMessage?.(error.message, 'Instalar ahora', 'Configurar rutas').then(pick => {
                         if (pick === 'Instalar ahora') { void this.installTools(); }
                         else if (pick) { void this.configureTools(); }
                     });

@@ -15,6 +15,38 @@ Los visores RTL, FSM y Waves permiten acercar con Ctrl+rueda y exportar imágene
 
 En RTL, **Vista → Compacta** reúne cadenas de AND, OR y XOR en símbolos de varias entradas y agrupa multiplexores privados. Los MUX muestran nombres de controles, anchos de bus y condiciones de selección; el detalle de las condiciones largas aparece bajo el puntero. Pulsa una conexión para resaltar la señal, sus ramificaciones y sus terminales. Usa **Ctrl+clic** sobre el cable para consultar su origen HDL. **Esc** o un clic en el fondo limpia el seguimiento y la referencia resaltada.
 
+## Recorrido
+
+El ejemplo incluido (barrido de LEDs con FSM para Tang Nano 9K) permite probar todo el flujo.
+
+**Proyecto:** fuentes, testbenches, Top y pines en la barra lateral.
+
+![Proyecto y código VHDL](docs/images/proyecto.png)
+
+**RTL:** la arquitectura del diseño; puedes entrar en cada bloque y saltar a su código.
+
+![Vista RTL](docs/images/rtl.png)
+
+**FSM:** estados y transiciones detectados en tu HDL.
+
+![Vista FSM](docs/images/fsm.png)
+
+**Ondas:** simulación con cursores, flancos y buses.
+
+![Formas de onda](docs/images/ondas.png)
+
+**Placa y pines:** asigna señales sobre el dibujo de la placa.
+
+![Editor de pines](docs/images/pines.png)
+
+**Implementación:** genera el bitstream y programa la FPGA sin salir del editor.
+
+![Diseño y bitstream listo](docs/images/implementacion.png)
+
+**Bienvenida:** guía en 4 pasos, en español o inglés (Proyectos → «…» → Bienvenida).
+
+![Página de bienvenida](docs/images/bienvenida.png)
+
 **Para comenzar**
 
 1. Abre FPGAeduDesign en la barra lateral y pulsa **Añadir proyecto HDL**. Crea uno vacío, elige un ejemplo o abre un archivo `.fpgaedudesign.json`.
@@ -64,3 +96,9 @@ Cinco años de experiencia en hardware reconfigurable.
 FPGAeduDesign HDL Workbench se basa en Lushay Code, de Lushay Labs. La distribución incluye la licencia MIT y los avisos de sus dependencias. Consulta los [créditos y licencias de terceros](THIRD_PARTY_NOTICES.md) y el [README del proyecto de base](README_LUSHAY_ORIGINAL.md).
 
 Para comunicar un problema, indica la versión de la extensión, el sistema operativo, el lenguaje, la placa y los pasos para reproducirlo. Adjunta el fragmento correspondiente de Output → FPGAeduDesign, revisando antes sus rutas y datos de proyecto. [Soporte e incidencias](https://github.com/FPGAeduDesign/FPGAeduDesign_VSCode/issues)
+
+## Comunidad y apoyo
+
+[Comunidad de WhatsApp](https://chat.whatsapp.com/IIigqKF1jvv48SNSFCM1Sm) · [Telegram](https://t.me/FPGAeduDesign) · [YouTube](https://www.youtube.com/@FPGAeduDesign) · [TikTok](https://www.tiktok.com/@FPGAeduDesign) · [Instagram](https://www.instagram.com/fpgaedudesign) · [Facebook](https://www.facebook.com/FPGAeduDesign/) · [Web](https://www.fpgaedudesign.com)
+
+La extensión es libre y completa. Si te sirve, puedes dejar una estrella en GitHub, compartirla con tu clase o [invitar un café por PayPal](https://paypal.me/fpgaedudesign). Desde Perú, el QR de Yape está en la página de bienvenida.

@@ -36,7 +36,13 @@ $null = Msys 'pacman -Syuu --noconfirm'
 
 Say 'Instalando herramientas HDL'
 $script = (Resolve-Path (Join-Path $PSScriptRoot 'install-tools-msys2.sh')).Path -replace '\\', '/'
-$code = Msys "bash `"`$(cygpath -u '$script')`""
+# The script path goes as its own argument: Windows PowerShell 5.1 drops quotes embedded in a command string,
+# and `bash "$(cygpath …)"` then ran an empty shell, installing nothing.
+$env:MSYSTEM = 'UCRT64'; $env:CHERE_INVOKING = '1'
+$ErrorActionPreference = 'Continue'
+& $bash -l $script 2>&1 | ForEach-Object { Write-Host "$_" }
+$code = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
 
 $bin = Join-Path $Msys 'ucrt64\bin'
 $nextpnr = Join-Path $bin 'nextpnr-himbaechel.exe'

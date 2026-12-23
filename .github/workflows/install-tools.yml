@@ -64,7 +64,7 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          $lines = Get-Content install.log | Select-Object -Last 40 | ForEach-Object { ($_ -replace '\x1b\[[0-9;]*m', '') -replace '%', '%25' }
+          $lines = Get-Content install.log | Where-Object { $_ -notmatch '^[#\s]*[0-9.]+%\s*$' -and $_.Trim() } | Select-Object -Last 45 | ForEach-Object { ($_ -replace '\x1b\[[0-9;]*m', '') -replace '%', '%25' }
           Write-Output ("::notice title=Windows · instalador::" + ($lines -join '%0A'))
       - name: Tools answer
         if: always()
@@ -127,6 +127,17 @@ jobs:
           node --test tests/hdl-integration.test.cjs *>&1 | Tee-Object rtl-oss.log
           $summary = (Get-Content rtl-oss.log | Where-Object { $_ -notmatch '^\s+at ' -and $_ -match 'not ok|error:|# (pass|fail)|actual|→' } | Select-Object -Last 50 | ForEach-Object { $_ -replace '%', '%25' }) -join '%0A'
           Write-Output "::notice title=Windows · referencias con OSS CAD Suite::$summary"
+      - name: RTL/FSM references, MSYS2 tools and a folder with accents (diagnostic)
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"
+          $env:HDL_TOOLCHAIN_BIN = 'C:\msys64\ucrt64\bin'; $env:HDL_SKIP_BITSTREAM = '1'
+          $env:HDL_ARTIFACT_DIR = "$env:RUNNER_TEMP\Diseño de José"
+          node --test tests/hdl-integration.test.cjs *>&1 | Tee-Object rtl-acc.log
+          $summary = (Get-Content rtl-acc.log | Where-Object { $_ -notmatch '^\s+at ' -and $_ -match 'not ok|error:|ERROR|# (pass|fail)' } | Select-Object -Last 50 | ForEach-Object { $_ -replace '%', '%25' }) -join '%0A'
+          Write-Output "::notice title=Windows · acentos con MSYS2::$summary"
       - name: Apicula accelerators (the extension's own detection)
         if: always()
         shell: pwsh

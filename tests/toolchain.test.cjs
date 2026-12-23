@@ -118,4 +118,7 @@ test('the Windows installer is readable by Windows PowerShell 5.1', () => {
     const raw = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'scripts', 'install-tools.ps1'));
     assert.deepEqual([...raw.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'UTF-8 with BOM');
     assert.match(raw.toString('utf8'), /function Msys[\s\S]{0,600}\$ErrorActionPreference = 'Continue'/, 'stderr of pacman is not fatal');
+    const text = raw.toString('utf8');
+    assert.match(text, /& \$bash -l \$script/, 'the MSYS2 script path is a separate argument');
+    assert.doesNotMatch(text, /Msys "[^\n]*`"/, '5.1 drops quotes embedded in a command string');
 });

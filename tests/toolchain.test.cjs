@@ -167,6 +167,9 @@ test('tools get an ASCII alias of folders with accents; names like "Wilder. H" a
     process.env.FPGAEDU_ASCII_ALIAS = '1'; process.env.PUBLIC = path.join(root, 'public');
     try {
         assert.equal(asciiText(path.join(dotted, 'top.v'), [dotted]), path.join(dotted, 'top.v'));
+        const { asciiLaunch } = require('../out/utils/ascii-path');
+        const launch = asciiLaunch('ghdl', ['--synth', path.join(accented, 'top.v')], os.tmpdir(), {});
+        assert.match(launch.args[1], /^[\x20-\x7e]+$/, 'sources outside the working folder are aliased too');
         const script = asciiText(`read_verilog "${accented}/top.v"; write_json "${sibling}/x.json"`, [accented]);
         const alias = /read_verilog "([^"]+)\/top\.v"/.exec(script)[1];
         assert.match(alias, /^[\x20-\x7e]+$/);

@@ -63,7 +63,9 @@ export function asciiText(text: string, directories: (string | undefined)[] = []
 /** Arguments, working folder and environment as a MinGW tool can read them. */
 export function asciiLaunch(executable: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): { executable: string; args: string[]; cwd: string; env: NodeJS.ProcessEnv } {
     if (!active()) { return { executable, args, cwd, env }; }
-    const convert = (text: string) => asciiText(text, [cwd]);
+    // A tool may be started elsewhere (GHDL synthesizes from a temporary folder): the folders named by the arguments count too.
+    const directories = [cwd, ...args.filter(arg => path.isAbsolute(arg)).map(arg => path.dirname(arg))];
+    const convert = (text: string) => asciiText(text, directories);
     const result = { ...env };
     // Icarus and GHDL write intermediate files to TEMP, which contains the user name.
     for (const name of ['TEMP', 'TMP', 'TMPDIR']) { if (result[name]) { result[name] = convert(result[name]!); } }

@@ -172,7 +172,6 @@ export function enrichFsm(project: HdlProject, fsm: Fsm, module: any, converted?
     const describe = (bit: any): { label: string; source?: SourceLocation } => {
         const driver = cells.find(c => c.type !== '$fsm' && c.port_directions?.Y === 'output' && c.connections?.Y?.length === 1 && c.connections.Y[0] === bit), location = source(driver);
         const operators: Record<string, string> = { $eq: '=', $ne: '≠', $lt: '<', $le: '≤', $gt: '>', $ge: '≥' };
-        if (process.env.FPGAEDU_FSM_DEBUG && driver?.type === '$eq') { console.error('FSMDBG ' + JSON.stringify({ src: String(driver.attributes?.src || '').slice(-90), location: location ? [location.line, location.column, location.endLine, location.endColumn] : null, text: location ? lineAt(location).trim() : null })); }
         if (driver && (operators[driver.type] || driver.type === '$logic_not')) {
             const original = location ? lineAt(location).trim().match(/^(?:if|elsif)\s+(.+?)\s+then\s*$/i)?.[1] || writtenComparison(lineAt(location), location) : undefined;
             const operation = driver.type === '$logic_not' ? vectorName(driver.connections.A) + ' = 0'

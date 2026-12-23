@@ -1,3 +1,4 @@
+import { asciiLaunch } from '../utils/ascii-path';
 import { spawn } from 'child_process';
 import { environmentFor } from '../utils/toolchain-environment';
 
@@ -49,7 +50,8 @@ export async function execute(
         let failure = '';
         let finished = false;
         let forceKill: NodeJS.Timeout | undefined;
-        const child = spawn(executable, args, { cwd, env: environmentFor(executable, env), shell: false, windowsHide: true });
+        const run = asciiLaunch(executable, args, cwd, environmentFor(executable, env));
+        const child = spawn(run.executable, run.args, { cwd: run.cwd, env: run.env, shell: false, windowsHide: true });
         const stop = (reason: string) => {
             if (finished || failure) { return; }
             failure = reason;

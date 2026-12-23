@@ -1,3 +1,8 @@
+# v0.16.7 · Rutas con acentos y ñ en Windows · 2026-12-23
+
+- **Carpetas como `Diseño de José` ya funcionan** en Windows (análisis, simulación, compilación y programación), también cuando los acentos están en el nombre de usuario. Las herramientas reciben un alias sin acentos (una unión de directorio en `C:\Users\Public\FPGAeduDesign`); tus archivos no se mueven ni se renombran.
+- Los nombres de los archivos HDL siguen las reglas del lenguaje: sin acentos ni `ñ`.
+
 # v0.16.6 · Referencias RTL en Windows y rutas de herramientas · 2026-12-23
 
 - **Windows, VHDL: las compuertas, sumadores, comparadores y multiplexores vuelven a llevar a su línea.** Algunas versiones de GHDL escriben la posición como `/*# archivo.vhd:17:12 */`; el `#` se tomaba como parte del nombre y la celda se quedaba sin referencia (abría la entidad).

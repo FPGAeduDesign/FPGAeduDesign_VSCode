@@ -1,3 +1,4 @@
+import { asciiLaunch } from '../utils/ascii-path';
 import { Logger, ProjectFile } from "../projecfile";
 import { spawn, ChildProcess } from 'child_process';
 import { environmentFor, toolchainEnvironment } from '../utils/toolchain-environment';
@@ -51,10 +52,9 @@ export abstract class ToolchainStage {
 
     protected runCommand(commandArr: string[]): Promise<number | null> {
         return new Promise<number | null>(async (resolve, reject) => {
-            const prog = spawn(commandArr[0], commandArr.slice(1), {
-                env: environmentFor(commandArr[0], toolchainEnvironment(ToolchainStage.ossCadSuiteBinPath)),
-                cwd: this.projectFile.basePath
-            });
+            const run = asciiLaunch(commandArr[0], commandArr.slice(1), this.projectFile.basePath,
+                environmentFor(commandArr[0], toolchainEnvironment(ToolchainStage.ossCadSuiteBinPath)));
+            const prog = spawn(run.executable, run.args, { env: run.env, cwd: run.cwd });
             this.activeProcess = prog;
             if (this.cancelled) { this.cancel(); }
             let spareData = '';

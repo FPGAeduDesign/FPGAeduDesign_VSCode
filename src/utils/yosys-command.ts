@@ -1,3 +1,4 @@
+import { asciiText } from './ascii-path';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -87,7 +88,7 @@ export function createYosysCommand(
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'lushay-ghdl-'));
     const scriptPath = path.join(directory, 'frontend.tcl');
     try {
-        fs.writeFileSync(scriptPath, script, { mode: 0o600 });
+        fs.writeFileSync(scriptPath, asciiText(script, [project.basePath]), { mode: 0o600 });
     } catch (error) {
         fs.rmSync(directory, { recursive: true, force: true });
         throw error;

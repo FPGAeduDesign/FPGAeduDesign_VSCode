@@ -1,3 +1,4 @@
+import { asciiText } from '../utils/ascii-path';
 import * as fs from 'fs';
 import * as path from 'path';
 import type { HdlProject } from './model';
@@ -15,7 +16,8 @@ const ghdlMarker = /\/\*#?\s*(.+):(\d+)[.:](\d+)\s*\*\//;
 
 /** Same file once resolved; Windows paths ignore case and slash style. */
 function sameFile(a: string, b: string): boolean {
-    const normal = (file: string) => process.platform === 'win32' ? path.resolve(file).toLowerCase() : path.resolve(file);
+    // Tools run on an ASCII alias of a folder with accents, and report that alias.
+    const normal = (file: string) => { const full = asciiText(path.resolve(file), [path.dirname(file)]); return process.platform === 'win32' ? full.toLowerCase() : full; };
     return normal(a) === normal(b);
 }
 

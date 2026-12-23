@@ -11,12 +11,13 @@ export interface SourceLocation { file: string; line: number; column: number; en
 
 /** Resolve source markers only within declared project files, caching each file per lookup. */
 export function createSourceLookup(project: HdlProject, platform: NodeJS.Platform = process.platform): (attribute: unknown) => SourceLocation[] {
-    const allowed = new Set<string>();
+    // Canonical key → the path the project declares: a tool may report the same file through an alias.
+    const allowed = new Map<string, string>();
     const documents = new Map<string, string[] | undefined>();
     // Windows tools may write c:\…, C:/… or /c/… for the same file VS Code calls c:\…: compare canonical keys.
     const canonical = (file: string) => { let real = file; try { real = (fs.realpathSync.native || fs.realpathSync)(file); } catch { /* keep the path */ } return platform === 'win32' ? path.resolve(real).toLowerCase() : real; };
     for (const file of project.includedFilePaths) {
-        if (fs.existsSync(file)) { allowed.add(canonical(file)); }
+        if (fs.existsSync(file)) { allowed.set(canonical(file), path.resolve(file)); }
     }
     return attribute => {
         if (typeof attribute !== 'string') { return []; }
@@ -25,7 +26,8 @@ export function createSourceLookup(project: HdlProject, platform: NodeJS.Platfor
             const match = part.match(/^(.+):(\d+)[.:](\d+)(?:-(\d+)[.:](\d+))?$/) || part.match(/^(.+):(\d+)$/);
             if (!match) { continue; }
             const written = platform === 'win32' ? match[1].replace(/^\/([a-zA-Z])\//, '$1:/') : match[1];
-            const file = path.resolve(project.basePath, written);
+            const seen = path.resolve(project.basePath, written);
+            const file = fs.existsSync(seen) ? allowed.get(canonical(seen)) || seen : seen;
             if (!documents.has(file)) {
                 documents.set(file, fs.existsSync(file) && allowed.has(canonical(file)) ? fs.readFileSync(file, 'utf8').split(/\r?\n/) : undefined);
             }

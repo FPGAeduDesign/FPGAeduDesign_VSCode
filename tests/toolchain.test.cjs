@@ -155,3 +155,25 @@ test('GHDL position comments are read with and without "#"', () => {
     }
     fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('tools get an ASCII alias of folders with accents; names like "Wilder. H" are left alone', () => {
+    const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
+    const { asciiText } = require('../out/utils/ascii-path');
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fpgaedu-ascii-'));
+    const dotted = path.join(root, 'Wilder. H'), accented = path.join(dotted, 'Diseño'), sibling = accented + ' 2';
+    fs.mkdirSync(accented, { recursive: true });
+    fs.writeFileSync(path.join(accented, 'top.v'), 'module top; endmodule\n');
+    const before = { flag: process.env.FPGAEDU_ASCII_ALIAS, shared: process.env.PUBLIC };
+    process.env.FPGAEDU_ASCII_ALIAS = '1'; process.env.PUBLIC = path.join(root, 'public');
+    try {
+        assert.equal(asciiText(path.join(dotted, 'top.v'), [dotted]), path.join(dotted, 'top.v'));
+        const script = asciiText(`read_verilog "${accented}/top.v"; write_json "${sibling}/x.json"`, [accented]);
+        const alias = /read_verilog "([^"]+)\/top\.v"/.exec(script)[1];
+        assert.match(alias, /^[\x20-\x7e]+$/);
+        assert.equal(fs.realpathSync(path.join(alias, 'top.v')), fs.realpathSync(path.join(accented, 'top.v')));
+        assert.ok(script.includes(sibling), 'a different folder that shares the prefix is not touched');
+    } finally {
+        for (const [name, value] of [['FPGAEDU_ASCII_ALIAS', before.flag], ['PUBLIC', before.shared]]) { if (value === undefined) { delete process.env[name]; } else { process.env[name] = value; } }
+        fs.rmSync(root, { recursive: true, force: true });
+    }
+});

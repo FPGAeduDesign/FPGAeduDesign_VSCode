@@ -1,3 +1,4 @@
+import { asciiText } from '../utils/ascii-path';
 import { applyWaveformStates } from './waveform-states';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -73,12 +74,12 @@ export async function analyze(project: HdlProject, tools: Tools, log: (s: string
             const recoveredRtlil = path.join(directory, 'initialized-fsm.il');
             const script = path.join(directory, 'initialized-fsm.tcl');
             fs.writeFileSync(selection, candidates.join('\n') + '\n');
-            fs.writeFileSync(script, [
+            fs.writeFileSync(script, asciiText([
                 `yosys read_rtlil ${tq(rtlil)}`, 'yosys select -clear',
                 `yosys select -read ${tq(selection)}`, 'yosys setattr -set fsm_encoding {"auto"}',
                 'yosys select -clear', 'yosys fsm_extract', 'yosys fsm_opt', 'yosys opt_clean',
                 `yosys write_rtlil ${tq(recoveredRtlil)}`, `yosys write_json ${tq(recovered)}`
-            ].join('\n') + '\n');
+            ].join('\n') + '\n', [project.basePath]));
             try {
                 log('Vista FSM: comprobar registros enumerados con inicialización.\n');
                 await execute(tools.yosys, ['-c', script], directory, tools.env, log, cancel);
@@ -110,7 +111,7 @@ export async function analyze(project: HdlProject, tools: Tools, log: (s: string
     }
     if (exported.length) {
         const script = path.join(directory, 'export.tcl');
-        fs.writeFileSync(script, exportCommands.join('\n'));
+        fs.writeFileSync(script, asciiText(exportCommands.join('\n'), [project.basePath]));
         await execute(tools.yosys, ['-c', script], directory, tools.env, log, cancel);
         for (const item of exported) { fsms.push(enrichFsm(project, parseKiss(fs.readFileSync(item.file, 'utf8'), item.module, item.cell), before.modules[item.module], converted, original.modules[item.module])); }
         for (const fsm of fsms) { log(`FSM ${fsm.module}: ${Object.values(fsm.stateInfo || {}).filter(state => state.source).length}/${fsm.states.length} estados y ${fsm.transitions.filter(transition => transition.sources?.length).length}/${fsm.transitions.length} transiciones con referencia de origen.\n`); }

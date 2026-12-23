@@ -59,7 +59,7 @@ test('real HDL flow: elaborate, extract FSM, render hierarchy, simulate and gene
                     if (/^reset$/.test(transition.condition)) assert.match(line, /reset/, 'a reset transition opens its guard');
                     else if (from === to) assert.match(line, new RegExp('\\b' + from + '\\b'), 'staying opens the branch');
                     else assert.match(line, new RegExp('\\b' + from + '\\b.*\\bnext_state\\s*<?=\\s*' + to + '\\b'), `${from} → ${to} opens the assignment in its branch`);
-                    assert.doesNotMatch(transition.condition, /\blit\b|= 6\b/, 'conditions read as written in the source');
+                    assert.doesNotMatch(transition.condition, /\blit\b|= 6\b/, 'conditions read as written in the source · ' + JSON.stringify({ inputs: fsm.inputNames, comparisons: Object.entries(result.netlist.modules[fsm.module].cells).filter(([, cell]) => cell.type === '$eq').map(([name, cell]) => [name.slice(-30), String(cell.attributes?.src || '').split(/[\\/]/).pop()]) }));
                 }
                 for (const module of result.modules) { assert.match(await schematic(result, module.name), /<svg/); }
                 const fsmModule = result.modules.find(module => module.label === 'sweep_fsm').name;

@@ -129,11 +129,29 @@ test('a tool setting may name its folder, and a virtualenv python runs gowin_pac
     const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'fpgaedu-tool-'));
     const file = path.join(dir, 'openFPGALoader');
     fs.writeFileSync(file, '');
-    assert.equal(toolFile('openFPGALoader', dir + '/', 'linux'), file);
-    assert.equal(toolFile('yosys', dir, 'linux'), dir);
-    assert.equal(toolFile('openFPGALoader', '', 'linux'), '');
+    assert.equal(toolFile('openFPGALoader', dir + path.sep), file);
+    assert.equal(toolFile('yosys', dir), dir);
+    assert.equal(toolFile('openFPGALoader', ''), '');
     assert.deepEqual(pythonModuleArgs('/home/a/myenv/bin/python'), ['-m', 'apycula.gowin_pack']);
     assert.deepEqual(pythonModuleArgs('C:\\venv\\Scripts\\python.exe'), ['-m', 'apycula.gowin_pack']);
     assert.deepEqual(pythonModuleArgs('/home/a/myenv/bin/gowin_pack'), []);
+    fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('GHDL position comments are read with and without "#"', () => {
+    const fs = require('node:fs'), path = require('node:path');
+    const Module = require('node:module'), load = Module._load;
+    Module._load = function (request, ...rest) { return request === 'vscode' ? {} : load.call(this, request, ...rest); };
+    let remapGhdlSources;
+    try { ({ remapGhdlSources } = require('../out/hdl/fsm-presentation')); } finally { Module._load = load; }
+    const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'fpgaedu-mark-'));
+    const source = path.join(dir, 'led.vhd');
+    fs.writeFileSync(source, 'entity led is\nend;\narchitecture a of led is\nbegin\n  x <= y;\nend;\n');
+    const project = { basePath: dir, includedFilePaths: [source] }, file = path.join(dir, 'converted.v');
+    for (const open of ['/*', '/*#']) {
+        const netlist = { modules: { led: { cells: { c: { attributes: { src: file + ':3.1-3.9' } } } } } };
+        remapGhdlSources(project, netlist, { file, text: `module led;\n  ${open} led.vhd:5:3 */\n  assign x = y;\nendmodule\n` });
+        assert.equal(netlist.modules.led.cells.c.attributes.src, source + ':5.3', open);
+    }
     fs.rmSync(dir, { recursive: true, force: true });
 });

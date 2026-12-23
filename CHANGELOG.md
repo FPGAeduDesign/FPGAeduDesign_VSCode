@@ -1,3 +1,8 @@
+# v0.16.6 · Referencias RTL en Windows y rutas de herramientas · 2026-12-23
+
+- **Windows, VHDL: las compuertas, sumadores, comparadores y multiplexores vuelven a llevar a su línea.** Algunas versiones de GHDL escriben la posición como `/*# archivo.vhd:17:12 */`; el `#` se tomaba como parte del nombre y la celda se quedaba sin referencia (abría la entidad).
+- Incluye las mejoras de rutas de herramientas de la v0.16.5, que no llegó a publicarse como release.
+
 # v0.16.5 · Rutas de herramientas más tolerantes · 2026-12-23
 
 - **Gowin pack puede ser el Python de un entorno virtual** (`~/myenv/bin/python`): se ejecuta como `python -m apycula.gowin_pack`. Antes la etapa del bitstream fallaba con `can't open file '…/GW1N-9C'`.

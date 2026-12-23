@@ -10,7 +10,9 @@ const binary = (bits: any[]): string | undefined => bits?.length && bits.every(b
 const escapePattern = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const normalize = (value: unknown) => String(value || '').replace(/^\$fsm\$oldstate/, '').replace(/^\\/, '');
 
-/** Accept both original VHDL marker formats, without treating generated declarations as source. */
+/** GHDL position comment: "/* file.vhd:7:3 *\/" or, in newer releases, "/*# file.vhd:7:3 *\/". */
+const ghdlMarker = /\/\*#?\s*(.+):(\d+)[.:](\d+)\s*\*\//;
+
 /** Same file once resolved; Windows paths ignore case and slash style. */
 function sameFile(a: string, b: string): boolean {
     const normal = (file: string) => process.platform === 'win32' ? path.resolve(file).toLowerCase() : path.resolve(file);
@@ -23,7 +25,7 @@ export function remapGhdlSources(project: HdlProject, netlist: any, converted: {
     let current: string | undefined;
     for (const line of converted.text.split(/\r?\n/)) {
         if (/^\s*(?:module|endmodule)\b/.test(line)) { current = undefined; }
-        const match = line.match(/\/\*\s*(.+):(\d+)[.:](\d+)\s*\*\//);
+        const match = line.match(ghdlMarker);
         if (match) {
             const location = `${path.resolve(project.basePath, match[1])}:${match[2]}.${match[3]}`;
             current = lookup(location).length ? location : undefined;
@@ -116,7 +118,7 @@ export function enrichFsm(project: HdlProject, fsm: Fsm, module: any, converted?
             const line = lines[i], moduleMatch = line.match(/^\s*module\s+(\w+)/);
             if (moduleMatch) { inModule = moduleMatch[1] === fsm.module; location = undefined; }
             if (!inModule) { continue; }
-            const marker = line.match(/\/\*\s*(.+):(\d+)[.:](\d+)\s*\*\//);
+            const marker = line.match(ghdlMarker);
             if (marker) { location = sourceLocation(project, `${path.resolve(project.basePath, marker[1])}:${marker[2]}.${marker[3]}`); }
             if (!/^\s*assign\b/.test(line)) { continue; }
             const statement = lines.slice(i, i + 8).join(' ').split(';')[0];

@@ -1,8 +1,8 @@
 # FPGAeduDesign HDL Workbench
 
-![Hecho en Cusco - Perú para el mundo · Made in Cusco - Peru for the world](docs/images/cusco.png)
+![Hecho en Cusco - Perú para el mundo](docs/images/cusco.png)
 
-**FPGAeduDesign** = **FPGA Educación & Diseño** (FPGA Education & Design)
+**FPGAeduDesign** = **FPGA Educación & Diseño**
 
 **Español** · [English](#english)
 
@@ -110,6 +110,8 @@ Para comunicar un problema, indica la versión de la extensión, el sistema oper
 La extensión es libre y completa. Si te sirve, puedes dejar una estrella en GitHub, compartirla con tu clase o [invitar un café por PayPal](https://paypal.me/fpgaedudesign). Desde Perú, el QR de Yape está en la página de bienvenida.
 
 ## English
+
+![Made in Cusco - Peru for the world](docs/images/cusco-en.png)
 
 FPGAeduDesign stands for **FPGA Education & Design**.
 

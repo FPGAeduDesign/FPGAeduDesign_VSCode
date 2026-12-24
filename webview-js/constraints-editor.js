@@ -729,8 +729,8 @@ function main() {
             if (!assignPin(index, pin)) { return; }
         } else if (!pinOwner(pin)) {
             const row = { name, location: String(pin), options: '' };
-            const standard = boardPanel?.standardFor(pin);
-            if (standard) { row.standard = standard; recalculateOptions(row); }
+            Object.assign(row, boardPanel?.optionsFor(pin));
+            recalculateOptions(row);
             constraintsTable.rowsData.unshift(row);
             vscode.postMessage({ type: 'edit', editType: 'addition', rowIndex: 0, rowValue: row });
             editRowIndex = 0;
@@ -816,19 +816,18 @@ function main() {
             constraintsTable.rowsData[index] = { ...row, location };
             vscode.postMessage({ type: 'edit', editType: 'change', rowIndex: index, field: 'location', newValue: location });
         }
-        const standard = boardPanel?.standardFor(pin);
-        if (standard) { setStandard(index, standard); }
+        for (const [field, value] of Object.entries(boardPanel?.optionsFor(pin) || {})) { setOption(index, field, value); }
         editRowIndex = index;
         assigningRow = null;
         return true;
     }
 
-    function setStandard(index, standard) {
+    function setOption(index, field, value) {
         const row = constraintsTable.rowsData[index];
-        if (!row || row.standard === standard) { return; }
-        constraintsTable.rowsData[index] = { ...row, standard };
+        if (!row || row[field] === value) { return; }
+        constraintsTable.rowsData[index] = { ...row, [field]: value };
         recalculateOptions(constraintsTable.rowsData[index]);
-        vscode.postMessage({ type: 'edit', editType: 'change', rowIndex: index, field: 'standard', newValue: standard });
+        vscode.postMessage({ type: 'edit', editType: 'change', rowIndex: index, field, newValue: value });
         updateConstraintsTable();
         updateEditWindow();
     }
@@ -843,11 +842,12 @@ function main() {
                 const row = { name: item.name, location: item.location, options: '' };
                 if (item.standard) { row.standard = item.standard; }
                 if (item.drive) { row.drive = item.drive; }
+                if (item.pullMode) { row.pullMode = item.pullMode; }
                 recalculateOptions(row);
                 added.push(row);
                 continue;
             }
-            for (const [field, value] of [['location', item.location], ['standard', item.standard]]) {
+            for (const [field, value] of [['location', item.location], ['standard', item.standard], ['pullMode', item.pullMode]]) {
                 if (!value || constraintsTable.rowsData[index][field] === value) { continue; }
                 constraintsTable.rowsData[index] = { ...constraintsTable.rowsData[index], [field]: value };
                 vscode.postMessage({ type: 'edit', editType: 'change', rowIndex: index, field, newValue: value });
@@ -888,7 +888,8 @@ function main() {
         definition = definitions.find(item => item.label === board);
         if (definition) {
             TEMPLATES[board] = Object.fromEntries(definition.peripherals.map(item => [item.name[language], item.signals.map(signal => ({
-                name: signal.name, location: signal.pin, ...(signal.io ? { standard: signal.io } : {}), ...(signal.drive ? { drive: signal.drive } : {}) }))]));
+                name: signal.name, location: signal.pin, ...(signal.io ? { standard: signal.io } : {}), ...(signal.drive ? { drive: signal.drive } : {}),
+                ...(signal.pull ? { pullMode: signal.pull === 'DOWN' ? 'Pull Down' : 'Pull Up' } : {}) }))]));
         }
         templates = TEMPLATES[board] || {};
         pins = pinLocations[board] || [];
@@ -920,7 +921,7 @@ function main() {
             boardImages.registry = definitionImage;
             boardPanel = FpgaBoards.create({
                 anchor: boardHost, zones, rows: () => constraintsTable.rowsData, editable: () => isEditable, requestPorts, selectPin,
-                apply: applyAssignments, setStandard,
+                apply: applyAssignments, setOption,
                 show: view => { definitionImage.src = view.uri; definitionImage.alt = definition.label + ' · ' + view.name[language]; requestAnimationFrame(fitBoard); }
             });
         }

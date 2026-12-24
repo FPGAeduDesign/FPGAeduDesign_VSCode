@@ -1,4 +1,4 @@
-import { dualPurposeOptions } from "../boards";
+import { dualPurposeOptions, withUnusedPins } from "../boards";
 import { ToolchainStage } from "./stage";
 import * as path from 'path';
 import { gowinDeviceInfo, ecp5DeviceInfo, ice40DeviceInfo } from "../utils/device-info";
@@ -71,8 +71,8 @@ function createNextPnRStage(edition: NextPnREditions) {
                             ['--family', family]
                         ),
                         ...(isHimBaechel ?
-                            ['--vopt', 'cst=' + this.projectFile.constraintsFile] :
-                            ['--cst', this.projectFile.constraintsFile]
+                            ['--vopt', 'cst=' + this.constraintsForRouting] :
+                            ['--cst', this.constraintsForRouting]
                         ),
                         ...(isHimBaechel && !(ToolchainStage.overrides['nextpnr']) && Boolean(ToolchainStage.ossCadSuiteBinPath) && fs.existsSync(chibDbPath) ?
                             ['--chipdb', chibDbPath] :
@@ -119,6 +119,24 @@ function createNextPnRStage(edition: NextPnREditions) {
             }
         }
 
+        /** Boards that ask for it get a pull on their unused pins: the user's files are not touched. */
+        private constraintsForRouting = '';
+        private withUnused(inputPath: string): string {
+            this.constraintsForRouting = this.projectFile.constraintsFile;
+            if (edition !== NextPnREditions.GOWIN) { return inputPath; }
+            const file = path.resolve(this.projectFile.basePath, this.projectFile.constraintsFile);
+            const netlistFile = path.resolve(this.projectFile.basePath, inputPath);
+            if (!fs.existsSync(file) || !fs.existsSync(netlistFile)) { return inputPath; }
+            const added = withUnusedPins(JSON.parse(fs.readFileSync(netlistFile, 'utf8')), fs.readFileSync(file, 'utf8'), this.projectFile.board);
+            if (!added) { return inputPath; }
+            const folder = path.join(this.projectFile.basePath, '.fpgaedu_hdl');
+            fs.mkdirSync(folder, { recursive: true });
+            fs.writeFileSync(path.join(folder, 'routing.json'), JSON.stringify(added.netlist));
+            fs.writeFileSync(path.join(folder, 'routing.cst'), added.constraints);
+            this.constraintsForRouting = path.join(folder, 'routing.cst');
+            return path.join(folder, 'routing.json');
+        }
+
         public async runProg(previousStage: ToolchainStage | undefined): Promise<number | null> {
             const inputPath = previousStage?.getFilesCreated()[0];
             if (!inputPath) {
@@ -129,7 +147,7 @@ function createNextPnRStage(edition: NextPnREditions) {
             const outputPath = path.join(this.projectFile.basePath, this.projectFile.name + '_pnr' + outputFileExtension);
 
             this.filesCreated.push(outputPath);
-            const pnrCommand = this.getCommand(inputPath, outputPath);
+            const pnrCommand = this.getCommand(this.withUnused(inputPath), outputPath);
 
             return this.runCommand(pnrCommand);
         }

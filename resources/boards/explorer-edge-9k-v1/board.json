@@ -4,7 +4,7 @@
  "vendor": "FPGAeduDesign",
  "family": "gowin",
  "device": "GW1NR-LV9QN88PC6/I5",
- "chipdb": "GW1N-9C",
+ "chipdb": "GW1N-9",
  "frequency": 27,
  "programmer": "tangnano9k",
  "views": [
@@ -54,6 +54,22 @@
    ]
   }
  ],
+ "unusedPins": {
+  "pull": "DOWN",
+  "low": [
+   50,
+   51,
+   54,
+   55
+  ],
+  "except": [
+   52,
+   59,
+   60,
+   61,
+   62
+  ]
+ },
  "peripherals": [
   {
    "id": "clock",
@@ -177,13 +193,15 @@
      "name": "btn[0]",
      "pin": "49",
      "silk": "SW1",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     },
     {
      "name": "btn[1]",
      "pin": "48",
      "silk": "SW2",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     }
    ],
    "zones": {
@@ -217,25 +235,29 @@
      "name": "sw[0]",
      "pin": "15",
      "silk": "DIPSW1",
-     "io": "LVCMOS18"
+     "io": "LVCMOS18",
+     "pull": "DOWN"
     },
     {
      "name": "sw[1]",
      "pin": "14",
      "silk": "DIPSW2",
-     "io": "LVCMOS18"
+     "io": "LVCMOS18",
+     "pull": "DOWN"
     },
     {
      "name": "sw[2]",
      "pin": "13",
      "silk": "DIPSW3",
-     "io": "LVCMOS18"
+     "io": "LVCMOS18",
+     "pull": "DOWN"
     },
     {
      "name": "sw[3]",
      "pin": "11",
      "silk": "DIPSW4",
-     "io": "LVCMOS18"
+     "io": "LVCMOS18",
+     "pull": "DOWN"
     }
    ],
    "zones": {
@@ -846,109 +868,127 @@
      "name": "gpio[0]",
      "pin": "63",
      "silk": "H4-5",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     },
     {
      "name": "gpio[1]",
      "pin": "47",
      "silk": "H4-6",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     },
     {
      "name": "gpio[2]",
      "pin": "49",
      "silk": "H4-7",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     },
     {
      "name": "gpio[3]",
      "pin": "53",
      "silk": "H4-8",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     },
     {
      "name": "gpio[4]",
      "pin": "20",
      "silk": "H4-9",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     },
     {
      "name": "gpio[5]",
      "pin": "48",
      "silk": "H4-10",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     },
     {
      "name": "gpio[6]",
      "pin": "18",
      "silk": "H4-11",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     },
     {
      "name": "gpio[7]",
      "pin": "19",
      "silk": "H4-12",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     },
     {
      "name": "gpio[8]",
      "pin": "76",
      "silk": "H4-13",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     },
     {
      "name": "gpio[9]",
      "pin": "77",
      "silk": "H4-14",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     },
     {
      "name": "gpio[10]",
      "pin": "51",
      "silk": "H4-15",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     },
     {
      "name": "gpio[11]",
      "pin": "50",
      "silk": "H4-16",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     },
     {
      "name": "gpio[12]",
      "pin": "55",
      "silk": "H4-17",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     },
     {
      "name": "gpio[13]",
      "pin": "54",
      "silk": "H4-18",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     },
     {
      "name": "gpio[14]",
      "pin": "41",
      "silk": "H4-19",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     },
     {
      "name": "gpio[15]",
      "pin": "42",
      "silk": "H4-20",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     },
     {
      "name": "gpio[16]",
      "pin": "39",
      "silk": "H4-21",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     },
     {
      "name": "gpio[17]",
      "pin": "40",
      "silk": "H4-22",
-     "io": "LVCMOS33"
+     "io": "LVCMOS33",
+     "pull": "DOWN"
     }
    ],
    "zones": {

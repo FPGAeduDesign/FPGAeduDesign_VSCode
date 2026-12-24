@@ -5,6 +5,8 @@ import { getSetting } from '../utils/settings';
 import { prepareYosysCommand } from '../hdl/frontend';
 import { Cancellation, execute } from '../hdl/process';
 import path = require("path");
+import { loadProject } from '../hdl/model';
+import { projectFileOfConstraints } from '../utils/project-files';
 import { workspace, Disposable as VSCodeDisposable, window as vsCodeWindow, commands, ExtensionContext, EventEmitter, CancellationToken, CustomDocumentBackup, Uri, ViewColumn, WebviewPanel, window, CustomDocument, CustomEditorProvider, CustomDocumentBackupContext, CustomDocumentContentChangeEvent, CustomDocumentEditEvent, CustomDocumentOpenContext, Event, Webview } from "vscode";
 import { parseProjectFile, ProjectFile } from "../projecfile";
 import { portsFromYosysLine, PreparedYosysCommand } from '../utils/yosys-command';
@@ -360,7 +362,11 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
 
         webviewPanel.webview.onDidReceiveMessage(e => this.onMessage(document, e));
         const selectedProject = ConstraintsEditor.getSelectedProject?.();
-        const projectFile = await parseProjectFile(undefined, selectedProject?.path);
+        // The board comes from the project that owns this file, wherever VS Code is opened.
+        const owner = document.uri.scheme === 'file' ? projectFileOfConstraints(document.uri.fsPath) : undefined;
+        let projectFile: ProjectFile | undefined;
+        try { projectFile = owner ? loadProject(owner) : await parseProjectFile(undefined, selectedProject?.path); }
+        catch { projectFile = await parseProjectFile(undefined, selectedProject?.path); }
         const portLookup = new Cancellation();
         webviewPanel.onDidDispose(() => portLookup.cancel());
         // Wait for the webview to be properly ready before we init

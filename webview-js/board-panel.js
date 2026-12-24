@@ -7,7 +7,8 @@
             noPorts: 'No se pudieron leer los puertos. Elige un Top y guarda el proyecto.', unmatched: 'Sin pin propuesto', free: 'sin asignar',
             assigned: 'ya tiene pin', taken: 'pin ocupado por', also: 'también cableado a', fix: 'Corregir', added: 'Se añadieron con los nombres de la placa.',
             wrong: (name, has, pin, want) => `${name}: ${has} no corresponde al banco del pin ${pin} (${want}).`,
-            shared: (name, pin, uses) => `${name} · pin ${pin}: ${uses} comparten ese pin.`, hint: 'Elige un periférico en la foto o en la lista.'
+            shared: (name, pin, uses) => `${name} · pin ${pin}: ${uses} comparten ese pin.`,
+            pull: (name, pin, mode) => `${name}: el pin ${pin} necesita ${mode} en esta placa.`, hint: 'Elige un periférico en la foto o en la lista.'
         },
         en: {
             auto: 'Automatic assignment', sharedTitle: 'Shared pins', done: 'Every port already has a pin.', group: 'Assign group', apply: 'Apply', cancel: 'Cancel', searching: 'Reading the Top ports…',
@@ -15,7 +16,8 @@
             noPorts: 'The ports could not be read. Choose a Top and save the project.', unmatched: 'No pin proposed', free: 'not assigned',
             assigned: 'already has a pin', taken: 'pin used by', also: 'also wired to', fix: 'Fix', added: 'Added with the board names.',
             wrong: (name, has, pin, want) => `${name}: ${has} does not match the bank of pin ${pin} (${want}).`,
-            shared: (name, pin, uses) => `${name} · pin ${pin}: ${uses} share that pin.`, hint: 'Choose a peripheral on the photo or in the list.'
+            shared: (name, pin, uses) => `${name} · pin ${pin}: ${uses} share that pin.`,
+            pull: (name, pin, mode) => `${name}: pin ${pin} needs ${mode} on this board.`, hint: 'Choose a peripheral on the photo or in the list.'
         }
     };
     const pinsOf = location => String(location || '').split(',').map(pin => pin.trim()).filter(pin => /^\d+$/.test(pin));
@@ -75,7 +77,11 @@
         }
         return uses;
     }
-    const signalAt = (board, pin) => board.peripherals.flatMap(item => item.signals).find(signal => pinsOf(signal.pin).includes(String(pin)));
+    const signalAt = (board, pin) => board.peripherals.filter(item => item.id !== 'gpio').concat(board.peripherals.filter(item => item.id === 'gpio'))
+        .flatMap(item => item.signals).find(signal => pinsOf(signal.pin).includes(String(pin)));
+
+    /** As the constraints editor names it. */
+    const pullOf = signal => signal?.pull === 'DOWN' ? 'Pull Down' : signal?.pull === 'UP' ? 'Pull Up' : '';
 
     function create(api) {
         let board, language = 'es', view, chosen, waiting, sharedOpen = false;
@@ -100,7 +106,7 @@
         api.anchor.after(root);
 
         function apply(items) {
-            api.apply(items.map(item => ({ name: item.port, location: item.signal.pin, standard: item.signal.io || '', drive: item.signal.drive || '' })));
+            api.apply(items.map(item => ({ name: item.port, location: item.signal.pin, standard: item.signal.io || '', drive: item.signal.drive || '', pullMode: pullOf(item.signal) })));
         }
 
         function showProposal(items) {
@@ -177,7 +183,12 @@
                     const signal = signalAt(board, pin);
                     if (signal && signal.io && /^LVCMOS/.test(row.standard || '') && row.standard !== signal.io) {
                         const line = element('div', 'panel-warning panel-bad', T().wrong(row.name, row.standard, pin, signal.io));
-                        if (api.editable()) { line.append(button('', T().fix, () => api.setStandard(index, signal.io))); }
+                        if (api.editable()) { line.append(button('', T().fix, () => api.setOption(index, 'standard', signal.io))); }
+                        warnings.append(line);
+                    }
+                    if (pullOf(signal) && row.pullMode !== pullOf(signal)) {
+                        const line = element('div', 'panel-warning panel-bad', T().pull(row.name, pin, pullOf(signal)));
+                        if (api.editable()) { line.append(button('', T().fix, () => api.setOption(index, 'pullMode', pullOf(signal)))); }
                         warnings.append(line);
                     }
                     if ((uses.get(pin) || []).length > 1) { shared.push(T().shared(row.name, pin, uses.get(pin).join(' · '))); }
@@ -242,8 +253,11 @@
             },
             refresh() { if (board) { showDetail(); showWarnings(); } },
             ports(ports) { const done = waiting; waiting = undefined; if (done) { done(ports); } },
-            /** The I/O standard the pin's bank asks for. */
-            standardFor(pin) { return board ? signalAt(board, pin)?.io || '' : ''; }
+            /** What the board asks of a pin: the standard of its bank and, for switches and buttons, the pull. */
+            optionsFor(pin) {
+                const signal = board ? signalAt(board, pin) : undefined;
+                return { ...(signal?.io ? { standard: signal.io } : {}), ...(pullOf(signal) ? { pullMode: pullOf(signal) } : {}) };
+            }
         };
     }
     globalThis.FpgaBoards = { create, match, propose, wiring };

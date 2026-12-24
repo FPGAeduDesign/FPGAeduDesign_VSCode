@@ -5,7 +5,7 @@ const path = require('node:path');
 const { JSDOM } = require('jsdom');
 
 const root = path.join(__dirname, '..');
-const { boardDefinitions, dualPurposeOptions } = require('../out/boards');
+const { boardDefinitions, dualPurposeOptions, unusedPins, withUnusedPins } = require('../out/boards');
 const edge = boardDefinitions.find(board => board.id === 'explorer-edge-9k-v1');
 const signals = edge.peripherals.flatMap(item => item.signals);
 const pin = name => signals.find(signal => signal.name === name).pin;
@@ -33,6 +33,8 @@ test('every board has its photos, valid zones and one voltage per pin', () => {
 test('Explorer Edge-9k V1.0 follows the schematic', () => {
     assert.deepEqual([0, 1, 2, 3].map(i => pin(`sw[${i}]`)), ['15', '14', '13', '11']);
     assert.deepEqual([pin('adc_scl'), pin('adc_sda'), pin('flash_cs'), pin('flash_mosi'), pin('flash_miso'), pin('flash_clk')], ['57', '56', '60', '61', '62', '59']);
+    // The chip on V1.0 answers IDCODE 0x0100581B: GW1NR-9 without C. A 9C bitstream is refused by the board.
+    assert.equal(edge.chipdb, 'GW1N-9');
     // Bank 3 is powered at 1.8 V, the rest at 3.3 V.
     for (const signal of signals) {
         if (!signal.io) { continue; }
@@ -43,7 +45,8 @@ test('Explorer Edge-9k V1.0 follows the schematic', () => {
 
 test('the dual-purpose options follow the pins of the .cst', () => {
     const options = text => dualPurposeOptions(edge.id, text).map(item => item.option);
-    assert.deepEqual(options('IO_LOC "led[0]" 47;\n// IO_LOC "x" 55;\n'), []);
+    // Unused LD7 and LD8 also need their pins released to be pulled down.
+    assert.deepEqual(options('IO_LOC "led[0]" 47;\n// IO_LOC "x" 60;\n'), ['sspi_as_gpio']);
     assert.deepEqual(options('IO_LOC "led[7]" 55;'), ['sspi_as_gpio']);
     assert.deepEqual(options('IO_LOC "a" 60;\nIO_LOC "tmds" 54,53;'), ['sspi_as_gpio', 'mspi_as_gpio']);
     assert.deepEqual(dualPurposeOptions('tangnano9k', 'IO_LOC "a" 55;'), []);
@@ -94,6 +97,9 @@ test('editor: choose a peripheral on the photo, assign, automatic assignment and
         assert.match($('.panel-warnings').textContent, /sw0: LVCMOS33 no corresponde/);
         $('.panel-warnings button').click();
         assert.equal(rows()[0].standard, 'LVCMOS18');
+        assert.match($('.panel-warnings').textContent, /sw0: el pin 15 necesita Pull Down/);
+        $('.panel-warnings button').click();
+        assert.equal(rows()[0].pullMode, 'Pull Down');
         assert.equal($('.panel-warnings').textContent, '');
 
         $('.board-zone[data-peripheral="leds"]').click();
@@ -116,6 +122,14 @@ test('editor: choose a peripheral on the photo, assign, automatic assignment and
         assert.equal(rows().find(row => row.name === 'led[7]').location, '55');
         assert.equal(rows().find(row => row.name === 'clk').location, '52');
         assert.equal(messages.at(-1).editType, 'template');
+        $('.panel-chip[data-peripheral="switches"]').click();
+        $('.panel-signal[data-pin="14"]').click();
+        send('portResponse', { ports: ['otro'] });
+        const free = $('#pad-port-picker select');
+        free.value = 'otro';
+        free.dispatchEvent(new window.Event('change'));
+        $('#pad-port-picker button').click();
+        assert.deepEqual([rows()[0].standard, rows()[0].pullMode], ['LVCMOS18', 'Pull Down']);
         assert.match($('.panel-warnings').textContent, /led\[7\] · pin 55: LD8 · SCL/);
 
         // A group nobody asked for comes in with the board's own names.
@@ -124,4 +138,36 @@ test('editor: choose a peripheral on the photo, assign, automatic assignment and
         send('portResponse', { ports: ['clk'] });
         assert.equal(rows().filter(row => /^(seg|dig)/.test(row.name)).length, 12);
     } finally { window.close(); }
+});
+
+test('the pin editor takes the board from the project that owns the .cst, whatever folder is open', () => {
+    const os = require('node:os');
+    const { projectFileOfConstraints } = require('../out/utils/project-files');
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'owner-'));
+    try {
+        fs.mkdirSync(path.join(folder, 'constraints'));
+        const project = path.join(folder, 'demo.fpgaedudesign.json');
+        fs.writeFileSync(project, JSON.stringify({ board: edge.id, constraintsFile: 'constraints/pins.cst' }));
+        assert.equal(projectFileOfConstraints(path.join(folder, 'constraints', 'pins.cst')), project);
+        assert.equal(projectFileOfConstraints(path.join(folder, 'other.cst')), undefined);
+    } finally { fs.rmSync(folder, { recursive: true, force: true }); }
+});
+
+test('every unused pin of the board gets an input with pull-down, and nothing else changes', () => {
+    const cst = 'IO_LOC "a" 47;\nIO_LOC "tmds" 71;\n';
+    const pins = unusedPins(edge.id, cst);
+    for (const pin of [53, 55, 63, 85, 16]) { assert.ok(pins.includes(pin), 'pin ' + pin); }
+    // Used, the other side of a used pair, the clock and the flash stay as they are.
+    for (const pin of [47, 71, 70, 52, 59, 60, 61, 62]) { assert.ok(!pins.includes(pin), 'pin ' + pin); }
+    const netlist = { modules: { top: { attributes: { top: '00000000000000000000000000000001' }, ports: { a: { direction: 'output', bits: [2] } }, cells: {}, netnames: { a: { bits: [2] } } } } };
+    const added = withUnusedPins(netlist, cst, edge.id);
+    const top = added.netlist.modules.top, bits = Object.values(top.cells).flatMap(cell => [...cell.connections.I, ...cell.connections.O]);
+    assert.equal(Object.keys(top.cells).length, pins.length);
+    const nets = bits.filter(bit => bit !== '0');
+    assert.equal(new Set([2, ...nets]).size, nets.length + 1, 'no net is shared');
+    // LD5 to LD8 have their lines held up by the board: they are driven to 0, open drain.
+    assert.deepEqual(Object.keys(top.ports).filter(name => name !== 'a' && top.ports[name].direction === 'output'), ['fpgaedu_idle_50', 'fpgaedu_idle_51', 'fpgaedu_idle_54', 'fpgaedu_idle_55']);
+    assert.ok(added.constraints.includes('IO_PORT "fpgaedu_idle_50" IO_TYPE=LVCMOS33 OPEN_DRAIN=ON DRIVE=4;'));
+    assert.ok(added.constraints.startsWith(cst) && added.constraints.includes('IO_PORT "fpgaedu_idle_63" PULL_MODE=DOWN;'));
+    assert.equal(withUnusedPins(netlist, cst, 'tangnano9k'), undefined);
 });

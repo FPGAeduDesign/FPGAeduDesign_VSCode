@@ -1,3 +1,10 @@
+# v0.18.1 · Explorer Edge-9k en la placa · 2026-12-24
+
+- Explorer Edge-9k V1.0: se compila para **GW1NR-9** (sin «C»); con la 0.18.0 la placa rechazaba el bitstream.
+- Pulsadores, interruptores DIP y GPIO se asignan con **pull-down** (las placas FPGAeduDesign los llevan así); sin él se podían leer como encendidos.
+- En las placas Explorer, los pines que el diseño no usa quedan con **pull-down** (salvo reloj y Flash): los LEDs, dígitos y el RGB sobrantes se mantienen apagados. LD5 a LD8, cuyas líneas la placa mantiene en alto, se ponen en 0 (drenador abierto).
+- El editor de pines toma la placa del proyecto dueño del `.cst`: antes mostraba Tang Nano 9K si no había una carpeta abierta o el proyecto estaba fuera de ella.
+
 # v0.18.0 · Explorer Edge-9k · 2026-12-24
 
 - Nueva placa: **Explorer Edge-9k V1.0** de FPGAeduDesign, con foto de ambas caras y sus periféricos según el esquemático; incluye el ejemplo de barrido de sus 8 LEDs.

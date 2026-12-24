@@ -6,6 +6,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { createHash, randomBytes } from 'crypto';
 import { boards, HdlProject, loadProject, Language } from './model';
+import { boardDefinition } from '../boards';
 import { createProject, projectNameError } from './templates';
 import { Analysis, analyze, schematic, simulate, Tools } from './engine';
 import { Cancellation, execute, programmingProgress } from './process';
@@ -1458,7 +1459,7 @@ export class HdlWorkbench implements vscode.Disposable {
             } else if (type === 'detect' || type === 'program') {
                 if (type === 'detect') { this.requireTools([{ key: 'openFPGALoader', executable: 'openFPGALoader', purpose: 'detectar la placa' }]); }
                 const loader = this.loader();
-                const args = ['-b', project.board];
+                const args = ['-b', boardDefinition(project.board)?.programmer || project.board];
                 if (type === 'detect') { args.push('--detect'); }
                 else {
                     if (!['ram', 'flash'].includes(options?.mode)) { throw new Error('Selecciona RAM o Flash.'); }

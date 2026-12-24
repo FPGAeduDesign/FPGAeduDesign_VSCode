@@ -1,4 +1,5 @@
-import { webviewTranslation } from '../i18n';
+import { language, webviewTranslation } from '../i18n';
+import { boardDefinitions } from '../boards';
 import { editorIcon } from '../utils/editor-icons';
 import { getSetting } from '../utils/settings';
 import { prepareYosysCommand } from '../hdl/frontend';
@@ -371,7 +372,7 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
                         untitled: true,
                         editable: true,
                         uri: document.uri.toString(),
-                        board: projectFile?.board || 'tangnano9k', boardLocked: Boolean(projectFile)
+                        board: projectFile?.board || 'tangnano9k', boardLocked: Boolean(projectFile), ...this.definedBoards(webviewPanel.webview)
                     });
                 } else {
                     const editable = workspace.fs.isWritableFileSystem(document.uri.scheme);
@@ -380,7 +381,7 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
                         value: document.documentData,
                         editable,
                         uri: document.uri.toString(),
-                        board: projectFile?.board || 'tangnano9k', boardLocked: Boolean(projectFile)
+                        board: projectFile?.board || 'tangnano9k', boardLocked: Boolean(projectFile), ...this.definedBoards(webviewPanel.webview)
                     });
                 }
             } else if (e.type === 'getPorts') {
@@ -472,7 +473,15 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
     //     }
     // }
 
+    /** Boards described by data, with their photos reachable from the webview. */
+    private definedBoards(webview: Webview) {
+        const definitions = boardDefinitions.map(board => ({ ...board, views: board.views.map(view => ({ ...view,
+            uri: String(webview.asWebviewUri(Uri.joinPath(this._context.extensionUri, 'resources', 'boards', board.id, view.image))) })) }));
+        return { definitions, language: language() };
+    }
+
     private getHTML(webview: Webview): string {
+        const boardPanelUri = webview.asWebviewUri(Uri.joinPath(this._context.extensionUri, 'webview-js', 'board-panel.js'));
         const toolkitUri = webview.asWebviewUri(Uri.joinPath(this._context.extensionUri, 'node_modules', '@vscode', 'webview-ui-toolkit', 'dist', 'toolkit.js'));
         const mainUri = webview.asWebviewUri(Uri.joinPath(this._context.extensionUri, 'webview-js', 'constraints-editor.js'));
         const codiconsUri = webview.asWebviewUri(Uri.joinPath(this._context.extensionUri, 'node_modules', '@vscode', 'codicons', 'dist', 'codicon.css'));
@@ -493,6 +502,7 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
                     <meta charset="UTF-8">
                     <meta name="viewport" content="width=device-width, initial-scale=1.0">
                     <script type="module" src="${toolkitUri}"></script>
+                    <script type="module" src="${boardPanelUri}"></script>
                     <script type="module" src="${mainUri}"></script>
                     <link rel="stylesheet" href="${codiconsUri}">
                     <title>FPGAeduDesign · Placa y pines</title>
@@ -697,6 +707,20 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
                         /* Native buttons share the image coordinate system; their x/y denote centers. */
                         #pin-container{position:absolute;inset:0;pointer-events:none;}.pin-btn{position:absolute;width:15px;height:15px;min-width:0;min-height:0;padding:0;margin:0;transform:translate(-50%,-50%);box-sizing:border-box;border:1px solid transparent;border-radius:50%;background:transparent!important;color:#fff;pointer-events:auto;cursor:pointer;outline-offset:2px;}.pin-btn.used{background:#b64e42!important;border-color:#fff;}.pin-btn.selected,.pin-btn.used.selected{background:#19865b!important;border-color:#fff;}.pin-btn:hover{background:#1476b6!important;border-color:#fff;}.pin-btn:focus-visible{outline:2px solid #158ddd;}
                         .board-inline #board-scroll{overflow:auto;max-height:420px;}.board-inline #board-stage{position:relative;flex:none;}.board-inline #board-container{position:absolute;top:0;left:0;margin:0;}.board-inline #board-container img{width:600px;max-width:none;}
+                        /* Boards described by data: the photo has no frames; a zone only shows when pointed at or chosen. */
+                        #zone-container{position:absolute;inset:0;pointer-events:none;}.board-zone{position:absolute;pointer-events:auto;cursor:pointer;padding:0;border:2px solid transparent;border-radius:6px;background:transparent;}
+                        .board-zone:hover,.board-zone:focus-visible{border-color:var(--vscode-focusBorder,#3fae5a);background:rgba(63,174,90,.18);}.board-zone.selected{border-color:#3fae5a;background:rgba(63,174,90,.22);box-shadow:0 0 10px #3fae5a;}
+                        #board-panel[hidden]{display:none;}#board-panel h4{margin:8px 0 4px;font-size:13px;}#board-panel p{margin:4px 0;}#board-panel small{color:var(--vscode-descriptionForeground);}
+                        #board-panel button{font:inherit;cursor:pointer;color:var(--vscode-foreground);background:transparent;border:1px solid var(--vscode-panel-border,#555);border-radius:4px;padding:3px 9px;}
+                        #board-panel button[aria-pressed="true"]{border-color:#3fae5a;background:rgba(63,174,90,.2);}
+                        #board-panel button.panel-main{background:var(--vscode-button-background);color:var(--vscode-button-foreground);border-color:transparent;}
+                        .panel-bar,.panel-chips,.panel-actions,.panel-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0;}.panel-auto{margin-left:auto;}.panel-head h4{margin:0 auto 0 0!important;}
+                        .panel-line,#board-panel button.panel-signal{display:grid;grid-template-columns:minmax(64px,auto) 60px 44px minmax(60px,1fr) minmax(0,1.3fr);gap:8px;align-items:center;width:100%;text-align:left;}
+                        .panel-line{grid-template-columns:auto minmax(60px,1fr) minmax(90px,1fr) minmax(0,1fr);padding:2px 0;}#board-panel button.panel-signal{border-width:0 0 1px;border-radius:0;}
+                        #board-panel button.panel-signal:hover{background:var(--vscode-list-hoverBackground);}#board-panel button.panel-signal.used{background:rgba(63,174,90,.14);}
+                        .panel-name{overflow-wrap:anywhere;}.panel-warning{display:flex;gap:8px;align-items:center;margin:4px 0;padding:4px 8px;border-left:3px solid var(--vscode-editorWarning-foreground,#d7a800);}
+                        #board-panel details>summary{cursor:pointer;color:var(--vscode-editorWarning-foreground,#d7a800);margin:6px 0;}.pin-key.hide{display:none;}
+                        #board-panel .panel-bad{color:var(--vscode-errorForeground,#f66);}
                         #pad-port-picker {display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0;}
                         #pad-port-picker[hidden] {display:none;}
                         #pad-port-picker select,#pad-port-picker button,.constraint-cell {

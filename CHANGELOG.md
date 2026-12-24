@@ -1,3 +1,10 @@
+# v0.18.0 · Explorer Edge-9k · 2026-12-24
+
+- Nueva placa: **Explorer Edge-9k V1.0** de FPGAeduDesign, con foto de ambas caras y sus periféricos según el esquemático; incluye el ejemplo de barrido de sus 8 LEDs.
+- Asignación de pines: **automática** por el nombre de los puertos, **por periférico** (grupo completo), voltaje de cada pin puesto solo y avisos de pines compartidos.
+- La compilación activa sola `sspi_as_gpio` / `mspi_as_gpio` cuando los pines lo requieren.
+- Las placas ahora se describen con datos (`resources/boards`): agregar una nueva no requiere código.
+
 # v0.17.1 · Hecho en Cusco para el mundo · 2026-12-23
 
 - El primer arranque pregunta el idioma; ya en él, pregunta tu nombre (opcional, solo en tu equipo) y muestra «Cusco en simulación» en ese idioma: un cursor revela el reloj, Machu Picchu, la bandera del Perú como bus y el origen.

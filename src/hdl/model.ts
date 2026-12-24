@@ -3,6 +3,7 @@ import { simulationTime } from './simulation-time';
 import * as path from 'path';
 import type { ProjectFile } from '../projecfile';
 import { projectNameFromFile } from '../utils/project-files';
+import { boardDefinitions, signalsOf } from '../boards';
 
 export type Language = 'vhdl' | 'verilog' | 'systemverilog';
 export interface Board {
@@ -22,7 +23,13 @@ export const boards: Board[] = [
     { id: 'icebreaker', label: 'iCEBreaker', family: 'ice40', frequency: 12, clock: '35', led: '37' },
     { id: 'icestick', label: 'iCEStick', family: 'ice40', frequency: 12, clock: '21', led: '95' },
     { id: 'orangeCrab', label: 'Orange Crab', family: 'ecp5', frequency: 48, clock: 'A9', led: 'K4', clockStandard: 'LVCMOS33', ledStandard: 'LVCMOS33' },
-    { id: 'upduino31', label: 'UPduino 3.1 (reloj externo)', family: 'ice40', frequency: 12, clock: '34', led: '39', externalClock: true }
+    { id: 'upduino31', label: 'UPduino 3.1 (reloj externo)', family: 'ice40', frequency: 12, clock: '34', led: '39', externalClock: true },
+    // Boards described by data (resources/boards): a new one needs no code here.
+    ...boardDefinitions.map(board => {
+        const clock = signalsOf(board, 'clock')[0], leds = signalsOf(board, 'leds');
+        return { id: board.id, label: board.label, family: board.family, frequency: board.frequency, clock: clock.pin, led: leds[0].pin,
+            clockStandard: clock.io, ledStandard: leds[0].io, leds: leds.map(led => led.pin) };
+    })
 ];
 
 export interface HdlProject extends ProjectFile {

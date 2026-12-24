@@ -1,5 +1,8 @@
+import { boardDefinition } from '../boards';
 
 export const gowinDeviceInfo = (board: string):  {device: string, family: string, freq: string} => {
+    const defined = boardDefinition(board);
+    if (defined) { return { device: defined.device, family: defined.chipdb, freq: String(defined.frequency) }; }
     if (board === 'tangnano9k') {
         return {
             device: 'GW1NR-LV9QN88PC6/I5',
@@ -73,6 +76,7 @@ export enum ToolchainProject {
 }
 
 export function boardToToolchain(board: string): ToolchainProject {
+    if (boardDefinition(board)?.family === 'gowin') { return ToolchainProject.APICULA; }
     if ([
         'tangnano',
         'tangnano1k',

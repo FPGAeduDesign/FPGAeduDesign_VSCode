@@ -1,3 +1,4 @@
+import { dualPurposeOptions } from "../boards";
 import { ToolchainStage } from "./stage";
 import * as path from 'path';
 import { gowinDeviceInfo, ecp5DeviceInfo, ice40DeviceInfo } from "../utils/device-info";
@@ -77,6 +78,8 @@ function createNextPnRStage(edition: NextPnREditions) {
                             ['--chipdb', chibDbPath] :
                             []
                         ),
+                        ...(isHimBaechel ? dualPurposeOptions(this.projectFile.board, fs.readFileSync(path.resolve(this.projectFile.basePath, this.projectFile.constraintsFile), 'utf8'))
+                            .filter(item => item.nextpnr).flatMap(item => ['--vopt', item.option]) : []),
                         ...this.projectFile.nextPnrGowinOptions
                     ];
                 case NextPnREditions.ICE40:

@@ -1,3 +1,5 @@
+import { dualPurposeOptions } from "../boards";
+import * as fs from "fs";
 import { ToolchainStage } from "./stage";
 import * as path from 'path';
 import { pythonModuleArgs } from "../utils/tool-search";
@@ -19,6 +21,7 @@ export class GowinPackStage extends ToolchainStage {
             ...pythonModuleArgs(gowinPackPath),
             '-d',
             family,
+            ...dualPurposeOptions(this.projectFile.board, fs.readFileSync(path.resolve(this.projectFile.basePath, this.projectFile.constraintsFile), 'utf8')).map(item => '--' + item.option),
             '-o',
             outputPath,
             inputPath

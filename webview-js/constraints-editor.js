@@ -669,6 +669,12 @@ function main() {
     let assigningRow = null;
     let pendingPin = null;
     let readingPorts = false;
+    // Boards described by data: they arrive with the 'init' message.
+    let definitions = [], definition, language = 'es', boardPanel;
+    const definitionImage = document.createElement('img');
+    definitionImage.id = 'registry-board';
+    definitionImage.className = 'board-pic hide';
+    definitionImage.addEventListener('load', fitBoard);
     const pinPicker = document.createElement('div');
     pinPicker.id = 'pad-port-picker';
     pinPicker.hidden = true;
@@ -723,6 +729,8 @@ function main() {
             if (!assignPin(index, pin)) { return; }
         } else if (!pinOwner(pin)) {
             const row = { name, location: String(pin), options: '' };
+            const standard = boardPanel?.standardFor(pin);
+            if (standard) { row.standard = standard; recalculateOptions(row); }
             constraintsTable.rowsData.unshift(row);
             vscode.postMessage({ type: 'edit', editType: 'addition', rowIndex: 0, rowValue: row });
             editRowIndex = 0;
@@ -784,6 +792,7 @@ function main() {
             body.append(row);
         });
         constraintsTable.replaceChildren(head, body);
+        boardPanel?.refresh();
     };
 
     function pinOwner(pin, except = -1) {
@@ -807,9 +816,51 @@ function main() {
             constraintsTable.rowsData[index] = { ...row, location };
             vscode.postMessage({ type: 'edit', editType: 'change', rowIndex: index, field: 'location', newValue: location });
         }
+        const standard = boardPanel?.standardFor(pin);
+        if (standard) { setStandard(index, standard); }
         editRowIndex = index;
         assigningRow = null;
         return true;
+    }
+
+    function setStandard(index, standard) {
+        const row = constraintsTable.rowsData[index];
+        if (!row || row.standard === standard) { return; }
+        constraintsTable.rowsData[index] = { ...row, standard };
+        recalculateOptions(constraintsTable.rowsData[index]);
+        vscode.postMessage({ type: 'edit', editType: 'change', rowIndex: index, field: 'standard', newValue: standard });
+        updateConstraintsTable();
+        updateEditWindow();
+    }
+
+    /** Several pins at once: existing rows are changed and the missing ones added. */
+    function applyAssignments(items) {
+        if (!isEditable) { return; }
+        const added = [];
+        for (const item of items) {
+            const index = constraintsTable.rowsData.findIndex(row => row.name === item.name);
+            if (index < 0) {
+                const row = { name: item.name, location: item.location, options: '' };
+                if (item.standard) { row.standard = item.standard; }
+                if (item.drive) { row.drive = item.drive; }
+                recalculateOptions(row);
+                added.push(row);
+                continue;
+            }
+            for (const [field, value] of [['location', item.location], ['standard', item.standard]]) {
+                if (!value || constraintsTable.rowsData[index][field] === value) { continue; }
+                constraintsTable.rowsData[index] = { ...constraintsTable.rowsData[index], [field]: value };
+                vscode.postMessage({ type: 'edit', editType: 'change', rowIndex: index, field, newValue: value });
+            }
+            recalculateOptions(constraintsTable.rowsData[index]);
+        }
+        if (added.length) {
+            const rowIndex = constraintsTable.rowsData.length;
+            constraintsTable.rowsData = [...constraintsTable.rowsData, ...added];
+            vscode.postMessage({ type: 'edit', editType: 'template', rowIndex, rowValues: added });
+        }
+        updateConstraintsTable();
+        updateEditWindow();
     }
 
     function selectPin(pin) {
@@ -834,12 +885,19 @@ function main() {
     }
 
     const setupBoard = () => {
+        definition = definitions.find(item => item.label === board);
+        if (definition) {
+            TEMPLATES[board] = Object.fromEntries(definition.peripherals.map(item => [item.name[language], item.signals.map(signal => ({
+                name: signal.name, location: signal.pin, ...(signal.io ? { standard: signal.io } : {}), ...(signal.drive ? { drive: signal.drive } : {}) }))]));
+        }
         templates = TEMPLATES[board] || {};
         pins = pinLocations[board] || [];
         templateContainer.innerHTML = Object.keys(templates).map((templateName) => {
             return `<p><vscode-checkbox>${templateName}</vscode-checkbox></p>`
         }).join('');
         showBoardImage(boardImages, board);
+        definitionImage.classList.toggle('hide', !definition);
+        document.querySelector('.pin-key')?.classList.toggle('hide', Boolean(definition));
         pinContainer.innerHTML = '';
         pins.forEach((pin, i) => {
             const button = document.createElement('button');
@@ -854,6 +912,19 @@ function main() {
             button.style.top = `${pin.y}px`;
             pinContainer.appendChild(button);
         });
+        if (definition && !boardPanel) {
+            const zones = document.createElement('div');
+            zones.id = 'zone-container';
+            boardCanvas.insertBefore(definitionImage, pinContainer);
+            boardCanvas.append(zones);
+            boardImages.registry = definitionImage;
+            boardPanel = FpgaBoards.create({
+                anchor: boardHost, zones, rows: () => constraintsTable.rowsData, editable: () => isEditable, requestPorts, selectPin,
+                apply: applyAssignments, setStandard,
+                show: view => { definitionImage.src = view.uri; definitionImage.alt = definition.label + ' · ' + view.name[language]; requestAnimationFrame(fitBoard); }
+            });
+        }
+        boardPanel?.setBoard(definition, language);
         updateEditWindow();
         requestAnimationFrame(fitBoard);
     }
@@ -1357,7 +1428,7 @@ function main() {
 
     const detectConstraintsType = (uri, rows, board) => {
         if (board) {
-            if (board.startsWith('Tang Nano')) {
+            if (board.startsWith('Tang Nano') || definitions.some(item => item.label === board && item.family === 'gowin')) {
                 return 'gowin';
             }
             if (['Orange Crab'].includes(board)) {
@@ -1569,6 +1640,16 @@ function main() {
                         'icestick': 'iCEStick',
                         'upduino31': 'UPduino 3.1'
                     }
+                    definitions = body.definitions || [];
+                    language = body.language === 'en' ? 'en' : 'es';
+                    for (const item of definitions) {
+                        reverseBoardMap[item.id] = item.label;
+                        if (!Array.from(boardSelect.children).some(option => option.textContent.trim() === item.label)) {
+                            const option = document.createElement('vscode-option');
+                            option.textContent = item.label;
+                            boardSelect.append(option);
+                        }
+                    }
                     const boardName = reverseBoardMap[body.board] || 'Tang Nano 9K';document.getElementById('board-name').textContent=boardName;
                     board = boardSelect.value = boardName;
                     setupBoard();
@@ -1592,6 +1673,7 @@ function main() {
                     ports = Array.isArray(body.ports) ? body.ports : [];
                     updatePortList();
                     showPortChoices();
+                    boardPanel?.ports(ports);
                     return;
                 }
 			case 'getFileData':

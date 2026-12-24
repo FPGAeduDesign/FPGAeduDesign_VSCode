@@ -276,7 +276,8 @@
         "icebreaker",
         "icestick",
         "orangeCrab",
-        "upduino31"
+        "upduino31",
+        "explorer-edge-9k-v1"
       ],
       "description": "The FPGA development board",
       "title": "Dev Board"

@@ -2,7 +2,7 @@
   "name": "fpgaedudesign",
   "displayName": "FPGAeduDesign HDL Workbench",
   "description": "Entorno HDL para VHDL, Verilog y SystemVerilog con RTL jerárquico, FSM, simulación, editor visual de pines y programación FPGA.",
-  "version": "0.17.1",
+  "version": "0.18.0",
   "author": {
     "name": "Roly Sandro Gutierrez Benito"
   },
@@ -909,7 +909,7 @@
     "lint": "eslint src --ext ts",
     "test": "node ./out/test/runTest.js",
     "bundle": "vsce package",
-    "test:ci": "npm run validate:manifest && npm run compile && node --test --test-concurrency=1 tests/vhdl.test.cjs tests/toolchain.test.cjs tests/hdl.test.cjs tests/hdl-ui.test.cjs tests/hdl-classic.test.cjs tests/waves-ui.test.cjs tests/hdl-native.test.cjs tests/hdl-refine.test.cjs tests/hdl-source-navigation.test.cjs tests/hdl-visual.test.cjs tests/hdl-hierarchy.test.cjs tests/hdl-explorer.test.cjs tests/manifest.test.cjs tests/hdl-workflow.test.cjs tests/hdl-creation.test.cjs tests/hdl-pins-ui.test.cjs tests/rtl-compact.test.cjs tests/rtl-layout.test.cjs tests/project-format.test.cjs",
+    "test:ci": "npm run validate:manifest && npm run compile && node --test --test-concurrency=1 tests/vhdl.test.cjs tests/toolchain.test.cjs tests/hdl.test.cjs tests/hdl-ui.test.cjs tests/hdl-classic.test.cjs tests/waves-ui.test.cjs tests/hdl-native.test.cjs tests/hdl-refine.test.cjs tests/hdl-source-navigation.test.cjs tests/hdl-visual.test.cjs tests/hdl-hierarchy.test.cjs tests/hdl-explorer.test.cjs tests/manifest.test.cjs tests/hdl-workflow.test.cjs tests/hdl-creation.test.cjs tests/hdl-pins-ui.test.cjs tests/rtl-compact.test.cjs tests/rtl-layout.test.cjs tests/project-format.test.cjs tests/boards.test.cjs",
     "package:vsix": "vsce package",
     "test:hdl": "npm run compile && node --test tests/hdl-integration.test.cjs",
     "test:interactive": "npm run compile && node --test tests/interactive-real.test.cjs",

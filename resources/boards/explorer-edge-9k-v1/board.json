@@ -1,0 +1,973 @@
+{
+ "label": "Explorer Edge-9k V1.0",
+ "version": "1.0",
+ "vendor": "FPGAeduDesign",
+ "family": "gowin",
+ "device": "GW1NR-LV9QN88PC6/I5",
+ "chipdb": "GW1N-9C",
+ "frequency": 27,
+ "programmer": "tangnano9k",
+ "views": [
+  {
+   "id": "front",
+   "name": {
+    "es": "Anverso",
+    "en": "Front"
+   },
+   "image": "board.png",
+   "size": [
+    1000,
+    648
+   ]
+  },
+  {
+   "id": "back",
+   "name": {
+    "es": "Reverso",
+    "en": "Back"
+   },
+   "image": "back.jpg",
+   "size": [
+    1000,
+    656
+   ]
+  }
+ ],
+ "dualPurpose": [
+  {
+   "option": "sspi_as_gpio",
+   "nextpnr": true,
+   "pins": [
+    54,
+    55,
+    56,
+    57
+   ]
+  },
+  {
+   "option": "mspi_as_gpio",
+   "pins": [
+    59,
+    60,
+    61,
+    62
+   ]
+  }
+ ],
+ "peripherals": [
+  {
+   "id": "clock",
+   "name": {
+    "es": "Reloj 27 MHz",
+    "en": "27 MHz clock"
+   },
+   "signals": [
+    {
+     "name": "clk",
+     "pin": "52",
+     "silk": "CLK",
+     "io": "LVCMOS33",
+     "aliases": [
+      "clock",
+      "sys_clk",
+      "clk27",
+      "clk_27m",
+      "clk_in"
+     ]
+    }
+   ],
+   "zones": {
+    "front": [
+     340,
+     184,
+     174,
+     166
+    ],
+    "back": [
+     575,
+     122,
+     72,
+     100
+    ]
+   }
+  },
+  {
+   "id": "leds",
+   "name": {
+    "es": "8 LEDs",
+    "en": "8 LEDs"
+   },
+   "signals": [
+    {
+     "name": "led[0]",
+     "pin": "47",
+     "silk": "LD1",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "led[1]",
+     "pin": "53",
+     "silk": "LD2",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "led[2]",
+     "pin": "49",
+     "silk": "LD3",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "led[3]",
+     "pin": "48",
+     "silk": "LD4",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "led[4]",
+     "pin": "50",
+     "silk": "LD5",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "led[5]",
+     "pin": "51",
+     "silk": "LD6",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "led[6]",
+     "pin": "54",
+     "silk": "LD7",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "led[7]",
+     "pin": "55",
+     "silk": "LD8",
+     "io": "LVCMOS33"
+    }
+   ],
+   "zones": {
+    "front": [
+     813,
+     138,
+     104,
+     145
+    ]
+   },
+   "vectors": {
+    "led": [
+     "leds",
+     "ld"
+    ]
+   },
+   "note": {
+    "es": "Encienden con 1. LD3 y LD4 comparten pin con SW1 y SW2: no presiones esos pulsadores si los LEDs son salidas.",
+    "en": "They light with 1. LD3 and LD4 share pins with SW1 and SW2: do not press those buttons while the LEDs are outputs."
+   }
+  },
+  {
+   "id": "buttons",
+   "name": {
+    "es": "Pulsadores",
+    "en": "Push buttons"
+   },
+   "signals": [
+    {
+     "name": "btn[0]",
+     "pin": "49",
+     "silk": "SW1",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "btn[1]",
+     "pin": "48",
+     "silk": "SW2",
+     "io": "LVCMOS33"
+    }
+   ],
+   "zones": {
+    "front": [
+     811,
+     514,
+     124,
+     72
+    ]
+   },
+   "vectors": {
+    "btn": [
+     "button",
+     "buttons",
+     "key"
+    ]
+   },
+   "note": {
+    "es": "Entregan 1 al presionar. Comparten pin con LD3 y LD4.",
+    "en": "They read 1 when pressed. They share pins with LD3 and LD4."
+   }
+  },
+  {
+   "id": "switches",
+   "name": {
+    "es": "Interruptores DIP",
+    "en": "DIP switches"
+   },
+   "signals": [
+    {
+     "name": "sw[0]",
+     "pin": "15",
+     "silk": "DIPSW1",
+     "io": "LVCMOS18"
+    },
+    {
+     "name": "sw[1]",
+     "pin": "14",
+     "silk": "DIPSW2",
+     "io": "LVCMOS18"
+    },
+    {
+     "name": "sw[2]",
+     "pin": "13",
+     "silk": "DIPSW3",
+     "io": "LVCMOS18"
+    },
+    {
+     "name": "sw[3]",
+     "pin": "11",
+     "silk": "DIPSW4",
+     "io": "LVCMOS18"
+    }
+   ],
+   "zones": {
+    "front": [
+     808,
+     296,
+     137,
+     145
+    ]
+   },
+   "vectors": {
+    "sw": [
+     "dip",
+     "dipsw",
+     "switches"
+    ]
+   },
+   "note": {
+    "es": "Entregan 1 en ON. Numeración según el esquemático.",
+    "en": "They read 1 when ON. Numbered as in the schematic."
+   }
+  },
+  {
+   "id": "rgb",
+   "name": {
+    "es": "LED RGB",
+    "en": "RGB LED"
+   },
+   "signals": [
+    {
+     "name": "led_r",
+     "pin": "16",
+     "silk": "LEDR",
+     "io": "LVCMOS18",
+     "aliases": [
+      "ledr",
+      "red",
+      "rgb_r"
+     ]
+    },
+    {
+     "name": "led_g",
+     "pin": "18",
+     "silk": "LEDG",
+     "io": "LVCMOS33",
+     "aliases": [
+      "ledg",
+      "green",
+      "rgb_g"
+     ]
+    },
+    {
+     "name": "led_b",
+     "pin": "17",
+     "silk": "LEDB",
+     "io": "LVCMOS33",
+     "aliases": [
+      "ledb",
+      "blue",
+      "rgb_b"
+     ]
+    }
+   ],
+   "zones": {
+    "front": [
+     535,
+     175,
+     53,
+     50
+    ]
+   }
+  },
+  {
+   "id": "display",
+   "name": {
+    "es": "Display de 4 dígitos",
+    "en": "4-digit display"
+   },
+   "signals": [
+    {
+     "name": "seg[0]",
+     "pin": "84",
+     "silk": "A",
+     "io": "LVCMOS18",
+     "aliases": [
+      "seg_a",
+      "sega"
+     ]
+    },
+    {
+     "name": "seg[1]",
+     "pin": "82",
+     "silk": "B",
+     "io": "LVCMOS18",
+     "aliases": [
+      "seg_b",
+      "segb"
+     ]
+    },
+    {
+     "name": "seg[2]",
+     "pin": "80",
+     "silk": "C",
+     "io": "LVCMOS18",
+     "aliases": [
+      "seg_c",
+      "segc"
+     ]
+    },
+    {
+     "name": "seg[3]",
+     "pin": "77",
+     "silk": "D",
+     "io": "LVCMOS33",
+     "aliases": [
+      "seg_d",
+      "segd"
+     ]
+    },
+    {
+     "name": "seg[4]",
+     "pin": "76",
+     "silk": "E",
+     "io": "LVCMOS33",
+     "aliases": [
+      "seg_e",
+      "sege"
+     ]
+    },
+    {
+     "name": "seg[5]",
+     "pin": "83",
+     "silk": "F",
+     "io": "LVCMOS18",
+     "aliases": [
+      "seg_f",
+      "segf"
+     ]
+    },
+    {
+     "name": "seg[6]",
+     "pin": "81",
+     "silk": "G",
+     "io": "LVCMOS18",
+     "aliases": [
+      "seg_g",
+      "segg"
+     ]
+    },
+    {
+     "name": "seg[7]",
+     "pin": "79",
+     "silk": "DP",
+     "io": "LVCMOS18",
+     "aliases": [
+      "dp",
+      "seg_dp"
+     ]
+    },
+    {
+     "name": "dig[0]",
+     "pin": "85",
+     "silk": "DIG1",
+     "io": "LVCMOS18"
+    },
+    {
+     "name": "dig[1]",
+     "pin": "86",
+     "silk": "DIG2",
+     "io": "LVCMOS18"
+    },
+    {
+     "name": "dig[2]",
+     "pin": "3",
+     "silk": "DIG3",
+     "io": "LVCMOS18"
+    },
+    {
+     "name": "dig[3]",
+     "pin": "4",
+     "silk": "DIG4",
+     "io": "LVCMOS18"
+    }
+   ],
+   "zones": {
+    "front": [
+     460,
+     458,
+     355,
+     181
+    ]
+   },
+   "vectors": {
+    "seg": [
+     "segments",
+     "sseg"
+    ],
+    "dig": [
+     "an",
+     "digit",
+     "sel"
+    ]
+   },
+   "note": {
+    "es": "Segmentos y dígitos se activan con 1. Refresca los dígitos por turnos.",
+    "en": "Segments and digits are active with 1. Refresh the digits in turn."
+   }
+  },
+  {
+   "id": "uart",
+   "name": {
+    "es": "UART (USB)",
+    "en": "UART (USB)"
+   },
+   "signals": [
+    {
+     "name": "uart_tx",
+     "pin": "51",
+     "silk": "TX",
+     "io": "LVCMOS33",
+     "aliases": [
+      "tx",
+      "txd",
+      "uarttx",
+      "uart_txd"
+     ]
+    },
+    {
+     "name": "uart_rx",
+     "pin": "50",
+     "silk": "RX",
+     "io": "LVCMOS33",
+     "aliases": [
+      "rx",
+      "rxd",
+      "uartrx",
+      "uart_rxd"
+     ]
+    }
+   ],
+   "zones": {
+    "front": [
+     272,
+     468,
+     130,
+     77
+    ]
+   },
+   "note": {
+    "es": "Vistos desde la FPGA. Comparten pin con LD6 y LD5.",
+    "en": "As seen from the FPGA. They share pins with LD6 and LD5."
+   }
+  },
+  {
+   "id": "i2c",
+   "name": {
+    "es": "I2C",
+    "en": "I2C"
+   },
+   "signals": [
+    {
+     "name": "i2c_scl",
+     "pin": "55",
+     "silk": "SCL",
+     "io": "LVCMOS33",
+     "aliases": [
+      "scl"
+     ]
+    },
+    {
+     "name": "i2c_sda",
+     "pin": "54",
+     "silk": "SDA",
+     "io": "LVCMOS33",
+     "aliases": [
+      "sda"
+     ]
+    }
+   ],
+   "zones": {
+    "front": [
+     272,
+     545,
+     130,
+     77
+    ]
+   },
+   "note": {
+    "es": "Comparten pin con LD8 y LD7.",
+    "en": "They share pins with LD8 and LD7."
+   }
+  },
+  {
+   "id": "adc",
+   "name": {
+    "es": "ADC ADS1115",
+    "en": "ADS1115 ADC"
+   },
+   "signals": [
+    {
+     "name": "adc_scl",
+     "pin": "57",
+     "silk": "SCL ADC",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "adc_sda",
+     "pin": "56",
+     "silk": "SDA ADC",
+     "io": "LVCMOS33"
+    }
+   ],
+   "zones": {
+    "back": [
+     388,
+     18,
+     148,
+     100
+    ]
+   },
+   "note": {
+    "es": "Está en el reverso. Las entradas analógicas A0 a A3 están en el conector GPIO.",
+    "en": "On the back side. Analog inputs A0 to A3 are on the GPIO header."
+   }
+  },
+  {
+   "id": "sdcard",
+   "name": {
+    "es": "microSD",
+    "en": "microSD"
+   },
+   "signals": [
+    {
+     "name": "sd_cs",
+     "pin": "42",
+     "silk": "TF_CS",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "sd_mosi",
+     "pin": "41",
+     "silk": "TF_MOSI",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "sd_clk",
+     "pin": "40",
+     "silk": "TF_CLK",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "sd_miso",
+     "pin": "39",
+     "silk": "TF_MISO",
+     "io": "LVCMOS33"
+    }
+   ],
+   "zones": {
+    "front": [
+     135,
+     503,
+     135,
+     72
+    ]
+   }
+  },
+  {
+   "id": "flash",
+   "name": {
+    "es": "Flash SPI",
+    "en": "SPI flash"
+   },
+   "signals": [
+    {
+     "name": "flash_clk",
+     "pin": "59",
+     "silk": "MCLK",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "flash_cs",
+     "pin": "60",
+     "silk": "MCS",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "flash_mosi",
+     "pin": "61",
+     "silk": "MOSI",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "flash_miso",
+     "pin": "62",
+     "silk": "MISO",
+     "io": "LVCMOS33"
+    }
+   ],
+   "zones": {
+    "back": [
+     643,
+     145,
+     135,
+     158
+    ]
+   },
+   "note": {
+    "es": "Está en el reverso. Guarda el diseño al grabar en Flash.",
+    "en": "On the back side. It holds the design when you write to Flash."
+   }
+  },
+  {
+   "id": "hdmi",
+   "name": {
+    "es": "HDMI",
+    "en": "HDMI"
+   },
+   "signals": [
+    {
+     "name": "tmds_clk",
+     "pin": "69,68",
+     "silk": "CK",
+     "aliases": [
+      "hdmi_clk",
+      "tmds_clk_p"
+     ],
+     "drive": "8ma"
+    },
+    {
+     "name": "tmds_d[0]",
+     "pin": "71,70",
+     "silk": "D0",
+     "drive": "8ma"
+    },
+    {
+     "name": "tmds_d[1]",
+     "pin": "73,72",
+     "silk": "D1",
+     "drive": "8ma"
+    },
+    {
+     "name": "tmds_d[2]",
+     "pin": "75,74",
+     "silk": "D2",
+     "drive": "8ma"
+    }
+   ],
+   "zones": {
+    "front": [
+     0,
+     153,
+     164,
+     191
+    ]
+   },
+   "vectors": {
+    "tmds_d": [
+     "tmds_d_p",
+     "hdmi_d",
+     "tmds_data"
+    ]
+   }
+  },
+  {
+   "id": "camera",
+   "name": {
+    "es": "Cámara DVP",
+    "en": "DVP camera"
+   },
+   "signals": [
+    {
+     "name": "cam_data[0]",
+     "pin": "19",
+     "silk": "PDATA0",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_data[1]",
+     "pin": "20",
+     "silk": "PDATA1",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_data[2]",
+     "pin": "28",
+     "silk": "PDATA2",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_data[3]",
+     "pin": "26",
+     "silk": "PDATA3",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_data[4]",
+     "pin": "25",
+     "silk": "PDATA4",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_data[5]",
+     "pin": "27",
+     "silk": "PDATA5",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_data[6]",
+     "pin": "29",
+     "silk": "PDATA6",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_data[7]",
+     "pin": "31",
+     "silk": "PDATA7",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_data[8]",
+     "pin": "32",
+     "silk": "PDATA8",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_data[9]",
+     "pin": "34",
+     "silk": "PDATA9",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_pclk",
+     "pin": "30",
+     "silk": "PCLK",
+     "io": "LVCMOS33",
+     "aliases": [
+      "pclk"
+     ]
+    },
+    {
+     "name": "cam_xclk",
+     "pin": "33",
+     "silk": "XCLK",
+     "io": "LVCMOS33",
+     "aliases": [
+      "xclk"
+     ]
+    },
+    {
+     "name": "cam_href",
+     "pin": "35",
+     "silk": "HREF",
+     "io": "LVCMOS33",
+     "aliases": [
+      "href"
+     ]
+    },
+    {
+     "name": "cam_vsync",
+     "pin": "36",
+     "silk": "VSYNC",
+     "io": "LVCMOS33",
+     "aliases": [
+      "vsync"
+     ]
+    },
+    {
+     "name": "cam_scl",
+     "pin": "37",
+     "silk": "SIO_CLK",
+     "io": "LVCMOS33",
+     "aliases": [
+      "sio_clk"
+     ]
+    },
+    {
+     "name": "cam_sda",
+     "pin": "38",
+     "silk": "SIO_DAT",
+     "io": "LVCMOS33",
+     "aliases": [
+      "sio_dat"
+     ]
+    }
+   ],
+   "zones": {
+    "front": [
+     181,
+     20,
+     177,
+     68
+    ]
+   },
+   "vectors": {
+    "cam_data": [
+     "pdata"
+    ]
+   }
+  },
+  {
+   "id": "gpio",
+   "name": {
+    "es": "Conector GPIO",
+    "en": "GPIO header"
+   },
+   "signals": [
+    {
+     "name": "gpio[0]",
+     "pin": "63",
+     "silk": "H4-5",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[1]",
+     "pin": "47",
+     "silk": "H4-6",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[2]",
+     "pin": "49",
+     "silk": "H4-7",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[3]",
+     "pin": "53",
+     "silk": "H4-8",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[4]",
+     "pin": "20",
+     "silk": "H4-9",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[5]",
+     "pin": "48",
+     "silk": "H4-10",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[6]",
+     "pin": "18",
+     "silk": "H4-11",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[7]",
+     "pin": "19",
+     "silk": "H4-12",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[8]",
+     "pin": "76",
+     "silk": "H4-13",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[9]",
+     "pin": "77",
+     "silk": "H4-14",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[10]",
+     "pin": "51",
+     "silk": "H4-15",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[11]",
+     "pin": "50",
+     "silk": "H4-16",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[12]",
+     "pin": "55",
+     "silk": "H4-17",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[13]",
+     "pin": "54",
+     "silk": "H4-18",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[14]",
+     "pin": "41",
+     "silk": "H4-19",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[15]",
+     "pin": "42",
+     "silk": "H4-20",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[16]",
+     "pin": "39",
+     "silk": "H4-21",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[17]",
+     "pin": "40",
+     "silk": "H4-22",
+     "io": "LVCMOS33"
+    }
+   ],
+   "zones": {
+    "front": [
+     475,
+     5,
+     425,
+     77
+    ]
+   },
+   "vectors": {
+    "gpio": [
+     "io"
+    ]
+   },
+   "note": {
+    "es": "3,3 V. Casi todos sus pines comparten con otros periféricos; el 63 es libre.",
+    "en": "3.3 V. Almost all its pins are shared with other peripherals; 63 is free."
+   }
+  }
+ ]
+}

@@ -6,11 +6,53 @@ export interface FsmLayout {
     edges: { indices: number[]; text: string; label: { x: number; y: number; width: number; height: number }; points: { x: number; y: number }[]; path?: string; control?: { x: number; y: number } }[];
 }
 
-/** Short edge text remains a summary; the full KISS2 guard is retained in the inspector. */
+/** Splits `a ∧ (b ∨ c)` at one operator, leaving parentheses whole. */
+export function splitTop(text: string, operator: '∧' | '∨'): string[] {
+    const parts: string[] = []; let depth = 0, start = 0;
+    for (let i = 0; i < text.length; i++) {
+        if (text[i] === '(') { depth++; } else if (text[i] === ')') { depth--; }
+        else if (!depth && text[i] === operator) { parts.push(text.slice(start, i).trim()); start = i + 1; }
+    }
+    parts.push(text.slice(start).trim());
+    return parts;
+}
+
+/** Removes what another guard already says: `x ∨ (¬x ∧ y)` reads `x ∨ y`. */
+function simplify(guards: string[]): string[][] {
+    const opposite = (term: string) => /^¬\(.*\)$/.test(term) ? term.slice(2, -1) : `¬(${term})`;
+    let list = guards.map(guard => splitTop(guard, '∧'));
+    for (let changed = true, rounds = 0; changed && rounds < 50; rounds++) {
+        changed = false;
+        list = list.filter((terms, i) => !list.some((other, j) => i !== j && other.every(term => terms.includes(term)) && (other.length < terms.length || j < i)));
+        for (const terms of list) {
+            for (const other of list) {
+                const index = other === terms ? -1 : other.findIndex(term => terms.includes(opposite(term)) && other.every(rest => rest === term || terms.includes(rest)));
+                if (index >= 0) { terms.splice(terms.indexOf(opposite(other[index])), 1); changed = true; }
+            }
+        }
+    }
+    // `estado = PARADA` already says `estado ≠ ARRANQUE`.
+    const equals = /^([\w.]+) = [\w']+$/, differs = /^¬\(([\w.]+) = [\w']+\)$|^([\w.]+) ≠ [\w']+$/;
+    list = list.map(terms => terms.filter(term => { const match = differs.exec(term); return !match || !terms.some(other => equals.exec(other)?.[1] === (match[1] || match[2])); }));
+    return list.map(terms => terms.length ? terms : ['siempre']);
+}
+
+/** Text next to an arrow: the whole guard, wrapped; only very long ones are cut (the inspector keeps them). */
 export function guardSummary(guards: string[]): string {
-    const compact = [...new Set(guards)].sort((a, b) => a.length - b.length).map(guard => guard.replace(/¬\(([\w.]+)\)/g, '¬$1').replace(/¬\(([\w.]+)\s*=\s*[^)]+\)/g, '$1 ≠ …').replace(/([\w.]+)\s*=\s*[^∧∨]+/g, '$1 = …').trim());
-    const text = compact.length > 1 ? compact[0] + ' ∨ …' : compact[0] || 'siempre';
-    return text.length > 22 ? text.slice(0, 19) + '…' : text;
+    const width = 26, limit = 5, lines: string[] = [];
+    const plain = (term: string) => term.replace(/^¬\(([\w.\[\]']+)\)$/, '¬$1').replace(/^¬\(([^()=<>≠≤≥]+?) = ([^()=<>≠≤≥]+)\)$/, '$1 ≠ $2');
+    simplify([...new Set(guards)]).sort((a, b) => a.join().length - b.join().length).forEach((terms, alternative) => {
+        let line = alternative ? '∨' : '';
+        for (const [i, term] of terms.map(plain).entries()) {
+            for (const [j, word] of term.split(' ').entries()) {
+                const piece = (i && !j ? '∧ ' : '') + word;
+                if (line && line !== '∨' && line.length + piece.length + 1 > width) { lines.push(line); line = piece; }
+                else { line += (line ? ' ' : '') + piece; }
+            }
+        }
+        lines.push(line);
+    });
+    return (lines.length > limit ? [...lines.slice(0, limit - 1), '…'] : lines).join('\n') || 'siempre';
 }
 
 export async function layoutFsm(fsm: Fsm): Promise<FsmLayout | undefined> {
@@ -19,7 +61,10 @@ export async function layoutFsm(fsm: Fsm): Promise<FsmLayout | undefined> {
     fsm.transitions.forEach((transition, i) => { const key = JSON.stringify([transition.from, transition.to]); if (!groups.has(key)) { groups.set(key, []); } groups.get(key)!.push(i); });
     if (groups.size > 500) { return undefined; }
     const records = [...groups].map(([key, indices], i) => ({ id: 'e' + i, pair: JSON.parse(key) as string[], indices, text: guardSummary(indices.map(index => fsm.transitions[index].condition || 'in=' + fsm.transitions[index].input)) }));
-    if (fsm.states.length <= 6) { return circularLayout(fsm, records); }
+    // Staying put under a long guard reads better as "otherwise"; the inspector keeps the whole condition.
+    const otherwise = (record: { pair: string[] }, text: string) => record.pair[0] === record.pair[1] && text.split('\n').length > 2 && records.some(item => item.pair[0] === record.pair[0] && item.pair[1] !== record.pair[0]) ? 'en otro caso' : text;
+    for (const record of records) { record.text = otherwise(record, record.text); }
+    if (fsm.states.length <= 10) { return circularLayout(fsm, records); }
     const ELK = require('elkjs/lib/elk.bundled.js');
     const result = await new ELK().layout({
         id: 'fsm',
@@ -38,7 +83,7 @@ export async function layoutFsm(fsm: Fsm): Promise<FsmLayout | undefined> {
             ['elk.edgeLabels.placement', 'CENTER'],
         ]),
         children: fsm.states.map(state => ({ id: state, width: 76, height: 76 })),
-        edges: records.map(record => ({ id: record.id, sources: [record.pair[0]], targets: [record.pair[1]], labels: [{ text: record.text, width: record.text.length * 7.5 + 16, height: 24 }] }))
+        edges: records.map(record => ({ id: record.id, sources: [record.pair[0]], targets: [record.pair[1]], labels: [{ text: record.text, width: longest(record.text) * 7.5 + 16, height: boxHeight(record.text) }] }))
     });
     return {
         width: result.width, height: result.height, nodes: result.children,
@@ -46,11 +91,14 @@ export async function layoutFsm(fsm: Fsm): Promise<FsmLayout | undefined> {
     };
 }
 
+const longest = (text: string) => Math.max(...text.split('\n').map(line => line.length));
+const boxHeight = (text: string) => 9 + 15 * text.split('\n').length;
+
 function circularLayout(fsm: Fsm, records: { id: string; pair: string[]; indices: number[]; text: string }[]): FsmLayout {
     const aliases: Record<string, string> = {};
     const terminal = fsm.inputNames?.find(name => /^(?:count|counter|cnt)\s*=\s*TICK_\w*\s*-\s*1$/i.test(name));
     if (terminal && !fsm.inputNames?.includes('tick')) { aliases.tick = terminal; }
-    const width = fsm.states.length <= 3 ? 560 : 780, height = fsm.states.length <= 3 ? 440 : 650, cx = width / 2, cy = height / 2 - 30, radius = fsm.states.length <= 3 ? 105 : 200;
+    const count = fsm.states.length, width = count <= 3 ? 660 : count <= 6 ? 880 : 1180, height = count <= 3 ? 520 : count <= 6 ? 760 : 980, cx = width / 2, cy = height / 2 - (count <= 6 ? 30 : 0), radius = count <= 3 ? 130 : count <= 6 ? 230 : 330;
     const states = [...fsm.states].sort(), positions = new Map<string, { x: number; y: number; angle: number }>();
     states.forEach((state, i) => { const angle = fsm.states.length === 2 ? Math.PI * (i + 1) : -Math.PI / 2 - Math.PI / states.length + Math.PI * 2 * i / states.length; positions.set(state, { x: states.length === 1 ? cx : cx + radius * Math.cos(angle), y: states.length === 1 ? cy : cy + radius * Math.sin(angle), angle }); });
     const nodes = states.map(id => { const p = positions.get(id)!; return { id, x: p.x - 38, y: p.y - 38, width: 76, height: 76 }; });
@@ -62,7 +110,7 @@ function circularLayout(fsm: Fsm, records: { id: string; pair: string[]; indices
         const a = positions.get(record.pair[0])!, b = positions.get(record.pair[1])!;
         if (!a || !b) { continue; }
         const guards = record.indices.map(i => { let text = fsm.transitions[i].condition || 'in=' + fsm.transitions[i].input; if (terminal && aliases.tick) { text = text.split(terminal).join('tick'); } return text; });
-        const text = guardSummary(guards), labelWidth = text.length * 7.2 + 12;
+        const summary = guardSummary(guards), text = record.pair[0] === record.pair[1] && summary.split('\n').length > 2 && records.some(item => item.pair[0] === record.pair[0] && item.pair[1] !== record.pair[0]) ? 'en otro caso' : summary, labelWidth = longest(text) * 7.2 + 12, labelHeight = boxHeight(text);
         let path: string, mx: number, my: number, nx: number, ny: number, control: { x: number; y: number };
         if (record.pair[0] === record.pair[1]) {
             const angle = states.length === 1 ? -Math.PI / 2 : a.angle, rx = Math.cos(angle), ry = Math.sin(angle), tx = -ry, ty = rx;
@@ -86,16 +134,16 @@ function circularLayout(fsm: Fsm, records: { id: string; pair: string[]; indices
         let best: { x: number; y: number; width: number; height: number } | undefined, bestCost = Infinity;
         for (const shift of [14, 34, 54, 74, -18, -38, 94]) {
             for (const tangent of [0, -32, 32, -64, 64]) {
-                const box = { x: Math.max(12, Math.min(width - labelWidth - 12, mx + nx * shift - ny * tangent - labelWidth / 2)), y: Math.max(12, Math.min(height - 36, my + ny * shift + nx * tangent - 12)), width: labelWidth, height: 24 };
+                const box = { x: Math.max(12, Math.min(width - labelWidth - 12, mx + nx * shift - ny * tangent - labelWidth / 2)), y: Math.max(12, Math.min(height - labelHeight - 12, my + ny * shift + nx * tangent - labelHeight / 2)), width: labelWidth, height: labelHeight };
                 const cost = [...boxes, ...nodes].filter(other => overlaps(box, other)).length * 10000 + Math.abs(shift) + Math.abs(tangent);
                 if (cost < bestCost) { best = box; bestCost = cost; }
             }
         }
         if (bestCost >= 10000) {
-            for (let y = 12; y < height - 36; y += 32) {
+            for (let y = 12; y < height - labelHeight - 12; y += 32) {
                 for (let x = 12; x < width - labelWidth - 12; x += 24) {
-                    const box = { x, y, width: labelWidth, height: 24 };
-                    const cost = [...boxes, ...nodes].filter(other => overlaps(box, other)).length * 10000 + Math.hypot(x + labelWidth / 2 - mx, y + 12 - my) + 100;
+                    const box = { x, y, width: labelWidth, height: labelHeight };
+                    const cost = [...boxes, ...nodes].filter(other => overlaps(box, other)).length * 10000 + Math.hypot(x + labelWidth / 2 - mx, y + labelHeight / 2 - my) + 100;
                     if (cost < bestCost) { best = box; bestCost = cost; }
                 }
             }

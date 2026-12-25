@@ -2,6 +2,7 @@
 
 - La vista FSM vuelve a funcionar con máquinas sin reset (solo valor inicial): ya no falla Yosys al exportarlas y conserva el estado de arranque.
 - Los estados de una enumeración VHDL toman siempre el nombre que les da su declaración.
+- FSM: las condiciones se escriben con señales y comparaciones del código, sin cables internos, simplificadas y en varias líneas; las máquinas de hasta 10 estados se disponen en anillo.
 - RTL: los diseños con primitivas de Gowin (PLL, serializadores, salidas diferenciales) ya generan sus diagramas.
 - RTL: el SVG exportado ya no queda inválido cuando una señal llega a un comparador.
 - FSM: si Yosys falla al exportar una máquina de estados, las vistas RTL se siguen mostrando.

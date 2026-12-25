@@ -371,17 +371,17 @@
             if(from===to){d=`M${a.x-22} ${a.y-27} C${a.x-74} ${a.y-101} ${a.x+74} ${a.y-101} ${a.x+22} ${a.y-27}`;x=a.x;y=a.y-69;}
             else{const angle=Math.atan2(b.y-a.y,b.x-a.x),dx=Math.cos(angle)*36,dy=Math.sin(angle)*36,cx=(a.x+b.x)/2-Math.sin(angle)*34,cy=(a.y+b.y)/2+Math.cos(angle)*34;d=`M${a.x+dx} ${a.y+dy} Q${cx} ${cy} ${b.x-dx} ${b.y-dy}`;x=cx;y=cy-7;}
             const conditions=[...new Set(indices.map(i=>fsm.transitions[i].condition||('in='+fsm.transitions[i].input)))],full=conditions.join(' ∨ '),brief=conditions.length>1?conditions[0]+' ∨ …':conditions[0],short=brief.length>23?brief.slice(0,20)+'…':brief;
-            const route=layout?.edges.find(item=>item.indices[0]===indices[0]);let labelText=short;if(route&&(route.path||route.points?.length)){d=route.path||roundedRoute(route.points);x=route.label.x+route.label.width/2;y=route.label.y+route.label.height*.68;labelText=route.text;}
+            const route=layout?.edges.find(item=>item.indices[0]===indices[0]);let labelText=short;if(route&&(route.path||route.points?.length)){d=route.path||roundedRoute(route.points);x=route.label.x+route.label.width/2;y=route.label.y+16.3;labelText=route.text;}
             const group=svgNode('g',{'data-fsm-edge':indices[0],class:'fsm-edge'},undefined,svg);
             svgNode('path',{d,class:'fsm-line',stroke:'var(--muted)','stroke-width':1.5,fill:'none','marker-end':'url(#fsm-arrow)'},undefined,group);
             svgNode('path',{d,stroke:'transparent','stroke-width':18,fill:'none'},undefined,group);
-            svgNode('text',{x,y,'data-fsm-label':indices[0],'text-anchor':'middle',fill:'var(--foreground)','font-size':12,class:'fsm-edge-label'},labelText,group);
+            const edgeText=svgNode('text',{x,y,'data-fsm-label':indices[0],'text-anchor':'middle',fill:'var(--foreground)','font-size':12,class:'fsm-edge-label'},undefined,group);labelText.split('\n').forEach((line,i)=>svgNode('tspan',{x,dy:i?15:0},line,edgeText));
             svgNode('title',{},full,group);group.addEventListener('click',()=>{if(graphics.suppressed())return;choices.value='edge:'+indices[0];selectFsm({transitions:indices});});if(!preserve||updated)node('option',label(from)+' → '+label(to),choices).value='edge:'+indices[0];
         }
         for(const [state,point] of positions){
             const group=svgNode('g',{'data-fsm-state':state,class:'fsm-state'},undefined,svg);
             svgNode('circle',{cx:point.x,cy:point.y,r:35,class:'state-main',fill:'var(--fsm-state)',stroke:'var(--fsm-border)','stroke-width':fsm.reset===state?3:1.3},undefined,group);
-            const name=label(state);svgNode('text',{x:point.x,y:point.y+(name===state?4:-2),'text-anchor':'middle',fill:'var(--fsm-text)','font-size':12},name.length>10?name.slice(0,9)+'…':name,group);if(name!==state)svgNode('text',{x:point.x,y:point.y+15,'text-anchor':'middle',fill:'var(--fsm-code)','font-size':11},state,group);
+            const name=label(state);svgNode('text',{x:point.x,y:point.y+(name===state?4:-2),'text-anchor':'middle',fill:'var(--fsm-text)','font-size':Math.min(12,Math.floor(108/Math.min(name.length,12))*1)},name.length>13?name.slice(0,12)+'…':name,group);if(name!==state)svgNode('text',{x:point.x,y:point.y+15,'text-anchor':'middle',fill:'var(--fsm-code)','font-size':11},state,group);
             svgNode('title',{},name+' · '+state,group);group.addEventListener('click',()=>{if(graphics.suppressed())return;choices.value='state:'+state;selectFsm({state});});
         }
         choices.onchange=()=>{if(!choices.value)return;const [kind,value]=choices.value.split(':');if(kind==='state')selectFsm({state:value});else {const t=fsm.transitions[Number(value)];selectFsm({transitions:fsm.transitions.map((item,i)=>item.from===t.from&&item.to===t.to?i:-1).filter(i=>i>=0)});}};

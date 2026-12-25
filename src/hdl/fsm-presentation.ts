@@ -1,3 +1,4 @@
+import { splitTop } from './fsm-layout';
 import { asciiText } from '../utils/ascii-path';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -181,6 +182,88 @@ export function enrichFsm(project: HdlProject, fsm: Fsm, module: any, converted?
         const name = scalarName(bit);
         return { label: name, source: directGuard(name) };
     };
+    // Wires the compiler created mean nothing to the reader: follow their logic down to source signals and comparisons.
+    const generated = (text: string) => [...text.matchAll(/\b(n\d+(?:_[oq])?)(?![\w'])|\bnet\d+\b/g)].some(match => !match[1] || module.netnames?.[match[1]]?.attributes?.fpgaedu_generated);
+    type Term = boolean | string;
+    const negate = (term: Term): Term => typeof term === 'boolean' ? !term : /^¬\([^]*\)$/.test(term) && balanced(term.slice(2, -1)) ? term.slice(2, -1) : `¬(${term})`;
+    const join = (terms: Term[], operator: '∧' | '∨'): Term => {
+        const neutral = operator === '∧', kept = [...new Set(terms.filter(term => term !== neutral))];
+        if (kept.includes(!neutral)) { return !neutral; }
+        if (!kept.length) { return neutral; }
+        return kept.length === 1 ? kept[0] : (kept as string[]).map(term => operator === '∧' && splitTop(term, '∨').length > 1 ? `(${term})` : term).join(` ${operator} `);
+    };
+    // Before extraction the whole logic is still there, including the states of the other machines of the module.
+    const views = [module, originalModule].filter(Boolean).map(view => {
+        const names = Object.entries(view.netnames || {}).filter(([name]) => !name.startsWith('$')) as [string, any][];
+        const drivers = new Map<any, any>(), named = new Map<any, [string, any]>();
+        for (const item of Object.values(view.cells || {}) as any[]) { if (item.type !== '$fsm' && item.port_directions?.Y === 'output') { for (const bit of item.connections.Y) { drivers.set(bit, item); } } }
+        const rank = ([name]: [string, any]) => (/^n\d+(?:_[oq])?$/.test(name) ? 1000 : 0) + name.length;
+        for (const entry of names.sort((a, b) => rank(a) - rank(b))) { for (const bit of entry[1].bits) { if (!named.has(bit)) { named.set(bit, entry); } } }
+        return { view, drivers, named, byName: new Map(names) };
+    });
+    const declarations = region.map(row => row.text).join('\n');
+    const literal = (signal: string, value: string): string | undefined => {
+        const type = declarations.match(new RegExp('\\bsignal\\s+[\\w\\s,]*\\b' + escapePattern(signal) + '\\b[\\w\\s,]*:\\s*(\\w+)', 'i'))?.[1];
+        return type ? declarations.match(new RegExp('\\btype\\s+' + type + '\\s+is\\s*\\(([^)]*)\\)', 'i'))?.[1].split(',')[parseInt(value, 2)]?.trim() : undefined;
+    };
+    const memo = new Map<string, Term>();
+    const expression = (bit: any, from: string, at = 0, depth = 0): Term => {
+        if (typeof bit === 'string') { return bit === '1'; }
+        const key = at + ':' + bit + ':' + from;
+        let result = memo.get(key);
+        if (result === undefined) { memo.set(key, result = evaluate(bit, from, at, depth)); }
+        return result;
+    };
+    const evaluate = (bit: any, from: string, at: number, depth: number): Term => {
+        if (!at && statePredicates.has(bit)) { return statePredicates.get(bit) === from; }
+        const { named, drivers, byName } = views[at];
+        const entry = named.get(bit), position = entry ? entry[1].bits.indexOf(bit) : 0;
+        const name = entry ? entry[0] + (entry[1].bits.length > 1 ? `[${position + (entry[1].offset || 0)}]` : '') : `net${bit}`;
+        if ((entry && !generated(name)) || depth > 24) { return name; }
+        const other = !at && entry && views[1]?.byName.get(entry[0]);
+        if (other) { return expression(other.bits[position], from, 1, depth + 1); }
+        const driver = drivers.get(bit);
+        if (!driver) { return name; }
+        const { A = [], B = [], S = [], Y } = driver.connections, index = Y.indexOf(bit), type: string = driver.type;
+        const next = (value: any) => expression(value, from, at, depth + 1);
+        const any = (bits: any[]) => join(bits.map(next), '∨');
+        const operand = (bits: any[]) => Y.length > 1 ? next(bits[index] ?? '0') : any(bits);
+        const word = (bits: any[]) => {
+            const value = binary(bits); if (value !== undefined) { return BigInt('0b' + value).toString(); }
+            // A comparator widens its operands with constant zeros.
+            let narrow = bits.length; while (narrow > 1 && bits[narrow - 1] === '0') { narrow--; }
+            return [...byName].find(([item, net]) => (equal(net.bits, bits) || equal(net.bits, bits.slice(0, narrow))) && !generated(item))?.[0];
+        };
+        // A comparison of the machine's own register is decided by the state the arrow leaves from.
+        const own = at ? originalState?.[1].bits : stateBits;
+        const compared = (name: string, operator: string, value: string) => `${name} ${operator} ${literal(normalize(name), value) || BigInt('0b' + value).toString()}`;
+        if (type === '$not' || type === '$logic_not') {
+            const zero = '0'.repeat(A.length);
+            if (type === '$logic_not' && own && equal(A, own)) { return from === zero; }
+            const vector = type === '$logic_not' && A.length > 1 ? word(A) : undefined;
+            return vector ? compared(vector, '=', zero) : negate(operand(A));
+        }
+        if (type === '$and' || type === '$logic_and') { return join([operand(A), operand(B)], '∧'); }
+        if (type === '$or' || type === '$logic_or') { return join([operand(A), operand(B)], '∨'); }
+        if (type === '$reduce_or' || type === '$reduce_bool') { const vector = A.length > 2 ? word(A) : undefined; return vector ? `${vector} ≠ 0` : any(A); }
+        if (type === '$reduce_and') { return join(A.map(next), '∧'); }
+        if (type === '$mux') { const select = next(S[0]); return join([join([select, next(B[index] ?? B[0])], '∧'), join([negate(select), next(A[index] ?? A[0])], '∧')], '∨'); }
+        const location = source(driver), line = location ? lineAt(location).replace(/(--|\/\/).*$/, '').trim() : '';
+        const condition = line.match(/^(?:if|elsif)\s+(.+?)\s+then\b/i)?.[1];
+        const operators: Record<string, string> = { $eq: '=', $ne: '≠', $lt: '<', $le: '≤', $gt: '>', $ge: '≥' };
+        if (operators[type]) {
+            const value = binary(B), left = word(A);
+            // A `case` over a generated one-hot vector: the constant selects one of its bits.
+            if (type === '$eq' && !left && value && /^0*10*$/.test(value)) { return next(A[value.length - 1 - value.indexOf('1')]); }
+            const equality = type === '$eq' || type === '$ne';
+            if (equality && value !== undefined && own && equal(A, own)) { return (value === from) === (type === '$eq'); }
+            if (equality && value !== undefined && A.length === 1) { const bit = next(A[0]); return (value === '1') === (type === '$eq') ? bit : negate(bit); }
+            if (left && value !== undefined && literal(normalize(left), value)) { return compared(left, operators[type], value); }
+            // The line as written keeps constant names, but only when it holds this comparison and nothing else.
+            if (left && word(B) !== undefined) { return condition && !/\b(?:and|or)\b/i.test(condition) ? condition : `${left} ${operators[type]} ${word(B)}`; }
+        }
+        return condition ? /\b(?:and|or)\b/i.test(condition) ? `(${condition})` : condition : location ? `condición de la línea ${location.line + 1}` : name;
+    };
     const controls = (cell.connections?.CTRL_IN || []).map(describe);
     fsm.inputNames = controls.map((item: { label: string }) => item.label);
     for (const transition of fsm.transitions) {
@@ -192,9 +275,12 @@ export function enrichFsm(project: HdlProject, fsm: Fsm, module: any, converted?
                 const bits = compare.connections.A.map((part: any) => typeof part === 'string' ? part : statePredicates.get(part) === transition.from ? '1' : '0');
                 if (compare.connections.B.every((part: any) => typeof part === 'string') && (equal(bits, compare.connections.B) ? '1' : '0') === value) { return; }
             }
-            const input = controls[i]; terms.push(value === '1' ? input.label : `¬(${input.label})`); if (input.source) { locations.push(input.source); }
+            const input = controls[i]; if (input.source) { locations.push(input.source); }
+            const term = generated(input.label) ? expression(bit, transition.from) : input.label;
+            const held = value === '1' ? term : negate(term);
+            if (typeof held === 'string') { terms.push(splitTop(held, '∨').length > 1 ? `(${held})` : held); }
         });
-        transition.condition = terms.join(' ∧ ') || 'siempre';
+        transition.condition = [...new Set(terms)].join(' ∧ ') || 'siempre';
         const positive = [...transition.input].reverse().map((value, i) => value === '1' ? controls[i] : undefined).filter(Boolean) as { label: string; source?: SourceLocation }[];
         const registers = [...new Set([registerName, ...aliases.map(normalize), ...(originalState ? originals.filter(([, net]) => equal(net.bits, originalState[1].bits)).map(([name]) => normalize(name)) : [])])].filter(name => IDENT.test(name));
         const targeted = originalSource ? transitionTarget(fsm, transition, positive, linesOf(originalSource.file), originalSource, project.language === 'vhdl', registers) : undefined;
@@ -207,6 +293,12 @@ export function enrichFsm(project: HdlProject, fsm: Fsm, module: any, converted?
 }
 
 const IDENT = /^[A-Za-z_]\w*$/;
+
+function balanced(text: string): boolean {
+    let depth = 0;
+    for (const char of text) { if (char === '(') { depth++; } else if (char === ')' && --depth < 0) { return false; } }
+    return depth === 0;
+}
 
 /** The comparison as written at a compiler position (`count = N`, `count == N`), not as synthesized (`lit = 6`). */
 function writtenComparison(line: string, location: SourceLocation): string | undefined {

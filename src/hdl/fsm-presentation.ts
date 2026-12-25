@@ -248,8 +248,10 @@ function nameFromDeclarations(fsm: Fsm, lines: string[], vhdl: boolean, register
     }
     if (!fsm.states.every(state => declared.has(state)) || new Set(fsm.states.map(state => declared.get(state))).size !== fsm.states.length) { return; }
     const info = fsm.stateInfo!;
-    if (Object.entries(info).some(([state, item]) => item?.label && declared.has(state) && declared.get(state)!.toLowerCase() !== item.label.toLowerCase())) { return; }
-    for (const state of fsm.states) { if (!info[state]?.label) { info[state] = { ...info[state], label: declared.get(state)! }; } }
+    const differs = (state: string) => Boolean(info[state]?.label) && declared.get(state)!.toLowerCase() !== info[state].label.toLowerCase();
+    // A VHDL enumeration fixes its codes: a branch of another `case` must not name the state. Verilog constants do not.
+    if (!vhdl && fsm.states.some(differs)) { return; }
+    for (const state of fsm.states) { if (!info[state]?.label || differs(state)) { info[state] = { label: declared.get(state)! }; } }
 }
 
 /**

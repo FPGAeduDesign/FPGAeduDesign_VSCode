@@ -233,28 +233,28 @@
    "signals": [
     {
      "name": "sw[0]",
-     "pin": "15",
+     "pin": "11",
      "silk": "DIPSW1",
      "io": "LVCMOS18",
      "pull": "DOWN"
     },
     {
      "name": "sw[1]",
-     "pin": "14",
+     "pin": "13",
      "silk": "DIPSW2",
      "io": "LVCMOS18",
      "pull": "DOWN"
     },
     {
      "name": "sw[2]",
-     "pin": "13",
+     "pin": "14",
      "silk": "DIPSW3",
      "io": "LVCMOS18",
      "pull": "DOWN"
     },
     {
      "name": "sw[3]",
-     "pin": "11",
+     "pin": "15",
      "silk": "DIPSW4",
      "io": "LVCMOS18",
      "pull": "DOWN"

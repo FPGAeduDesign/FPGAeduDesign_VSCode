@@ -2,7 +2,7 @@ import { asciiText } from '../utils/ascii-path';
 import { applyWaveformStates } from './waveform-states';
 import * as fs from 'fs';
 import * as path from 'path';
-import { HdlProject } from './model';
+import { primitiveLibraries, HdlProject } from './model';
 import { Cancellation, execute } from './process';
 import { prepareYosysCommand } from './frontend';
 import { quoteYosysArgument as q, quoteTclArgument as tq } from '../utils/yosys-command';
@@ -45,6 +45,45 @@ export function parseKiss(text: string, module: string, cell: string): Fsm {
     return { module, cell, states: [...states], reset, transitions };
 }
 
+/** Initial value of a register, from the init attribute of any of the names of its net. */
+function initialValue(module: any, signal: string): string {
+    const nets = module?.netnames || {}, bits = JSON.stringify(nets[signal]?.bits);
+    return String((Object.values(nets) as any[]).find(net => net.attributes?.init && JSON.stringify(net.bits) === bits)?.attributes.init || '');
+}
+
+/**
+ * A state register that only has an initial value looks to Yosys like a machine without reset: the start state
+ * is dropped when nothing returns to it. Declare that value as a reset that never fires, only for this view.
+ */
+function startAtInitialState(rtlil: string, candidates: string[], before: any, original: any): string {
+    const initials = new Map<string, string>();
+    for (const candidate of candidates) {
+        const [module, signal] = candidate.split('/');
+        const nets = before.modules[module]?.netnames || {}, bits = JSON.stringify(nets[signal]?.bits), initial = initialValue(original.modules[module], signal);
+        if (!/^[01]+$/.test(initial)) { continue; }
+        for (const [name, net] of Object.entries(nets) as [string, any][]) { if (JSON.stringify(net.bits) === bits) { initials.set(module + '/' + name, initial); } }
+    }
+    let module = '';
+    let count = 0;
+    return rtlil.replace(/^module \\(\S+)$|^  cell \$dff (\S+)\n[\s\S]*?^  end$/gm, (block: string, name?: string, cell?: string) => {
+        if (name) { module = name; return block; }
+        const initial = initials.get(module + '/' + (/connect \\Q \\(\S+)\s*$/m.exec(block)?.[1] || ''));
+        // A loose wire, not a constant: with a constant reset Yosys still drops the state.
+        const wire = 'fpgaedu_noreset_' + count++;
+        return !initial ? block : `  wire \\${wire}\n` + block.replace('cell $dff ' + cell + '\n', () => `cell $adff ${cell}\n    parameter \\ARST_POLARITY 1'1\n    parameter \\ARST_VALUE ${initial.length}'${initial}\n    connect \\ARST \\${wire}\n`);
+    });
+}
+
+/** Undo the wire added by startAtInitialState once the machines are extracted. */
+function removeDummyReset(data: any): any {
+    for (const module of Object.values(data.modules) as any[]) {
+        const dummy = new Set<unknown>();
+        for (const name of Object.keys(module.netnames || {})) { if (name.startsWith('fpgaedu_noreset_')) { module.netnames[name].bits.forEach((bit: unknown) => dummy.add(bit)); delete module.netnames[name]; } }
+        for (const cell of Object.values(module.cells || {}) as any[]) { if (cell.type === '$fsm' && cell.connections.ARST?.some((bit: unknown) => dummy.has(bit))) { cell.connections.ARST = ['0']; } }
+    }
+    return data;
+}
+
 export async function analyze(project: HdlProject, tools: Tools, log: (s: string) => void, cancel?: Cancellation, workDirectory?: string): Promise<Analysis> {
     if(!project.includedFilePaths.length || !findProjectTop(declaredUnits(project),project.top)) { throw new Error('Selecciona una entidad/módulo Top de Sources antes de analizar RTL.'); }
     const directory = workDirectory || job(project, 'analysis');
@@ -57,7 +96,7 @@ export async function analyze(project: HdlProject, tools: Tools, log: (s: string
     // Views need original-source markers. The automatic board frontend may use a plugin that omits them.
     const viewProject = project.language === 'vhdl' && project.vhdlFrontend === 'auto' ? { ...project, vhdlFrontend: 'synth' as const } : project;
     const command = await prepareYosysCommand(viewProject, tools.yosys, top => [
-        `hierarchy -check -top ${top}`, 'proc', 'opt -nodffe -nosdff', `write_json ${q(originalPath)}`, 'fsm_detect', 'fsm_extract', 'fsm_opt',
+        ...primitiveLibraries(project.board), `hierarchy -check -top ${top}`, 'proc', 'opt -nodffe -nosdff', `write_json ${q(originalPath)}`, 'fsm_detect', 'fsm_extract', 'fsm_opt',
         `write_rtlil ${q(rtlil)}`, `write_json ${q(intermediate)}`, 'opt_clean', `write_json ${q(diagramPath)}`, 'fsm_map', 'opt_clean', `write_json ${q(netlistPath)}`
     ], { ghdl: tools.ghdl, env: tools.env, log, cancel, onConverted: (file, text) => { converted = { file, text }; } });
     try { await execute(command.command[0], command.command.slice(1), project.basePath, tools.env, log, cancel); }
@@ -73,18 +112,21 @@ export async function analyze(project: HdlProject, tools: Tools, log: (s: string
             const recovered = path.join(directory, 'initialized-fsm.json');
             const recoveredRtlil = path.join(directory, 'initialized-fsm.il');
             const script = path.join(directory, 'initialized-fsm.tcl');
+            const resettable = path.join(directory, 'initialized-input.il');
             fs.writeFileSync(selection, candidates.join('\n') + '\n');
             fs.writeFileSync(script, asciiText([
-                `yosys read_rtlil ${tq(rtlil)}`, 'yosys select -clear',
+                `yosys read_rtlil ${tq(resettable)}`, 'yosys select -clear',
                 `yosys select -read ${tq(selection)}`, 'yosys setattr -set fsm_encoding {"auto"}',
                 'yosys select -clear', 'yosys fsm_extract', 'yosys fsm_opt', 'yosys opt_clean',
                 `yosys write_rtlil ${tq(recoveredRtlil)}`, `yosys write_json ${tq(recovered)}`
             ].join('\n') + '\n', [project.basePath]));
             try {
                 log('Vista FSM: comprobar registros enumerados con inicialización.\n');
+                fs.writeFileSync(resettable, startAtInitialState(fs.readFileSync(rtlil, 'utf8'), candidates, before, original));
                 await execute(tools.yosys, ['-c', script], directory, tools.env, log, cancel);
-                before = JSON.parse(fs.readFileSync(recovered, 'utf8'));
-                diagram = JSON.parse(fs.readFileSync(recovered, 'utf8'));
+                fs.writeFileSync(recoveredRtlil, fs.readFileSync(recoveredRtlil, 'utf8').replace(/connect \\ARST \\fpgaedu_noreset_\d+/g, () => "connect \\ARST 1'0"));
+                before = removeDummyReset(JSON.parse(fs.readFileSync(recovered, 'utf8')));
+                diagram = removeDummyReset(JSON.parse(fs.readFileSync(recovered, 'utf8')));
                 rtlil = recoveredRtlil;
             } catch (error) {
                 if (cancel?.cancelled) { throw error; }
@@ -110,15 +152,38 @@ export async function analyze(project: HdlProject, tools: Tools, log: (s: string
         }
     }
     if (exported.length) {
+        // fsm_export aborts on a machine without reset (STATE_RST = -1): export from a copy that points at state 0.
+        const withoutReset = new Set<string>();
+        const patched = fs.readFileSync(rtlil, 'utf8').replace(/(\n *cell \$fsm (\S+)\n(?: *parameter .*\n)*? *parameter \\STATE_RST )32'1{32}/g, (_, head: string, cell: string) => { withoutReset.add(cell); return head + "32'" + '0'.repeat(32); });
+        if (withoutReset.size) {
+            const copy = path.join(directory, 'export.il');
+            fs.writeFileSync(copy, patched);
+            exportCommands[0] = `yosys read_rtlil ${tq(copy)}`;
+        }
         const script = path.join(directory, 'export.tcl');
         fs.writeFileSync(script, asciiText(exportCommands.join('\n'), [project.basePath]));
-        await execute(tools.yosys, ['-c', script], directory, tools.env, log, cancel);
-        for (const item of exported) { fsms.push(enrichFsm(project, parseKiss(fs.readFileSync(item.file, 'utf8'), item.module, item.cell), before.modules[item.module], converted, original.modules[item.module])); }
+        // Some Yosys versions abort while exporting an FSM: keep the RTL views and skip the state diagrams.
+        try { await execute(tools.yosys, ['-c', script], directory, tools.env, log, cancel); }
+        catch (error) {
+            if (cancel?.cancelled) { throw error; }
+            log(`Vista FSM: no se pudo exportar. ${String(error).slice(0, 300)}\n`);
+            exported.length = 0;
+        }
+        for (const item of exported) {
+            const machine = parseKiss(fs.readFileSync(item.file, 'utf8'), item.module, item.cell);
+            if (withoutReset.has(item.cell)) {
+                // Without reset the machine starts at the initial value of its register, when the source declares one.
+                const signal = String(before.modules[item.module].cells[item.cell].parameters?.NAME || '').replace(/^\\/, '');
+                const initial = initialValue(original.modules[item.module], signal);
+                machine.reset = machine.states.includes(initial) ? initial : undefined;
+            }
+            fsms.push(enrichFsm(project, machine, before.modules[item.module], converted, original.modules[item.module]));
+        }
         for (const fsm of fsms) { log(`FSM ${fsm.module}: ${Object.values(fsm.stateInfo || {}).filter(state => state.source).length}/${fsm.states.length} estados y ${fsm.transitions.filter(transition => transition.sources?.length).length}/${fsm.transitions.length} transiciones con referencia de origen.\n`); }
         for (const fsm of fsms) { fsm.layout = await layoutFsm(fsm); }
     }
     const units = declaredUnits(project);
-    const modules = (Object.entries(netlist.modules) as [string, any][]).filter(([, m]) => !m.attributes?.blackbox).map(([name, module]) => ({
+    const modules = (Object.entries(netlist.modules) as [string, any][]).filter(([, m]) => !m.attributes?.blackbox && !m.attributes?.whitebox).map(([name, module]) => ({
         name, label: findDeclaredUnit(units, name, module.attributes)?.name || name, ports: (Object.entries(module.ports || {}) as [string, any][]).map(([port, data]) => ({ name: port, direction: data.direction, width: data.bits.length })), cells: Object.keys(module.cells || {}).length, gateView: false
     }));
     const top = (Object.entries(netlist.modules) as [string, any][]).find(([, m]) => /1$/.test(String(m.attributes?.top)))?.[0] || project.top || modules[0].name;
@@ -162,6 +227,10 @@ export async function schematic(analysis: Analysis, module: string, view: RtlVie
     } });
     addBusMarks(tree, projection.ports || {}, onml.traverse);
     annotateRtlNets(tree, projection, onml.traverse);
+    // onml writes attribute values as they are: a "<" (signal flow to a comparator) would make the exported SVG invalid.
+    onml.traverse(tree, { enter(node: any) {
+        for (const [key, value] of Object.entries(node.attr || {})) { if (typeof value === 'string' && value.includes('<')) { node.attr[key] = value.replace(/</g, '&lt;'); } }
+    } });
     const result: string = onml.stringify(tree);
     fs.writeFileSync(path.join(analysis.directory, 'schematic.svg'), result);
     return result;

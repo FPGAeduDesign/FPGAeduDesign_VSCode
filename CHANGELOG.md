@@ -1,3 +1,13 @@
+# v0.18.2 · Interruptores de la Edge-9k · 2026-12-24
+
+- La vista FSM vuelve a funcionar con máquinas sin reset (solo valor inicial): ya no falla Yosys al exportarlas y conserva el estado de arranque.
+- Los estados de una enumeración VHDL toman siempre el nombre que les da su declaración.
+- RTL: los diseños con primitivas de Gowin (PLL, serializadores, salidas diferenciales) ya generan sus diagramas.
+- RTL: el SVG exportado ya no queda inválido cuando una señal llega a un comparador.
+- FSM: si Yosys falla al exportar una máquina de estados, las vistas RTL se siguen mostrando.
+
+- Explorer Edge-9k V1.0: los interruptores DIP 1 a 4 corresponden a los pines 11, 13, 14 y 15, como en el manual y en el componente (estaban en orden inverso).
+
 # v0.18.1 · Explorer Edge-9k en la placa · 2026-12-24
 
 - Explorer Edge-9k V1.0: se compila para **GW1NR-9** (sin «C»); con la 0.18.0 la placa rechazaba el bitstream.

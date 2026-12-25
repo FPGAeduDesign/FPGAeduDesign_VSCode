@@ -98,6 +98,12 @@ export function loadProject(projectPath: string): HdlProject {
     };
 }
 
+/** Yosys passes that declare the vendor primitives (PLL, serializers, differential outputs) as black boxes. */
+export function primitiveLibraries(boardId: string | undefined): string[] {
+    if (boards.find(board => board.id === boardId)?.family !== 'gowin') { return []; }
+    return ['read_verilog -lib +/gowin/cells_sim.v', 'read_verilog -lib +/gowin/cells_xtra.v'];
+}
+
 export function constraints(board: Board): { name: string; contents: string } {
     const notice = board.externalClock ? '# UPduino: requiere un reloj EXTERNO en el pin 34; no se instancia el oscilador interno.\n' : '';
     if (board.family === 'gowin') {

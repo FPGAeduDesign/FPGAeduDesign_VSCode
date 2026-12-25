@@ -31,7 +31,7 @@ test('every board has its photos, valid zones and one voltage per pin', () => {
 });
 
 test('Explorer Edge-9k V1.0 follows the schematic', () => {
-    assert.deepEqual([0, 1, 2, 3].map(i => pin(`sw[${i}]`)), ['15', '14', '13', '11']);
+    assert.deepEqual([0, 1, 2, 3].map(i => pin(`sw[${i}]`)), ['11', '13', '14', '15']);
     assert.deepEqual([pin('adc_scl'), pin('adc_sda'), pin('flash_cs'), pin('flash_mosi'), pin('flash_miso'), pin('flash_clk')], ['57', '56', '60', '61', '62', '59']);
     // The chip on V1.0 answers IDCODE 0x0100581B: GW1NR-9 without C. A 9C bitstream is refused by the board.
     assert.equal(edge.chipdb, 'GW1N-9');
@@ -56,7 +56,7 @@ test('ports are matched by name, and a pin is never given twice', () => {
     const boards = panel();
     const where = ports => Object.fromEntries(boards.match(edge, ports).map(item => [item.port, item.signal && item.signal.pin]));
     assert.deepEqual(where(['clk', 'led[7]', 'seg[0]', 'an[3]', 'btn1', 'btn2', 'uart_tx', 'sw1', 'unknown']),
-        { clk: '52', 'led[7]': '55', 'seg[0]': '84', 'an[3]': '4', btn1: '49', btn2: '48', uart_tx: '51', sw1: '15', unknown: undefined });
+        { clk: '52', 'led[7]': '55', 'seg[0]': '84', 'an[3]': '4', btn1: '49', btn2: '48', uart_tx: '51', sw1: '11', unknown: undefined });
     assert.deepEqual(where(['led0', 'led1', 'btn']), { led0: '47', led1: '53', btn: '49' });
     const proposed = boards.propose(edge, ['led[2]', 'btn[0]', 'clk'], [{ name: 'clk', location: '52' }]);
     assert.deepEqual(proposed.map(item => item.problem), [undefined, 'taken', 'assigned']);

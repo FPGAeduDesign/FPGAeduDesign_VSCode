@@ -2,7 +2,7 @@ import { applyWaveformStates } from './waveform-states';
 import * as fs from 'fs';
 import * as path from 'path';
 import { randomBytes } from 'crypto';
-import { HdlProject, validateIdentifier } from './model';
+import { primitiveLibraries, HdlProject, validateIdentifier } from './model';
 import type { Tools } from './engine';
 import { simulate } from './engine';
 import { prepareYosysCommand } from './frontend';
@@ -52,7 +52,7 @@ export async function prepareInteractive(project: HdlProject, target: string, to
     const parent = path.join(project.basePath, '.fpgaedu_hdl'); fs.mkdirSync(parent, { recursive: true });
     const directory = fs.mkdtempSync(path.join(parent, 'interactive-'));
     const file = path.join(directory, 'ports.json');
-    const command = await prepareYosysCommand({ ...project, top: target }, tools.yosys, top => [`hierarchy -check -top ${top}`, 'proc', `write_json ${quote(file)}`], { ghdl: tools.ghdl, env: tools.env, log, cancel });
+    const command = await prepareYosysCommand({ ...project, top: target }, tools.yosys, top => [...primitiveLibraries(project.board), `hierarchy -check -top ${top}`, 'proc', `write_json ${quote(file)}`], { ghdl: tools.ghdl, env: tools.env, log, cancel });
     try { await execute(command.command[0], command.command.slice(1), project.basePath, tools.env, log, cancel); }
     finally { command.dispose(); }
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));

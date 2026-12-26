@@ -53,11 +53,10 @@ if (-not (Test-Path $nextpnr)) {
     if (-not (Test-Path $nextpnr) -and (Test-Path 'C:\oss-cad-suite\bin\nextpnr-himbaechel.exe')) { $nextpnr = 'C:\oss-cad-suite\bin\nextpnr-himbaechel.exe' }
     if (-not (Test-Path $nextpnr)) {
         Say 'nextpnr de MSYS2 no soporta Gowin: descargando OSS CAD Suite para Windows (≈ 600 MB)'
-        # curl.exe y tar.exe vienen con Windows 10/11. La redirección de releases/latest evita el límite de la API de GitHub.
+        # curl.exe y tar.exe vienen con Windows 10/11.
         $curl = Join-Path $env:SystemRoot 'System32\curl.exe'; $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
-        $latest = & $curl -fsSLI -o NUL -w '%{url_effective}' 'https://github.com/YosysHQ/oss-cad-suite-build/releases/latest'
-        $tag = ($latest -split '/tag/')[-1]
-        if (-not $tag -or $tag -eq $latest) { throw 'No se pudo consultar la última versión de OSS CAD Suite. Revisa tu conexión.' }
+        # Versión fija, probada hasta el bitstream: las del 2026-12-26 traen un nextpnr que se cierra al enrutar Gowin.
+        $tag = if ($env:OSS_CAD_VERSION) { $env:OSS_CAD_VERSION } else { '2026-12-24' }
         $name = "oss-cad-suite-windows-x64-$($tag -replace '-', '').tgz"
         $archive = Join-Path $env:TEMP $name
         & $curl -fL --progress-bar -o $archive "https://github.com/YosysHQ/oss-cad-suite-build/releases/download/$tag/$name"

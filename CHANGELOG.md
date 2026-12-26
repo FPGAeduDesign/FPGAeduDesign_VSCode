@@ -1,3 +1,9 @@
+# v0.18.4 · Herramientas probadas · 2026-12-26
+
+- El instalador descarga OSS CAD Suite **2026-12-24** en lugar de la última: el `nextpnr` de la del 26 se cierra al generar el bitstream para Gowin.
+- Bitstream: ya no falla con `Use either --chipdb or --vopt family, not both` al usar las herramientas de OSS CAD Suite.
+- VHDL: en modo automático se comprueba que el complemento GHDL funcione; si se cae, se usa `ghdl --synth`.
+
 # v0.18.3 · Compatibilidad con Yosys nuevo · 2026-12-26
 
 - RTL y FSM: vuelven a funcionar en placas Gowin con Yosys recientes (como el de MSYS2 en Windows), que reparten las primitivas en un archivo por familia.

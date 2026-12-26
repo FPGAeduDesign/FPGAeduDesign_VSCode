@@ -24,8 +24,7 @@ export async function prepareYosysCommand(
         for (const plugin of ['', project.ghdlPlugin ?? 'ghdl']) {
             if (options.cancel?.cancelled) { throw new Error('Operacion cancelada.'); }
             try {
-                const result = await execute(yosys, [...(plugin ? ['-m', /[/\\]/.test(plugin) ? path.resolve(project.basePath, plugin) : plugin] : []), '-Q', '-T', '-p', 'help ghdl'], project.basePath, options.env, () => {}, options.cancel, true);
-                if (!/No such command|not found/i.test(result.stdout + result.stderr)) {
+                if (await convertsVhdl(yosys, plugin && (/[/\\]/.test(plugin) ? path.resolve(project.basePath, plugin) : plugin), options)) {
                     options.log?.(`Frontend VHDL: ${plugin ? 'plugin ' + plugin : 'integrado en Yosys'}\n`);
                     return createYosysCommand({ ...project, ghdlPlugin: plugin }, yosys, commands);
                 }
@@ -45,4 +44,14 @@ export async function prepareYosysCommand(
         const invocation = createYosysCommand({ ...project, language: 'verilog', top, includedFilePaths: [converted] }, yosys, commands);
         return { command: invocation.command, dispose() { invocation.dispose(); fs.rmSync(directory, { recursive: true, force: true }); } };
     } catch (error) { fs.rmSync(directory, { recursive: true, force: true }); throw error; }
+}
+
+/** A plugin can load and still crash on any design (OSS CAD Suite 2026-12): convert a tiny one to be sure. */
+async function convertsVhdl(yosys: string, plugin: string, options: FrontendOptions): Promise<boolean> {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'fpgaedu-probe-'));
+    try {
+        fs.writeFileSync(path.join(directory, 'probe.vhd'), 'library ieee; use ieee.std_logic_1164.all;\nentity probe is port (a : in std_logic; y : out std_logic); end entity;\narchitecture a of probe is begin y <= not a; end architecture;\n');
+        const result = await execute(yosys, [...(plugin ? ['-m', plugin] : []), '-Q', '-T', '-p', 'ghdl --std=08 probe.vhd -e probe'], directory, options.env, () => {}, options.cancel, true);
+        return !/No such command|not found/i.test(result.stdout + result.stderr);
+    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
 }

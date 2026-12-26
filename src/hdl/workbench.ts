@@ -1014,10 +1014,10 @@ export class HdlWorkbench implements vscode.Disposable {
             detail = 'Se instalará MSYS2 (si falta) con sus paquetes de Yosys, GHDL, Icarus, Apicula y openFPGALoader, y nextpnr para Gowin desde OSS CAD Suite (≈ 600 MB). Windows puede pedir confirmación.';
         } else if (process.platform === 'linux') {
             execution = new vscode.ProcessExecution('bash', [path.join(scripts, 'install-tools.sh')], { cwd: scripts });
-            detail = 'Se instalará OSS CAD Suite en ~/oss-cad-suite (≈ 500 MB, con todas las herramientas) y una regla USB para programar la placa sin sudo: la terminal pedirá tu contraseña.';
+            detail = 'Se instalará OSS CAD Suite (versión probada) en ~/oss-cad-suite (≈ 500 MB, con todas las herramientas) y una regla USB para programar la placa sin sudo: la terminal pedirá tu contraseña.';
         } else {
             void ui.showWarningMessage('La instalación automática está disponible en Windows y Linux. En macOS instala OSS CAD Suite y configura su carpeta bin en Herramientas.', 'Abrir OSS CAD Suite')
-                .then(pick => { if (pick) { void vscode.env.openExternal(vscode.Uri.parse('https://github.com/YosysHQ/oss-cad-suite-build/releases/latest')); } });
+                .then(pick => { if (pick) { void vscode.env.openExternal(vscode.Uri.parse('https://github.com/YosysHQ/oss-cad-suite-build/releases/tag/2026-12-24')); } });
             return;
         }
         const ok = await ui.showWarningMessage(`Faltan: ${names}.`, { modal: true, detail }, 'Instalar');

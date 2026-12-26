@@ -56,6 +56,7 @@ function createNextPnRStage(edition: NextPnREditions) {
                     const isHimBaechel = ((res.stdout?.toString() || '') + (res.stderr?.toString() || '')).includes('vopt');
                     const {device, family, freq} = gowinDeviceInfo(this.projectFile.board);
                     const chibDbPath = path.join(ToolchainStage.ossCadSuiteBinPath, '..', 'share', 'nextpnr', 'himbaechel', 'gowin', 'chipdb-' + family + '.bin');
+                    const useChipDb = isHimBaechel && !(ToolchainStage.overrides['nextpnr']) && Boolean(ToolchainStage.ossCadSuiteBinPath) && fs.existsSync(chibDbPath);
                     return [
                         nextPnrPath,
                         '--json',
@@ -66,7 +67,8 @@ function createNextPnRStage(edition: NextPnREditions) {
                         freq,
                         '--device',
                         device,
-                        ...(isHimBaechel ?
+                        // nextpnr rejects a chip database together with the family it already names.
+                        ...(useChipDb ? [] : isHimBaechel ?
                             ['--vopt', 'family=' + family] :
                             ['--family', family]
                         ),
@@ -74,10 +76,7 @@ function createNextPnRStage(edition: NextPnREditions) {
                             ['--vopt', 'cst=' + this.constraintsForRouting] :
                             ['--cst', this.constraintsForRouting]
                         ),
-                        ...(isHimBaechel && !(ToolchainStage.overrides['nextpnr']) && Boolean(ToolchainStage.ossCadSuiteBinPath) && fs.existsSync(chibDbPath) ?
-                            ['--chipdb', chibDbPath] :
-                            []
-                        ),
+                        ...(useChipDb ? ['--chipdb', chibDbPath] : []),
                         ...(isHimBaechel ? dualPurposeOptions(this.projectFile.board, fs.readFileSync(path.resolve(this.projectFile.basePath, this.projectFile.constraintsFile), 'utf8'))
                             .filter(item => item.nextpnr).flatMap(item => ['--vopt', item.option]) : []),
                         ...this.projectFile.nextPnrGowinOptions

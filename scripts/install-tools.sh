@@ -67,15 +67,13 @@ base_tools() {
 install_oss() {
     local arch dest="$HOME/oss-cad-suite" url
     case "$(uname -m)" in x86_64) arch=x64 ;; aarch64|arm64) arch=arm64 ;; *) warn "Arquitectura $(uname -m) no soportada por OSS CAD Suite."; exit 1 ;; esac
-    say "Buscando la última versión de OSS CAD Suite (linux-$arch)"
-    # La redirección de releases/latest da la fecha de la versión sin pasar por la API (que limita a 60 consultas/hora).
-    local tag
-    tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/YosysHQ/oss-cad-suite-build/releases/latest | sed 's#.*/tag/##')
-    [ -n "$tag" ] || { warn "No se pudo consultar la última versión. Revisa tu conexión."; exit 1; }
+    # Versión fija, probada hasta el bitstream: las del 2026-12-26 traen un nextpnr que se cierra al enrutar Gowin.
+    local tag="${OSS_CAD_VERSION:-2026-12-24}"
+    say "OSS CAD Suite $tag (linux-$arch)"
     url="https://github.com/YosysHQ/oss-cad-suite-build/releases/download/$tag/oss-cad-suite-linux-$arch-${tag//-/}.tgz"
     echo "$url"
     if [ -d "$dest" ]; then
-        ask "Ya existe $dest. ¿Reemplazarlo por la versión nueva?" || { echo "Se mantiene la instalación actual."; return 0; }
+        ask "Ya existe $dest. ¿Reemplazarlo por la versión $tag?" || { echo "Se mantiene la instalación actual."; return 0; }
         rm -rf "$dest.old"; mv "$dest" "$dest.old"
     fi
     local tmp; tmp=$(mktemp -d)

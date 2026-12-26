@@ -98,10 +98,24 @@ export function loadProject(projectPath: string): HdlProject {
     };
 }
 
-/** Yosys passes that declare the vendor primitives (PLL, serializers, differential outputs) as black boxes. */
-export function primitiveLibraries(boardId: string | undefined): string[] {
+/** Yosys passes that declare the vendor primitives (PLL, serializers, differential outputs) as black boxes.
+ *  Whitebox cells are blackboxed too: newer Yosys keeps their processes, which `write_json` rejects. */
+export function primitiveLibraries(boardId: string | undefined, yosys = 'yosys', env: NodeJS.ProcessEnv = process.env): string[] {
     if (boards.find(board => board.id === boardId)?.family !== 'gowin') { return []; }
-    return ['read_verilog -lib +/gowin/cells_sim.v', 'read_verilog -lib +/gowin/cells_xtra.v'];
+    return ['read_verilog -lib +/gowin/cells_sim.v', `read_verilog -lib +/gowin/${gowinExtraCells(boardId, yosys, env)}`, 'blackbox =A:whitebox'];
+}
+
+/** Newer Yosys releases split `cells_xtra.v` by Gowin family; ask the installed one which it ships. */
+function gowinExtraCells(boardId: string | undefined, yosys: string, env: NodeJS.ProcessEnv): string {
+    const names = process.platform === 'win32' && !path.extname(yosys) ? [`${yosys}.exe`, yosys] : [yosys];
+    const folders = path.basename(yosys) === yosys ? (env.PATH || env.Path || '').split(path.delimiter).filter(Boolean) : [''];
+    const binary = folders.flatMap(folder => names.map(name => path.join(folder, name))).find(file => fs.existsSync(file));
+    if (!binary) { return 'cells_xtra.v'; }
+    const share = path.join(path.dirname(fs.realpathSync(binary)), '..', 'share', 'yosys', 'gowin');
+    const device = boardDefinitions.find(board => board.id === boardId)?.device ?? '';
+    const family = /^GW5/.test(device) ? 'gw5a' : /^GW2/.test(device) || boardId === 'tangnano20k' ? 'gw2a' : 'gw1n';
+    const split = `cells_xtra_${family}.v`;
+    return !fs.existsSync(path.join(share, 'cells_xtra.v')) && fs.existsSync(path.join(share, split)) ? split : 'cells_xtra.v';
 }
 
 export function constraints(board: Board): { name: string; contents: string } {

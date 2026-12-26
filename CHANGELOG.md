@@ -1,3 +1,9 @@
+# v0.18.3 · Compatibilidad con Yosys nuevo · 2026-12-26
+
+- RTL y FSM: vuelven a funcionar en placas Gowin con Yosys recientes (como el de MSYS2 en Windows), que reparten las primitivas en un archivo por familia.
+- RTL: con Yosys 0.72 ya no falla la exportación por los procesos internos de la celda ALU.
+- RTL: al pulsar un registro con valor inicial (Verilog y SystemVerilog) se abre su asignación, no su declaración.
+
 # v0.18.2 · Diagramas de estados e interruptores de la Edge-9k · 2026-12-25
 
 - La vista FSM vuelve a funcionar con máquinas sin reset (solo valor inicial): ya no falla Yosys al exportarlas y conserva el estado de arranque.

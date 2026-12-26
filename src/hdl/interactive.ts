@@ -52,7 +52,7 @@ export async function prepareInteractive(project: HdlProject, target: string, to
     const parent = path.join(project.basePath, '.fpgaedu_hdl'); fs.mkdirSync(parent, { recursive: true });
     const directory = fs.mkdtempSync(path.join(parent, 'interactive-'));
     const file = path.join(directory, 'ports.json');
-    const command = await prepareYosysCommand({ ...project, top: target }, tools.yosys, top => [...primitiveLibraries(project.board), `hierarchy -check -top ${top}`, 'proc', `write_json ${quote(file)}`], { ghdl: tools.ghdl, env: tools.env, log, cancel });
+    const command = await prepareYosysCommand({ ...project, top: target }, tools.yosys, top => [...primitiveLibraries(project.board, tools.yosys, tools.env), `hierarchy -check -top ${top}`, 'proc', `write_json ${quote(file)}`], { ghdl: tools.ghdl, env: tools.env, log, cancel });
     try { await execute(command.command[0], command.command.slice(1), project.basePath, tools.env, log, cancel); }
     finally { command.dispose(); }
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));

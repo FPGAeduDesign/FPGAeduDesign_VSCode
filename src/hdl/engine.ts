@@ -96,7 +96,7 @@ export async function analyze(project: HdlProject, tools: Tools, log: (s: string
     // Views need original-source markers. The automatic board frontend may use a plugin that omits them.
     const viewProject = project.language === 'vhdl' && project.vhdlFrontend === 'auto' ? { ...project, vhdlFrontend: 'synth' as const } : project;
     const command = await prepareYosysCommand(viewProject, tools.yosys, top => [
-        ...primitiveLibraries(project.board), `hierarchy -check -top ${top}`, 'proc', 'opt -nodffe -nosdff', `write_json ${q(originalPath)}`, 'fsm_detect', 'fsm_extract', 'fsm_opt',
+        ...primitiveLibraries(project.board, tools.yosys, tools.env), `hierarchy -check -top ${top}`, 'proc', 'opt -nodffe -nosdff', `write_json ${q(originalPath)}`, 'fsm_detect', 'fsm_extract', 'fsm_opt',
         `write_rtlil ${q(rtlil)}`, `write_json ${q(intermediate)}`, 'opt_clean', `write_json ${q(diagramPath)}`, 'fsm_map', 'opt_clean', `write_json ${q(netlistPath)}`
     ], { ghdl: tools.ghdl, env: tools.env, log, cancel, onConverted: (file, text) => { converted = { file, text }; } });
     try { await execute(command.command[0], command.command.slice(1), project.basePath, tools.env, log, cancel); }

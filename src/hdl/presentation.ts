@@ -112,8 +112,10 @@ function referenceFor(project: HdlProject, analysis: Analysis, module: string, n
     const direct = lookup(cell?.attributes?.src);
     if (direct.length && REGISTER_TYPES.test(cell?.type || '')) {
         // A register's src is its clocked process ("if rising_edge(clk)"): show where its signal is assigned instead.
-        const signal = drivenSignal(selected || mapped, cell), assignment = signal ? assignmentIn(direct[0], signal, project.language === 'vhdl') : undefined;
-        if (assignment) { return { location: assignment, kind: 'exact', alternatives: [assignment, direct[0]] }; }
+        // Newer Yosys also lists the initialised declaration: the process is the longest of the origins.
+        const block = direct.reduce((longest, item) => item.endLine - item.line > longest.endLine - longest.line ? item : longest);
+        const signal = drivenSignal(selected || mapped, cell), assignment = signal ? assignmentIn(block, signal, project.language === 'vhdl') : undefined;
+        if (assignment) { return { location: assignment, kind: 'exact', alternatives: [assignment, block] }; }
     }
     if (direct.length) { return { location: direct[0], kind: 'exact', alternatives: direct.length > 1 ? direct : undefined }; }
     if (cell && analysis.modules.some(item => item.name === cell.type) && unit) {

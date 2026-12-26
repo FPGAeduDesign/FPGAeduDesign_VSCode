@@ -1,4 +1,4 @@
-# v0.18.2 · Interruptores de la Edge-9k · 2026-12-24
+# v0.18.2 · Diagramas de estados e interruptores de la Edge-9k · 2026-12-25
 
 - La vista FSM vuelve a funcionar con máquinas sin reset (solo valor inicial): ya no falla Yosys al exportarlas y conserva el estado de arranque.
 - Los estados de una enumeración VHDL toman siempre el nombre que les da su declaración.

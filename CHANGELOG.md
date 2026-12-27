@@ -1,3 +1,7 @@
+# v0.18.5 · Bitstream con cualquier OSS CAD Suite · 2026-12-26
+
+- Bitstream: corrige la 0.18.4, que fallaba con las versiones antiguas de OSS CAD Suite (`you need to specify --vopt family`). Ya no se pasa `--chipdb`; nextpnr encuentra su base de datos a partir de la familia.
+
 # v0.18.4 · Herramientas probadas · 2026-12-26
 
 - El instalador descarga OSS CAD Suite **2026-12-24** en lugar de la última: el `nextpnr` de la del 26 se cierra al generar el bitstream para Gowin.

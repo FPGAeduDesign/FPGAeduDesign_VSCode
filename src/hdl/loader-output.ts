@@ -37,12 +37,12 @@ export function summarizeLoaderOutput(text: string): string[] {
     const model = lines.find(line => /^model\s/i.test(line))?.replace(/^model\s+/i, '');
     const manufacturer = lines.find(line => /^manufacturer\s/i.test(line))?.replace(/^manufacturer\s+/i, '');
     const idcode = lines.find(line => /^idcode\s+0x/i.test(line))?.replace(/^idcode\s+/i, '');
-    if (model || idcode) { add('FPGA encontrada: ' + [manufacturer, model].filter(Boolean).join(' ') + (idcode ? ' (idcode ' + idcode + ')' : '')); }
-    if (lines.some(line => /^Erase SRAM/i.test(line))) { add('SRAM borrada'); }
-    if (lines.some(line => /Load SRAM.*100/i.test(line))) { add('SRAM escrita: 100 %'); }
-    if (lines.some(line => /(?:write|Writing|Flash).*100(?:\.0+)?%/i.test(line) && !/SRAM/i.test(line))) { add('Flash escrita: 100 %'); }
+    if (model || idcode) { add('FPGA found: ' + [manufacturer, model].filter(Boolean).join(' ') + (idcode ? ' (idcode ' + idcode + ')' : '')); }
+    if (lines.some(line => /^Erase SRAM/i.test(line))) { add('SRAM erased'); }
+    if (lines.some(line => /Load SRAM.*100/i.test(line))) { add('SRAM written: 100 %'); }
+    if (lines.some(line => /(?:write|Writing|Flash).*100(?:\.0+)?%/i.test(line) && !/SRAM/i.test(line))) { add('Flash written: 100 %'); }
     const crc = lines.find(line => /CRC check/i.test(line));
-    if (crc) { add(/success/i.test(crc) ? 'CRC correcto' : 'CRC: ' + crc.replace(/^.*CRC check:?\s*/i, '')); }
+    if (crc) { add(/success/i.test(crc) ? 'CRC OK' : 'CRC: ' + crc.replace(/^.*CRC check:?\s*/i, '')); }
     for (const line of lines) { if (/\b(?:error|fail(?:ed)?|unable)\b/i.test(line)) { add(line); } }
     return summary;
 }

@@ -1,34 +1,37 @@
 {
-    "scopeName": "source.fpga-toolchain-output",
-    "patterns": [
-        { "include": "#top-level" },
-        { "include": "#comment" },
-        { "include": "#paren-expression" },
-        { "include": "#error-expression" },
-        { "include": "#error-line" }
-    ],
-    "repository": {
-      "top-level": {
-        "match": "^[A-Z].*$",
-        "name": "variable.parameter"
-      },
-      "comment": {
-        "match": "^[ ]+[|/\\\\].*$",
-        "name": "keyword.letter"
-      },
-      "paren-expression": {
-        "begin": "(Device Utilisation|Summary)",
-        "end": "^(?=[^ ])",
-        "name": "constant.numeric"
-      },
-      "error-expression": {
-        "begin": "There was an error",
-        "end": "^(?=[^ ])",
-        "name": "invalid.illegal"
-      },
-      "error-line": {
-        "match": "^[ ]+Error:.*$",
-        "name": "invalid.illegal"
-      }
+  "scopeName": "source.fpga-toolchain-output",
+  "patterns": [
+    {
+      "match": "^\\s*(Error|ERROR):.*$|^.*(termino con|failed \\(|There was an error).*$|^\\s*✗.*$|^--- Full output of the failed stage ---$",
+      "name": "invalid.illegal"
+    },
+    {
+      "match": "^\\s*(Warning:|⚠).*$",
+      "name": "markup.changed constant.numeric"
+    },
+    {
+      "match": "^\\s*Note:.*$",
+      "name": "comment.line"
+    },
+    {
+      "match": "^(Programmed to|Detection finished|Bitstream:|Finished|\\s*Done in|✓|\\s*CRC OK|\\s*SRAM|\\s*Flash written|\\s*FPGA found).*$|^.*(PASS|\\(PASS at [^)]*\\)).*$",
+      "name": "markup.inserted string"
+    },
+    {
+      "match": "^.*\\(FAIL at [^)]*\\).*$",
+      "name": "invalid.illegal"
+    },
+    {
+      "match": "^(Starting|RTL analysis|Simulation|Interactive simulation|Analyze on save|Detecting|Programming).*$",
+      "name": "markup.heading entity.name.function"
+    },
+    {
+      "match": "^\\s*(Summary|Device utilisation:)\\s*$",
+      "name": "keyword.control"
+    },
+    {
+      "match": "\\b\\d+(\\.\\d+)?\\s*(%|MHz\\b|s\\b)|\\b\\d+\\s*/\\s*\\d+\\b",
+      "name": "constant.numeric"
     }
-  }
+  ]
+}

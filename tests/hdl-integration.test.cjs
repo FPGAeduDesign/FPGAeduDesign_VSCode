@@ -102,6 +102,29 @@ test('real HDL flow: elaborate, extract FSM, render hierarchy, simulate and gene
             fs.writeFileSync(project.includedFilePaths[0], 'invalid vhdl');
             await assert.rejects(analyze(project, tools, log), /termino con/);
         });
+        await t.test('a VHDL state machine without reset still gets its state diagram', async () => {
+            const project = loadProject(createProject(root, 'noreset', 'vhdl', 'tangnano9k'));
+            fs.writeFileSync(project.includedFilePaths[1], `library ieee; use ieee.std_logic_1164.all;
+entity demo_top is port (clk : in std_logic; led : out std_logic); end entity;
+architecture rtl of demo_top is
+    type estado_t is (ROJO, VERDE, AMBAR);
+    signal estado : estado_t := ROJO;
+begin
+    process (clk) begin
+        if rising_edge(clk) then
+            case estado is
+                when ROJO => estado <= VERDE;
+                when VERDE => estado <= AMBAR;
+                when AMBAR => estado <= ROJO;
+            end case;
+        end if;
+    end process;
+    led <= '1' when estado = VERDE else '0';
+end architecture;
+`);
+            const result = await analyze(project, tools, log);
+            assert.equal(result.fsms.length, 1); assert.equal(result.fsms[0].states.length, 3);
+        });
         await t.test('a combinational design honestly reports no FSM', async () => {
             const project = loadProject(createProject(root, 'combinational', 'verilog', 'tangnano9k'));
             fs.writeFileSync(project.includedFilePaths[1], 'module demo_top(input clk, output led); assign led=clk; endmodule');

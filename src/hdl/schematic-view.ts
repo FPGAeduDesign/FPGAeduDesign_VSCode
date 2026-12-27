@@ -90,7 +90,7 @@ export function interfacePreview(project: HdlProject, analysis?: Analysis, modul
             const range = declaredPortRange(port.type, project.language);
             return { ...port, width: range ? Math.abs(range.left - range.right) + 1 : undefined };
         });
-    const inputs = ports.filter(port => port.direction === 'input' || port.direction === 'inout'), outputs = ports.filter(port => !inputs.includes(port));
+    const inputs = ports.filter(port => port.direction === 'input'), outputs = ports.filter(port => !inputs.includes(port));
     const title = unit?.name || module, titleWidth = title.length * 8 + 40, names = Math.max(7, ...ports.map(port => port.name.length)), boxWidth = Math.max(220, titleWidth, names * 14 + 70), boxHeight = Math.max(130, Math.max(inputs.length, outputs.length) * 34 + 58), left = Math.max(88, ...ports.map(port => Math.min(240, (port.type?.length || 0) * 6 + 24))), top = 64, width = boxWidth + 2 * left, height = boxHeight + top + 34;
     const escape = (value: unknown) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const label = (port: typeof ports[number]) => port.width ? port.width + ' bits' : port.type && !/^std_(?:u)?logic$|^bit$/i.test(port.type) ? port.type : '';

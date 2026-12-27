@@ -59,6 +59,7 @@
   "fpgaedu.65": "FPGAeduDesign language / Idioma de FPGAeduDesign.",
   "fpgaedu.66": "FPGAeduDesign · Interface",
   "fpgaedu.67": "Also show the RTL/FSM/Waves/Pins tabs inside the viewer. The native buttons in the top bar remain available.",
+  "fpgaedu.outputVerbose": "Show the full output of the tools in Output · FPGAeduDesign. By default a summary is shown; if something fails, the full output is always shown.",
   "fpgaedu.68": "Show all openFPGALoader output (-v) in Output · FPGAeduDesign when programming. By default a summary is shown; on failure the full output is always shown.",
   "fpgaedu.69": "«Waves» tab in the bottom panel, next to Output, Terminal and Debug Console.",
   "fpgaedu.70": "Editor tab in a lower group (format before v0.16.0).",

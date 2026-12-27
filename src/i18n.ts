@@ -30,6 +30,13 @@ export function tr<T>(text: T): T {
     return typeof text === 'string' && language() === 'en' ? load().translate(text) as unknown as T : text;
 }
 
+/** The Output channel is always in English, whatever the interface language. Text after the first line is tool output. */
+export function toEnglish(text: string): string {
+    const end = text.indexOf('\n'), line = end < 0 ? text : text.slice(0, end);
+    const prefix = /^(?:\w*Error: )?/.exec(line)![0];
+    return prefix + load().translate(line.slice(prefix.length)) + (end < 0 ? '' : text.slice(end));
+}
+
 /** Scripts that translate a webview page; empty in Spanish. */
 export function webviewTranslation(nonce: string | undefined, scriptUri: string): string {
     if (language() !== 'en') { return ''; }

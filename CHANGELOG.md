@@ -1,3 +1,14 @@
+# v0.18.6 · Output más claro y puertos inout · 2026-12-27
+
+- Output: el aviso `ABC: ... return code 134` de algunos Yosys (Arch Linux) ya no sale en el resumen cuando el resultado ya estaba guardado; la síntesis no cambia.
+- FSM y resumen: funcionan con Yosys 0.72 (el de OSS CAD Suite 2026-12-24), que cambió el formato de sus archivos y estadísticas; antes no salía ningún diagrama de estados.
+- RTL: los diagramas con buses muy anchos ya no fallan con `Maximum call stack size exceeded`.
+- Nuevo `npm run verify:toolchain` para probar versiones nuevas de las herramientas antes de adoptarlas; las pruebas automáticas usan OSS CAD Suite 2026-12-24.
+- RTL: los puertos `inout` se conectan con sus bloques y se dibujan a la derecha, con símbolo de doble punta; antes quedaban sueltos.
+- Output: muestra un resumen de cada paso (celdas, recursos usados, frecuencia, avisos y errores). La salida completa aparece si algo falla o con el ajuste `fpgaedudesign.output.verbose`.
+- Output: con colores según el tema (pasos, correcto, avisos y errores).
+- Output: los mensajes de la extensión salen siempre en inglés; la interfaz sigue en el idioma elegido.
+
 # v0.18.5 · Bitstream con cualquier OSS CAD Suite · 2026-12-26
 
 - Bitstream: corrige la 0.18.4, que fallaba con las versiones antiguas de OSS CAD Suite (`you need to specify --vopt family`). Ya no se pasa `--chipdb`; nextpnr encuentra su base de datos a partir de la familia.

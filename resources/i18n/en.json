@@ -549,5 +549,18 @@
 "Plantillas de pines": "Pin templates",
 "Ajustado": "Fitted",
 "Proyectos": "Projects",
-"Ondas": "Waveforms"
+"Ondas": "Waveforms",
+"Operacion cancelada.": "Operation cancelled.",
+"Extension HDL no admitida: {0}": "Unsupported HDL extension: {0}",
+"Identificador HDL no admitido: {0}": "Unsupported HDL identifier: {0}",
+"No existe la fuente: {0}": "Source file does not exist: {0}",
+"Placa no admitida: {0}": "Unsupported board: {0}",
+"La herramienta excedio {0} segundos.": "The tool exceeded {0} seconds.",
+"No se pudo ejecutar {0}: {1}": "Could not run {0}: {1}",
+"{0} termino con {1}.": "{0} exited with {1}.",
+"Lenguaje no admitido.": "Unsupported language.",
+"Placa no admitida.": "Unsupported board.",
+"Plantilla de proyecto no admitida.": "Unsupported project template.",
+"Esta placa aún no tiene el ejemplo de barrido de LEDs.": "This board does not have the LED sweep example yet.",
+"El esquemático es demasiado grande: selecciona un módulo menor.": "The schematic is too large: select a smaller module."
 }

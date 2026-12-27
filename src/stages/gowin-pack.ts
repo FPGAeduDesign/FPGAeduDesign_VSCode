@@ -58,7 +58,7 @@ export class GowinPackStage extends ToolchainStage {
     }
     protected onCommandEnd(): void {
         if (this.missingAccelerators.size) {
-            ToolchainStage.logger.logToBoth(`Nota: Apicula funciona sin sus aceleradores opcionales (${[...this.missingAccelerators].sort().join(', ')}), pero más lento. Instálalos con Herramientas → Instalar lo que falta.`);
+            ToolchainStage.logger.logToBoth(`Note: Apicula works without its optional accelerators (${[...this.missingAccelerators].sort().join(', ')}), only slower. Install them with Tools → Install what is missing.`);
         }
         ToolchainStage.logger.logToBoth('Finished Bitstream Generation');
     }

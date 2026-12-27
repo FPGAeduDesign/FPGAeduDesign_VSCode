@@ -26,8 +26,8 @@ jobs:
       - name: Download pinned reference toolchain and verify SHA256
         shell: bash
         run: |
-          curl --fail --location --retry 3 https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2024-07-06/oss-cad-suite-linux-x64-20240706.tgz -o "$RUNNER_TEMP/oss-cad-suite.tgz"
-          echo "ccb7025e83d97a1990138e6366e0a4157206aab1e8db07e8780921493ad8a432  $RUNNER_TEMP/oss-cad-suite.tgz" | sha256sum --check
+          curl --fail --location --retry 3 https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-12-24/oss-cad-suite-linux-x64-20261224.tgz -o "$RUNNER_TEMP/oss-cad-suite.tgz"
+          echo "e03ee55dc14c2a23e9b7d215fbf03199ae9698ed29b80eef66c91125a3f38ad5  $RUNNER_TEMP/oss-cad-suite.tgz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/oss-cad-suite.tgz" -C "$RUNNER_TEMP"
       - name: Verify interactive inputs and file testbenches for all three languages
         env:

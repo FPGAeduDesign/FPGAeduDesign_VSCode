@@ -16,6 +16,7 @@ function createNextPnRStage(edition: NextPnREditions) {
     class NextPnrStage extends ToolchainStage {
         private deviceUtilisation: string[] = [];
         private utilisationStarted = false;
+        private frequencies = new Map<string, string>();
 
         private getExectuable(): string {
             switch (edition) {
@@ -152,28 +153,26 @@ function createNextPnRStage(edition: NextPnREditions) {
             ToolchainStage.logger.logToBoth("Starting PnR with NextPnR");
         }
 
+        /** Summary: resource use, the last (routed) frequency of each clock, warnings and errors. */
         protected onCommandPrintLine(line: string): void {
-            if (line.toLowerCase().startsWith('info: ') || line.toLowerCase().startsWith('error: ')) {
-                const data = line.replace(/^(info): /i, '');
-                if (
-                    data.match(/^[A-Z]/)
-                    && !data.trim().endsWith(":")
-                    && !data.toLowerCase().includes('numpy')
-                ) {
-                    ToolchainStage.logger.logToSummary('    ' + data);
+            const data = line.replace(/^info: /i, '');
+            const frequency = /^(?:(?:warning|error): )?(max frequency for clock +'[^']*'): (.*)$/i.exec(data);
+            if (frequency) {
+                this.frequencies.set(frequency[1], frequency[2]);
+                return;
+            }
+            if (/^(warning|error): /i.test(line) || line.includes('unrecognised option')) {
+                ToolchainStage.logger.logToSummary('    ' + line.replace(/^warning:/i, 'Warning:').replace(/^error:/i, 'Error:'));
+                return;
+            }
+            if (data.includes('Device utilisation')) {
+                this.utilisationStarted = true;
+            } else if (this.utilisationStarted && data) {
+                if (/^\s/.test(data)) {
+                    if (!/:\s*0\//.test(data)) { this.deviceUtilisation.push(data.trim()); }
+                } else {
+                    this.utilisationStarted = false;
                 }
-                if (this.utilisationStarted && data) {
-                    if (data.startsWith(' ') || data.startsWith('	')) {
-                        this.deviceUtilisation.push(data.trim());
-                    } else {
-                        this.utilisationStarted = false;
-                    }
-                }
-                if (data.includes('Device utilisation')) {
-                    this.utilisationStarted = true;
-                }
-            } else if (line.includes('unrecognised option')) {
-                ToolchainStage.logger.logToSummary('    Error: ' + line);
             }
         }
 
@@ -183,16 +182,16 @@ function createNextPnRStage(edition: NextPnREditions) {
 
         protected onCommandEnd(): void {
             if (this.deviceUtilisation.length > 0) {
-                ToolchainStage.logger.logToSummary('\n    Device Utilisation:');
+                ToolchainStage.logger.logToSummary('\n    Device utilisation:');
                 const rows = this.deviceUtilisation.map((row) => {
                     const parts = row.split(':');
-                    return {
-                        name: parts[0],
-                        val: parts[1]
-                    }
+                    return { name: parts[0], val: parts[1] };
                 });
                 const maxLength = rows.reduce((max, val) => val.name.length > max ? val.name.length : max, 0);
                 ToolchainStage.logger.logToSummary(rows.map((row) => '        ' + (row.name + ':').padEnd(maxLength + 5, ' ') + row.val).join('\n') + '\n');
+            }
+            for (const [clock, value] of this.frequencies) {
+                ToolchainStage.logger.logToSummary(`    ${clock}: ${value}`);
             }
             ToolchainStage.logger.logToBoth('Finished PnR');
         }

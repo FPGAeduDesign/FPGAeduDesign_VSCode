@@ -15,6 +15,7 @@ import { initializedFsmCandidates } from './fsm-candidates';
 import { layoutFsm, FsmLayout } from './fsm-layout';
 import { declaredUnits, findDeclaredUnit, findProjectTop } from './source-index';
 import { schematicModule, RtlView, hasGateView } from './schematic-view';
+import { renderSvg } from './render';
 import { compactSkin } from './rtl-compact';
 import { annotateRtlNets } from './rtl-nets';
 
@@ -65,13 +66,18 @@ function startAtInitialState(rtlil: string, candidates: string[], before: any, o
     }
     let module = '';
     let count = 0;
-    return rtlil.replace(/^module \\(\S+)$|^  cell \$dff (\S+)\n[\s\S]*?^  end$/gm, (block: string, name?: string, cell?: string) => {
+    return rtlil.replace(/^module \\(\S+)$|^  cell \$dff (.+)\n[\s\S]*?^  end$/gm, (block: string, name?: string, cell?: string) => {
         if (name) { module = name; return block; }
         const initial = initials.get(module + '/' + (/connect \\Q \\(\S+)\s*$/m.exec(block)?.[1] || ''));
         // A loose wire, not a constant: with a constant reset Yosys still drops the state.
         const wire = 'fpgaedu_noreset_' + count++;
         return !initial ? block : `  wire \\${wire}\n` + block.replace('cell $dff ' + cell + '\n', () => `cell $adff ${cell}\n    parameter \\ARST_POLARITY 1'1\n    parameter \\ARST_VALUE ${initial.length}'${initial}\n    connect \\ARST \\${wire}\n`);
     });
+}
+
+/** The name of a cell from its RTLIL header, which newer Yosys writes as "$priv@12  # name". */
+export function rtlilCellName(header: string): string {
+    return / {2}# (\S+)\s*$/.exec(header)?.[1] || header.trim();
 }
 
 /** Undo the wire added by startAtInitialState once the machines are extracted. */
@@ -121,7 +127,7 @@ export async function analyze(project: HdlProject, tools: Tools, log: (s: string
                 `yosys write_rtlil ${tq(recoveredRtlil)}`, `yosys write_json ${tq(recovered)}`
             ].join('\n') + '\n', [project.basePath]));
             try {
-                log('Vista FSM: comprobar registros enumerados con inicialización.\n');
+                log('FSM view: checking enumerated registers with an initial value.\n');
                 fs.writeFileSync(resettable, startAtInitialState(fs.readFileSync(rtlil, 'utf8'), candidates, before, original));
                 await execute(tools.yosys, ['-c', script], directory, tools.env, log, cancel);
                 fs.writeFileSync(recoveredRtlil, fs.readFileSync(recoveredRtlil, 'utf8').replace(/connect \\ARST \\fpgaedu_noreset_\d+/g, () => "connect \\ARST 1'0"));
@@ -130,7 +136,7 @@ export async function analyze(project: HdlProject, tools: Tools, log: (s: string
                 rtlil = recoveredRtlil;
             } catch (error) {
                 if (cancel?.cancelled) { throw error; }
-                log(`Vista FSM: no se pudo ampliar la detección. ${String(error)}\n`);
+                log(`FSM view: detection could not be extended. ${String(error)}\n`);
             }
         }
     }
@@ -154,7 +160,7 @@ export async function analyze(project: HdlProject, tools: Tools, log: (s: string
     if (exported.length) {
         // fsm_export aborts on a machine without reset (STATE_RST = -1): export from a copy that points at state 0.
         const withoutReset = new Set<string>();
-        const patched = fs.readFileSync(rtlil, 'utf8').replace(/(\n *cell \$fsm (\S+)\n(?: *parameter .*\n)*? *parameter \\STATE_RST )32'1{32}/g, (_, head: string, cell: string) => { withoutReset.add(cell); return head + "32'" + '0'.repeat(32); });
+        const patched = fs.readFileSync(rtlil, 'utf8').replace(/(\n *cell \$fsm (.+)\n(?: *parameter .*\n)*? *parameter \\STATE_RST )32'1{32}/g, (_, head: string, cell: string) => { withoutReset.add(rtlilCellName(cell)); return head + "32'" + '0'.repeat(32); });
         if (withoutReset.size) {
             const copy = path.join(directory, 'export.il');
             fs.writeFileSync(copy, patched);
@@ -166,7 +172,7 @@ export async function analyze(project: HdlProject, tools: Tools, log: (s: string
         try { await execute(tools.yosys, ['-c', script], directory, tools.env, log, cancel); }
         catch (error) {
             if (cancel?.cancelled) { throw error; }
-            log(`Vista FSM: no se pudo exportar. ${String(error).slice(0, 300)}\n`);
+            log(`FSM view: could not export. ${String(error).slice(0, 300)}\n`);
             exported.length = 0;
         }
         for (const item of exported) {
@@ -179,7 +185,7 @@ export async function analyze(project: HdlProject, tools: Tools, log: (s: string
             }
             fsms.push(enrichFsm(project, machine, before.modules[item.module], converted, original.modules[item.module]));
         }
-        for (const fsm of fsms) { log(`FSM ${fsm.module}: ${Object.values(fsm.stateInfo || {}).filter(state => state.source).length}/${fsm.states.length} estados y ${fsm.transitions.filter(transition => transition.sources?.length).length}/${fsm.transitions.length} transiciones con referencia de origen.\n`); }
+        for (const fsm of fsms) { log(`FSM ${fsm.module}: ${Object.values(fsm.stateInfo || {}).filter(state => state.source).length}/${fsm.states.length} states and ${fsm.transitions.filter(transition => transition.sources?.length).length}/${fsm.transitions.length} transitions with a source reference.\n`); }
         for (const fsm of fsms) { fsm.layout = await layoutFsm(fsm); }
     }
     const units = declaredUnits(project);
@@ -200,16 +206,21 @@ export async function schematic(analysis: Analysis, module: string, view: RtlVie
     const selected = JSON.parse(JSON.stringify(projection));
     // ELK treats instances as black boxes; each module is separately navigable.
     const netlist = { modules: { [module]: selected } };
+    // netlistsvg only wires inputs and outputs: draw bidirectional ports and pins on the output side, then mark them.
+    const bidirectional = Object.keys(selected.ports || {}).filter(name => selected.ports[name].direction === 'inout');
+    for (const name of bidirectional) { selected.ports[name].direction = 'output'; }
+    for (const cell of Object.values(selected.cells || {}) as any[]) {
+        for (const [pin, direction] of Object.entries(cell.port_directions || {})) { if (direction === 'inout') { cell.port_directions[pin] = 'output'; } }
+    }
     if (Object.keys(selected.cells || {}).length > 1500) { throw new Error('Esquematico con mas de 1500 celdas: selecciona un modulo menor.'); }
     for (const [name, value] of Object.entries(selected.cells || {}) as [string, any][]) {
         const index = analysis.fsms?.findIndex(item => item.module === module && item.cell === name);
         if (value.type === '$fsm' && index !== undefined && index >= 0) { value.type = 'FSM'; value.attributes = { ...value.attributes, instanceLabel: analysis.fsms[index].states.length + ' estados · abrir' }; }
         else if (analysis.modules.some(item => item.name === value.type)) { const child = analysis.modules.find(item => item.name === value.type)!; value.attributes = { ...value.attributes, instanceLabel: name }; value.type = child.label || child.name; }
     }
-    const netlistsvg = require('netlistsvg');
     const baseSkin = fs.readFileSync(path.join(__dirname, '../../resources/hdl/classic.svg'), 'utf8');
     const skin = view === 'compact' ? compactSkin(baseSkin, selected) : baseSkin;
-    const rendering = schematicRendering.then(() => netlistsvg.render(skin, netlist));
+    const rendering = schematicRendering.then(() => renderSvg(skin, netlist));
     schematicRendering = rendering.catch(() => undefined);
     const rendered: string = await rendering;
     const svg = rendered.replace('<svg ', '<svg class="rtl-classic" ').replace(/<g s:type="([^"]+)"/g, (tag, type: string) => {
@@ -220,6 +231,10 @@ export async function schematic(analysis: Analysis, module: string, view: RtlVie
     onml.traverse(tree, { enter(node: any) {
         if (node.name !== 'g' || typeof node.attr.id !== 'string' || !node.attr.id.startsWith('cell_')) { return; }
         const name = node.attr.id.slice(5), source = projection.cells?.[name];
+        if (!source && bidirectional.includes(name)) {
+            node.attr['data-direction'] = 'inout';
+            onml.traverse(node.full, { enter(child: any) { if (child.name === 'path') { child.attr.d = 'M0,10 L10,0 L20,0 L30,10 L20,20 L10,20 Z'; } } });
+        }
         if (!source) { return; }
         if (source.type === '$fsm') { node.attr['data-kind'] = 'fsm'; }
         else if (source.fpgaeduView) { node.attr['data-kind'] = 'logic'; }

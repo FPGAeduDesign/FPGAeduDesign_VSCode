@@ -1,4 +1,5 @@
 import { ToolchainStage } from "./stage";
+import { stderrLabeller } from '../utils/tool-messages';
 import * as fs from 'fs';
 import * as path from 'path';
 import { prepareYosysCommand } from '../hdl/frontend';
@@ -8,6 +9,7 @@ import { portsFromYosysLine, usesVhdl } from '../utils/yosys-command';
 
 export class YosysCSTCheckStage extends ToolchainStage {
     private ports: string[] = [];
+    private labelError = stderrLabeller();
 
     private parseGowinConstraintFile(constraintsFile: string): string[] {
         const constraintNamesMap: Record<string, boolean> = {}
@@ -113,11 +115,7 @@ export class YosysCSTCheckStage extends ToolchainStage {
     protected onCommandStart(): void {
     }
     protected onCommandPrintLine(line: string): void {
-        if (['|', '/', '\\'].includes(line.trim()[0])) {
-            // copyright area
-            ToolchainStage.logger.logToSummary('    ' + line);
-            return;
-        }
+        if (['|', '/', '\\'].includes(line.trim()[0])) { return; } // Yosys banner
         const parseMatch = line.match(/Parsing Verilog input from `([^']+)' to AST/);
         if (parseMatch) {
             ToolchainStage.logger.logToSummary(`    Parsing ${path.basename(parseMatch[1])}`);
@@ -131,7 +129,7 @@ export class YosysCSTCheckStage extends ToolchainStage {
         this.ports.push(...portsFromYosysLine(line));
     }
     protected onCommandPrintErrorLine(line: string): void {
-        ToolchainStage.logger.logToSummary('    Error: ' + line.trimEnd());
+        ToolchainStage.logger.logToSummary(this.labelError(line));
         if (line.includes('ERROR: syntax error, unexpected')) {
             const errorLocation = line.match(/([^/\\]+\.v):([0-9]+):/);
             if (errorLocation && +errorLocation[2] > 1) {

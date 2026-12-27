@@ -1,4 +1,5 @@
 import { ToolchainStage } from "./stage";
+import { stderrLabeller } from '../utils/tool-messages';
 import * as path from 'path';
 import { prepareYosysCommand } from '../hdl/frontend';
 import { toolchainEnvironment } from '../utils/toolchain-environment';
@@ -14,6 +15,8 @@ function createYosysSynthStage(edition: YosysEditions) {
     class YosysSynthStage extends ToolchainStage {
         private startedCounter: boolean = false;
         private counter: string[] = [];
+        private abcSteps: string[] = [];
+        private labelError = stderrLabeller();
 
         private getOptions(): string {
             switch (edition) {
@@ -54,7 +57,7 @@ function createYosysSynthStage(edition: YosysEditions) {
         }
     
         protected onCommandStart(): void {
-            ToolchainStage.logger.logToBoth(`Starting Synthesys with Yosys (${edition})`);
+            ToolchainStage.logger.logToBoth(`Starting synthesis with Yosys (${edition})`);
             if (usesVhdl(this.projectFile)) {
                 ToolchainStage.logger.logToBoth('    VHDL frontend: GHDL');
             }
@@ -86,7 +89,7 @@ function createYosysSynthStage(edition: YosysEditions) {
                 });
                 ToolchainStage.logger.logToSummary('');
             }
-            ToolchainStage.logger.logToBoth("Finished Synthesys");
+            ToolchainStage.logger.logToBoth("Finished synthesis");
         }
     
         protected onCommandPrintLine(line: string): void {
@@ -98,13 +101,27 @@ function createYosysSynthStage(edition: YosysEditions) {
             const titleMatch = titleRegexp.exec(line);
             if (titleMatch) {
                 this.startedCounter = false;
-                const titleLength = titleMatch[1].split('.').length-1;
-                if (titleLength > 1) {return}
-                let spacing = ''.padEnd(titleLength * 4, ' ');
-                ToolchainStage.logger.logToSummary(spacing + "    Step " + (titleMatch[1] + ':').padEnd(6, ' ') + ' ' + titleMatch[2])
             }
-            if (line && this.startedCounter) {
-                this.counter.push(line);
+            const abcStep = /^ABC: \+ (&\w+)/.exec(line);
+            if (abcStep) {
+                this.abcSteps = abcStep[1] === '&read' ? [] : [...this.abcSteps, abcStep[1]];
+            }
+            if (line.startsWith('Warning: ')) {
+                this.startedCounter = false;
+                // Some system "abc" builds abort in &mfs, once the mapped netlist is already written: the circuit is complete, only that last optimisation is missing.
+                const harmless = /ABC: execution of command .* return code 134/.test(line) && /&write (&mfs|&mfs &ps)$/.test(this.abcSteps.join(' '));
+                ToolchainStage.logger.logToSummary('    ' + (harmless ? 'Note: ' : '') + line.trimEnd());
+            }
+            // Cells only: wire and port counts say little, and $scopeinfo is not hardware.
+            if (this.startedCounter) {
+                // Yosys up to 0.4x writes "Number of cells: 11" and "DFF 4"; newer ones "11 cells" and "4   DFF".
+                const total = /^\s*(\d+) cells$/.exec(line), type = /^\s*(\d+)\s+(?!cells$|submodules$)(\S+)$/.exec(line);
+                if (total) {
+                    this.counter = ['Number of cells: ' + total[1]];
+                } else if (this.counter.length || line.includes('Number of cells')) {
+                    if (type) { line = `    ${type[2]} ${type[1]}`; }
+                    if (/Number of cells|^\s+\S+\s+\d+$/.test(line) && !line.includes('$scopeinfo')) { this.counter.push(line); }
+                }
             }
     
             if (line.match(/=== .* ===/)) {
@@ -113,7 +130,7 @@ function createYosysSynthStage(edition: YosysEditions) {
         }
     
         protected onCommandPrintErrorLine(line: string): void {
-            ToolchainStage.logger.logToSummary('    Error: ' + line.trimEnd());
+            ToolchainStage.logger.logToSummary(this.labelError(line));
             if (line.includes('ERROR: syntax error, unexpected')) {
                 const errorLocation = line.match(/([^/\\]+\.v):([0-9]+):/);
                 if (errorLocation && +errorLocation[2] > 1) {

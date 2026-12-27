@@ -100,7 +100,7 @@ test('Apicula accelerator warnings become a single note in Output', () => {
     const raw = 'C:\\oss\\apycula\\bitmatrix.py:60: UserWarning: Numpy is not available, performance will be degraded.\n  warnings.warn("Numpy is not available, performance will be degraded.")\nC:\\oss\\apycula\\crc16.py:19: UserWarning: fastcrc is not available, performance will be degraded.\n  warnings.warn("fastcrc is not available, performance will be degraded.")\nreal line\n';
     assert.equal(stage.filterRaw(raw), 'real line\n');
     stage.onCommandEnd();
-    assert.ok(logged.some(line => /Apicula funciona sin sus aceleradores opcionales \(fastcrc, numpy\)/.test(line)));
+    assert.ok(logged.some(line => /Apicula works without its optional accelerators \(fastcrc, numpy\)/.test(line)));
 });
 
 test('PowerShell installers: no "$name:" inside double quotes (PowerShell reads it as a scoped variable and the whole script fails to parse)', () => {

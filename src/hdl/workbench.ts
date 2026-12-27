@@ -17,6 +17,8 @@ import { affectsSetting, affectsToolSettings, getSetting, SETTINGS_SECTION, upda
 import { PROJECT_GLOB } from '../utils/project-files';
 import { ToolchainStage } from '../stages/stage';
 import { getBuildStages, requiredBuildTools, RequiredTool } from '../stages';
+import { cellCount, Flow, StepId, timing } from './flow';
+import { FlowStatus } from './flow-status';
 import { findExecutable, forgetToolDirectories, toolFile } from '../utils/tool-search';
 import { describeCells, focusColumns, hierarchyLinks, moduleSource, cellReference, netReference, SourceLocation } from './presentation';
 import { designTargets, testbenchTops, prepareInteractive, runInteractive, defaultStimuli, validateStimuli, InteractiveSession } from './interactive';
@@ -86,10 +88,13 @@ export class HdlWorkbench implements vscode.Disposable {
     private lastAutomaticSignature?: string;
     private diagramRequest = 0;
     private autoOpenedFsmFor?: string;
+    private flow = new Flow();
+    private flowStatus = new FlowStatus();
+    private flowTimer?: NodeJS.Timeout;
 
     constructor(private context: vscode.ExtensionContext, private select: (project?: HdlProject) => void) {
         this.projectPath = context.workspaceState.get<string>('fpgaedu.project');
-        context.subscriptions.push(this, this.output);
+        context.subscriptions.push(this, this.output, this.flowStatus);
         context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => { if (affectsSetting(event, 'ui.internalTabs')) { this.sendUiSettings(); } if (affectsSetting(event, 'waves.location')) { void this.moveWaves().catch(error => this.log('No se pudieron mover las ondas: ' + String(error))); } if (affectsToolSettings(event)) { this.updateToolStatus(); this.invalidateBuild(); this.sendToolSettings(); } }));
         context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(document => this.documentSaved(document.uri.fsPath)));
         const register = (name: string, handler: (...args: any[]) => any) => context.subscriptions.push(vscode.commands.registerCommand('fpgaedu.hdl.' + name, async (...args: any[]) => {
@@ -141,6 +146,16 @@ export class HdlWorkbench implements vscode.Disposable {
         for (const view of ['schematic', 'fsm', 'waves', 'tools']) { register(view === 'schematic' ? 'rtl' : view, () => this.openView(view)); }
         register('pins', () => this.openConstraints());
         register('logs', () => this.output.show(true));
+        register('flowMenu', async (log?: string) => {
+            const picked = await ui.showQuickPick([
+                { label: 'Generar bitstream', command: 'build' },
+                { label: 'Programar FPGA en SRAM', description: 'Se borra al apagar la placa', command: 'program' },
+                { label: 'Programar FPGA en Flash', description: 'Se conserva al apagar la placa', command: 'programFlash' },
+                ...(log ? [{ label: 'Ver la salida de la última programación', command: 'flowLog' }] : [])
+            ], { title: 'Flujo' });
+            if (picked) { await vscode.commands.executeCommand('fpgaedu.hdl.' + picked.command, log); }
+        });
+        register('flowLog', async (file: string) => { await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(vscode.Uri.file(file)), { preview: true }); });
         register('build', async () => { await this.ensureProject(); await this.action('build'); });
         register('program', async () => { await this.ensureProject(); await this.action('program', undefined, { mode: 'ram' }); });
         register('programFlash', async () => { await this.ensureProject(); await this.action('program', undefined, { mode: 'flash' }); });
@@ -155,6 +170,7 @@ export class HdlWorkbench implements vscode.Disposable {
         });
         register('constraints', () => this.openConstraints());
         register('exportImage', async () => { const view = [...this.panels].find(([, panel]) => panel === this.panel)?.[0]; if (view && ['schematic', 'fsm', 'waves'].includes(view)) { await this.chooseImageFormat(view); } });
+        this.renderFlow();
         if (typeof vscode.window.createTreeView === 'function') { this.explorer = new HdlExplorer(context, () => this.explorerSnapshot()); context.subscriptions.push(this.explorer); }
         // Checking the tools only looks for files; deferred so activation stays fast.
         const toolCheck = setTimeout(() => { try { this.updateToolStatus(); } catch { /* reported when used */ } }, 1500);
@@ -188,6 +204,7 @@ export class HdlWorkbench implements vscode.Disposable {
         this.clearSource();
         this.sourceDecoration?.dispose(); this.sourceFocus?.dispose();
         if (this.statusTimer) { clearTimeout(this.statusTimer); }
+        if (this.flowTimer) { clearInterval(this.flowTimer); }
         this.operationStatus?.dispose();
         for (const panel of [...this.panels.values()]) { panel.dispose(); }
         this.panels.clear();
@@ -411,6 +428,7 @@ export class HdlWorkbench implements vscode.Disposable {
             for (const key of ['analysis', 'schematic', 'rtlStatus', 'interactiveReady', 'simulation:testbench', 'simulation:interactive']) { this.cached.delete(key); }
             this.built = undefined;
             void vscode.commands.executeCommand('setContext', 'fpgaedu.bitstreamReady', false);
+            if (message.type === 'invalidated' && this.flow.markStale()) { this.renderFlow(); }
             if (this.simulationUi) { this.simulationUi = { ...this.simulationUi, prepared: false, signals: [], watches: [], selected: '' }; }
             this.interactive = undefined; this.interactiveSignature = ''; this.waveFiles.clear();
         }
@@ -426,7 +444,7 @@ export class HdlWorkbench implements vscode.Disposable {
             void vscode.commands.executeCommand('setContext', 'fpgaedu.busy', message.value);
             void vscode.commands.executeCommand('setContext', 'fpgaedu.operation', message.value ? message.action : '');
         }
-        if (['project', 'projectReset', 'analysis', 'rtlStatus', 'busy', 'simulation', 'interactiveReady', 'testbenchInvalidated', 'interactiveInvalidated', 'invalidated', 'toolSettings'].includes(message.type)) { this.explorer?.refresh(); }
+        if (['project', 'projectReset', 'analysis', 'rtlStatus', 'busy', 'simulation', 'interactiveReady', 'testbenchInvalidated', 'interactiveInvalidated', 'invalidated', 'toolSettings'].includes(message.type)) { this.explorer?.refresh(); this.renderFlow(); }
     }
     private simulationConfig(): SimulationConfig {
         let project: HdlProject | undefined; try { if (this.projectPath) { project = loadProject(this.projectPath); } } catch { /* Empty workspace. */ }
@@ -1180,6 +1198,7 @@ export class HdlWorkbench implements vscode.Disposable {
         try { if (this.built.signature === this.buildFingerprint(loadProject(this.projectPath))) { return; } } catch { /* Missing or invalid files make the previous build stale. */ }
         this.built = undefined;
         this.post({ type: 'buildState', status: 'stale' });
+        if (this.flow.markStale()) { this.renderFlow(); }
     }
 
     private autoEnabled(file: string): boolean {
@@ -1475,7 +1494,6 @@ export class HdlWorkbench implements vscode.Disposable {
                 await vscode.commands.executeCommand('markdown.showPreview', vscode.Uri.file(path.join(this.analysis.directory, 'informe.md')));
             } else if (type === 'build') {
                 await this.buildBitstream(project);
-                this.showOperation('$(check) Bitstream listo', true);
                 return;
             } else if (type === 'detect' || type === 'program') {
                 if (type === 'detect') { this.requireTools([{ key: 'openFPGALoader', executable: 'openFPGALoader', purpose: 'detectar la placa' }]); }
@@ -1495,17 +1513,20 @@ export class HdlWorkbench implements vscode.Disposable {
                 this.output.show(true);
                 const destination = options?.mode === 'flash' ? 'Flash' : 'SRAM';
                 const headline = type === 'detect' ? 'Detectando FPGA' : 'Programando FPGA · ' + destination;
-                this.showOperation('$(sync~spin) ' + headline);
-                const progress = programmingProgress(percent => this.showOperation(percent === 100
-                    ? '$(sync~spin) FPGA · 100 % escrito · Finalizando'
-                    : '$(sync~spin) ' + headline + ' · ' + percent + ' %'));
+                if (type === 'detect') { this.showOperation('$(sync~spin) ' + headline); }
+                const progress = programmingProgress(percent => {
+                    const step = this.flow.step('program');
+                    if (step) { step.percent = percent; this.renderFlow(); }
+                });
                 const verbose = getSetting<boolean>('programmer.verbose', false);
                 if (verbose && type === 'program') { args.push('-v'); }
                 const started = Date.now();
+                let loaderOutput = '';
+                if (type === 'program') { this.startStep('program'); }
                 const run = async (): Promise<string> => {
                     let text = '';
                     try {
-                        await execute(loader.file, args, project.basePath, loader.env, chunk => { text += chunk + '\n'; if (verbose) { this.log(chunk); } if (type === 'program') { progress(chunk); } }, this.cancellation);
+                        await execute(loader.file, args, project.basePath, loader.env, chunk => { text += chunk + '\n'; if (verbose) { this.log(chunk); } loaderOutput += chunk + '\n'; if (type === 'program') { progress(chunk); } }, this.cancellation);
                         return text;
                     } catch (error) {
                         if (!verbose) { this.log(text); }
@@ -1516,18 +1537,24 @@ export class HdlWorkbench implements vscode.Disposable {
                     }
                 };
                 let text: string;
-                try { text = await run(); }
-                catch (error) {
-                    // Windows' libusb sometimes refuses the first open right after another program used the cable.
-                    if (!(error instanceof ProgrammerUsbError)) { throw error; }
-                    this.log('Could not open the USB programmer; retrying in 1 s…');
-                    await new Promise(resolve => setTimeout(resolve, 1000));
-                    text = await run();
+                try {
+                    try { text = await run(); }
+                    catch (error) {
+                        // Windows' libusb sometimes refuses the first open right after another program used the cable.
+                        if (!(error instanceof ProgrammerUsbError)) { throw error; }
+                        this.log('Could not open the USB programmer; retrying in 1 s…');
+                        await new Promise(resolve => setTimeout(resolve, 1000));
+                        text = await run();
+                    }
+                } catch (error) {
+                    if (type === 'program') { this.endStep('program', this.cancellation?.cancelled ? 'cancelled' : 'failed', undefined, this.writeStepLog(project, 'program', loaderOutput + String(error))); }
+                    throw error;
                 }
+                if (type === 'program') { this.endStep('program', 'done', destination, this.writeStepLog(project, 'program', loaderOutput)); }
                 if (!verbose) { for (const line of summarizeLoaderOutput(text)) { this.log(line); } }
                 const seconds = ((Date.now() - started) / 1000).toFixed(1);
                 this.log(type === 'detect' ? 'Detection finished.' : 'Programmed to ' + destination + ' · ' + seconds + ' s.' + (verbose ? '' : ' (Full detail: setting fpgaedudesign.programmer.verbose)'));
-                this.showOperation(type === 'detect' ? '$(check) FPGA detectada' : '$(check) FPGA programada · ' + destination, true);
+                if (type === 'detect') { this.showOperation('$(check) FPGA detectada', true); }
                 return;
             }
         } catch (error) {
@@ -1537,7 +1564,10 @@ export class HdlWorkbench implements vscode.Disposable {
             this.logError(error);
             if (type === 'analyze') { this.rtlStatus(cancelled ? 'stale' : 'error'); }
             else if (hardware) {
-                this.output.show(true); this.showOperation((cancelled ? '$(circle-slash) ' : '$(error) ') + summary, true);
+                this.output.show(true);
+                // A step already marked in the status bar says it; the long message would push the steps aside.
+                if (type !== 'detect' && this.flow.steps.some(step => step.state === 'failed' || step.state === 'cancelled')) { this.operationStatus?.hide(); }
+                else { this.showOperation((cancelled ? '$(circle-slash) ' : '$(error) ') + summary, true); }
                 if (error instanceof ProgrammerUsbError) {
                     void ui.showErrorMessage?.(error.message, 'Reintentar').then(pick => { if (pick === 'Reintentar') { void this.action(type, undefined, options); } });
                 }
@@ -1579,8 +1609,10 @@ export class HdlWorkbench implements vscode.Disposable {
 
     private async buildBitstream(project: HdlProject): Promise<void> {
         this.output.show(true);
-        this.showOperation('$(sync~spin) Generando bitstream');
+        this.operationStatus?.hide();
         this.built = undefined;
+        this.resetFlow(project);
+        this.renderFlow();
         this.requireTools(this.buildTools(project));
         const signature = this.buildFingerprint(project);
         const files = await this.build(project);
@@ -1589,31 +1621,83 @@ export class HdlWorkbench implements vscode.Disposable {
         this.post({ type: 'buildState', status: 'complete', files: this.built.files.map(item => path.basename(item.file)) });
     }
 
+    private stepId(stageName: string): StepId {
+        return /check/i.test(stageName) ? 'check' : /yosys/i.test(stageName) ? 'synth' : /nextpnr/i.test(stageName) ? 'pnr' : 'pack';
+    }
+
+    private resetFlow(project: HdlProject): void {
+        let steps: StepId[] = [];
+        try { steps = getBuildStages(project).map(stage => this.stepId(stage.name)); } catch { /* Invalid settings are reported when building. */ }
+        this.flow.reset(project.projectPath, steps);
+    }
+
+    private renderFlow(): void {
+        let project: HdlProject | undefined;
+        try { if (this.projectPath && fs.existsSync(this.projectPath)) { project = loadProject(this.projectPath); } } catch { /* An invalid project has no steps. */ }
+        if (project && this.flow.project !== project.projectPath) { this.resetFlow(project); }
+        this.flowStatus.render(this.flow, !!project);
+    }
+
+    private startStep(id: StepId): void {
+        this.flow.start(id);
+        // The elapsed time of the running step advances in the side bar.
+        this.flowTimer ??= setInterval(() => this.renderFlow(), 1000);
+        this.renderFlow();
+    }
+
+    private endStep(id: StepId, state: 'done' | 'failed' | 'cancelled', result?: string, log?: string): void {
+        this.flow.finish(id, state, result, log);
+        if (!this.flow.running && this.flowTimer) { clearInterval(this.flowTimer); this.flowTimer = undefined; }
+        this.renderFlow();
+    }
+
+    private stepResult(id: StepId, output: string, stage: ToolchainStage): string | undefined {
+        if (id === 'synth') { const cells = cellCount(output); return cells === undefined ? undefined : cells + ' celdas'; }
+        if (id === 'pnr') { const clock = timing(output); return clock && clock.mhz.toFixed(1) + ' MHz' + (clock.pass ? '' : ' · no cumple ' + clock.target + ' MHz'); }
+        if (id === 'pack') { return stage.getFilesCreated().map(file => path.basename(file)).join(', ') || undefined; }
+        return undefined;
+    }
+
+    private writeStepLog(project: HdlProject, id: StepId, text: string): string | undefined {
+        try {
+            const folder = path.join(project.basePath, '.fpgaedu_hdl', 'flow'), file = path.join(folder, id + '.log');
+            fs.mkdirSync(folder, { recursive: true });
+            fs.writeFileSync(file, text);
+            return file;
+        } catch { return undefined; /* A read-only folder must not stop the build. */ }
+    }
+
     private async build(project: HdlProject): Promise<string[]> {
         const {bin,overrides}=this.runTools();
         // By default Output shows each stage's summary; the raw text of a stage appears only if it fails.
         const verbose = getSetting<boolean>('output.verbose', false);
         let raw: string[] = [];
-        ToolchainStage.initialize(bin || '', { logToBoth: this.log, writeToBoth: this.log,
-            logToRaw: verbose ? this.log : text => { raw.push(text.endsWith('\n') ? text : text + '\n'); },
+        // The log of each step, opened from the Flow section: the raw tool output and the messages of the stage.
+        const keep = (text: string) => { raw.push(text.endsWith('\n') ? text : text + '\n'); };
+        const both = (text: string) => { keep(text); this.log(text); };
+        ToolchainStage.initialize(bin || '', { logToBoth: both, writeToBoth: both,
+            logToRaw: verbose ? both : keep,
             logToSummary: verbose ? () => {} : text => { if (!/^\s*Note:/.test(text)) { this.log(text); } } }, overrides);
         let previous: ToolchainStage | undefined;
         const stages = getBuildStages(project);
-        for (const [index, stageClass] of stages.entries()) {
+        for (const stageClass of stages) {
             if (this.cancellation?.cancelled) { throw new Error('Operacion cancelada.'); }
             const stage = new stageClass(project);
-            const step = /check/i.test(stageClass.name) ? 'Validar pines' : /yosys/i.test(stageClass.name) ? 'Síntesis' : /nextpnr/i.test(stageClass.name) ? 'Colocar y enrutar' : 'Empaquetar bitstream';
+            const id = this.stepId(stageClass.name);
             this.post({ type: 'buildState', status: 'running', files: [] });
-            this.showOperation('$(sync~spin) ' + step + ' · ' + (index + 1) + '/' + stages.length);
             const unsubscribe = this.cancellation?.subscribe(() => stage.cancel());
             const timer = setTimeout(() => stage.cancel(), 300000);
             let code;
             raw = [];
+            this.startStep(id);
             try { code = await stage.runProg(previous); }
+            catch (error) { this.endStep(id, 'failed', undefined, this.writeStepLog(project, id, raw.join('') + String(error))); throw error; }
             finally { clearTimeout(timer); unsubscribe?.(); }
+            const output = raw.join(''), log = this.writeStepLog(project, id, output);
+            this.endStep(id, this.cancellation?.cancelled ? 'cancelled' : code === 0 ? 'done' : 'failed', this.stepResult(id, output, stage), log);
             if (this.cancellation?.cancelled) { throw new Error('Operacion cancelada.'); }
             if (code !== 0) {
-                if (raw.length) { this.log('\n--- Full output of the failed stage ---\n' + raw.join('')); }
+                if (!verbose && output) { this.log('\n--- Full output of the failed stage ---\n' + output); }
                 throw new Error(`La etapa ${stageClass.name} falló (${code}). Revisa Output · FPGAeduDesign.`);
             }
             previous = stage;

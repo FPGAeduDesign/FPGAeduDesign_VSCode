@@ -14,6 +14,7 @@ Entorno de diseño digital para VS Code con soporte de VHDL, Verilog y SystemVer
 | RTL | Inspeccionar interfaces y circuitos jerárquicos, compactar compuertas y multiplexores, seguir conexiones y consultar el HDL asociado a los elementos del diagrama. |
 | FSM | Explorar estados y transiciones, consultar sus condiciones y fuentes, ajustar la disposición y exportar el diagrama. |
 | Waves | Ejecutar un testbench o editar estímulos interactivos, desglosar buses, generar reloj y valores aleatorios, recorrer flancos y medir con cursores A/B. |
+| Flujo | Ver cada paso, desde el código hasta la placa, con su estado, tiempo y resultado (celdas, MHz), y abrir su salida completa. |
 | Placa y pines | Asignar puertos desde la placa interactiva o su tabla y editar restricciones CST, PCF o LPF según el perfil. |
 | Implementación y programación | Generar el bitstream y programar SRAM o Flash con las herramientas del perfil seleccionado. El detalle de ejecución aparece en Output → FPGAeduDesign. |
 
@@ -45,6 +46,10 @@ El ejemplo incluido (barrido de LEDs con FSM para Tang Nano 9K) permite probar t
 
 ![Editor de pines](docs/images/pines.png)
 
+**Flujo:** al generar el bitstream o programar, la **barra de estado**, abajo, muestra en qué paso vas: Código, Síntesis, Enrutado, Bitstream y Programar. Cada uno indica ✓ o ✗ y, al pasar el ratón, cuánto tardó y su resultado principal; al programar se ve el porcentaje. Un clic en un paso abre su salida completa (se guarda en `.fpgaedu_hdl/flow/`). Si cambias fuentes o pines, los pasos se marcan como desactualizados.
+
+![Flujo en la barra de estado](docs/images/flujo.png)
+
 **Implementación:** genera el bitstream y programa la FPGA sin salir del editor.
 
 ![Diseño y bitstream listo](docs/images/implementacion.png)
@@ -58,7 +63,9 @@ El ejemplo incluido (barrido de LEDs con FSM para Tang Nano 9K) permite probar t
 1. Abre FPGAeduDesign en la barra lateral y pulsa **Añadir proyecto HDL**. Crea uno vacío, elige un ejemplo o abre un archivo `.fpgaedudesign.json`.
 2. Crea o añade tus archivos en **Sources**, selecciona el **Top** y pulsa **Analizar RTL** en Diseño.
 3. En **Simulación → Configuración**, elige el testbench o el modo interactivo, ajusta los tiempos y ejecuta la simulación.
-4. Asigna los pines de tu placa y pulsa **Programar FPGA en SRAM** en Diseño: si el bitstream no está al día, se genera antes. Su menú ofrece la programación en Flash.
+4. Asigna los pines de tu placa y pulsa **Programar FPGA en SRAM** en Diseño: si el bitstream no está al día, se genera antes. Su menú ofrece la programación en Flash. El avance se sigue en la barra de estado.
+
+**SRAM o Flash:** en SRAM el diseño se borra al apagar la placa; en Flash se conserva y arranca solo. Para elegir, pulsa **Flujo** (o el paso **Programar**) en la barra de estado.
 
 **Herramientas necesarias**
 
@@ -86,6 +93,8 @@ Los mismos instaladores están en `scripts/`, por si prefieres ejecutarlos tú:
 
 - **Windows** instala MSYS2 con winget si falta, los paquetes UCRT64 (Yosys, GHDL, Icarus, Apicula, openFPGALoader) y fija `fpgaedudesign.Toolchain.binPath`. El nextpnr de MSYS2 (0.7) no soporta Gowin, así que `nextpnr-himbaechel` se toma de OSS CAD Suite en `%USERPROFILE%\oss-cad-suite` y se configura su ruta. Para programar por USB hace falta, una sola vez, el driver WinUSB con [Zadig](https://zadig.akeo.ie); el script explica los pasos.
 - **Linux** instala por defecto [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) en `~/oss-cad-suite`, con todas las herramientas al día. `--system` usa los paquetes de la distribución cuando existen y Apicula en un entorno de Python. En ambos casos añade una regla udev para programar sin `sudo`.
+
+La versión actual se prueba con OSS CAD Suite **2026-12-24**.
 
 Después, en VS Code, ejecuta **Verificar herramientas HDL**: comprueba las siete herramientas, muestra su versión y de dónde las toma.
 
@@ -123,6 +132,7 @@ A digital design environment for VS Code with VHDL, Verilog and SystemVerilog su
 | RTL | Inspect hierarchical circuits, follow connections and jump from diagram elements to their HDL. |
 | FSM | Explore states and transitions, their conditions and sources, and export the diagram. |
 | Waves | Run a testbench or edit interactive stimuli, expand buses, step through edges and measure with A/B cursors. |
+| Flow | Follow every step from the sources to the board, with its state, time and result (cells, MHz), and open its full output. |
 | Board and pins | Assign ports on the board picture or in a table (CST, PCF or LPF). |
 | Build and program | Generate the bitstream and program SRAM or Flash. |
 
@@ -131,7 +141,7 @@ A digital design environment for VS Code with VHDL, Verilog and SystemVerilog su
 1. Open FPGAeduDesign in the side bar and press **Add HDL project**, or open the Welcome page from Projects → «…».
 2. Add your files to **Sources**, select the **Top** and press **Analyze RTL**.
 3. Choose a testbench or the interactive mode and run the simulation.
-4. Assign the pins of your board and press **Program FPGA (SRAM)**.
+4. Assign the pins of your board and press **Program FPGA (SRAM)**; the status bar shows the progress of each step.
 
 **Tools:** the **Tools** view shows what is missing and installs it on Windows and Linux: GHDL (VHDL), Icarus Verilog (Verilog/SystemVerilog), Yosys, nextpnr, the packer of your board and openFPGALoader. See the [screenshots above](#recorrido).
 

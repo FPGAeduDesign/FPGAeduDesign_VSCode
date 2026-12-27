@@ -1,3 +1,8 @@
+# v0.19.0 · Flujo en la barra de estado
+
+- **Flujo** en la barra de estado: Código, Síntesis, Enrutado, Bitstream y Programar, cada paso con su estado; al pasar el ratón, su tiempo y resultado (celdas, MHz). Al programar muestra el porcentaje. Desde **Flujo** o **Programar** se elige SRAM o Flash.
+- Clic en un paso: abre su salida completa.
+
 # v0.18.6 · Output más claro y puertos inout · 2026-12-27
 
 - Output: el aviso `ABC: ... return code 134` de algunos Yosys (Arch Linux) ya no sale en el resumen cuando el resultado ya estaba guardado; la síntesis no cambia.

@@ -1,0 +1,110 @@
+{
+ "name": "FPGAeduDesign Dim",
+ "type": "dark",
+ "colors": {
+  "editor.background": "#22263a",
+  "editor.foreground": "#e8eaf2",
+  "foreground": "#e8eaf2",
+  "descriptionForeground": "#a6abc4",
+  "focusBorder": "#6c70f5",
+  "sideBar.background": "#1c2032",
+  "sideBar.border": "#3d4363",
+  "activityBar.background": "#1c2032",
+  "activityBar.foreground": "#e8eaf2",
+  "activityBarBadge.background": "#6c70f5",
+  "titleBar.activeBackground": "#1c2032",
+  "statusBar.background": "#1c2032",
+  "statusBar.border": "#3d4363",
+  "statusBar.foreground": "#a6abc4",
+  "statusBar.noFolderBackground": "#1c2032",
+  "editorGroupHeader.tabsBackground": "#1c2032",
+  "tab.activeBackground": "#22263a",
+  "tab.inactiveBackground": "#1c2032",
+  "tab.activeBorderTop": "#4ade80",
+  "tab.border": "#3d4363",
+  "panel.background": "#22263a",
+  "panel.border": "#3d4363",
+  "panelTitle.activeBorder": "#4ade80",
+  "widget.border": "#3d4363",
+  "editorGroup.border": "#3d4363",
+  "editorWidget.background": "#2b3048",
+  "dropdown.background": "#2b3048",
+  "dropdown.border": "#3d4363",
+  "input.background": "#2b3048",
+  "input.border": "#3d4363",
+  "button.background": "#6c70f5",
+  "button.foreground": "#ffffff",
+  "button.secondaryBackground": "#2b3048",
+  "list.activeSelectionBackground": "#2a2f55",
+  "list.inactiveSelectionBackground": "#2b3048",
+  "list.hoverBackground": "#2b3048",
+  "editorLineNumber.foreground": "#646b92",
+  "editorLineNumber.activeForeground": "#e8eaf2",
+  "editor.lineHighlightBackground": "#2b3048",
+  "editor.selectionBackground": "#3b3fc480",
+  "charts.green": "#4ade80",
+  "charts.blue": "#7dd3fc",
+  "charts.yellow": "#fbbf24",
+  "charts.red": "#ff6b6b",
+  "charts.purple": "#8b8ef8",
+  "terminal.background": "#22263a",
+  "terminal.ansiGreen": "#4ade80",
+  "terminal.ansiYellow": "#fbbf24",
+  "terminal.ansiRed": "#ff6b6b",
+  "terminal.ansiBlue": "#6c70f5",
+  "terminal.ansiCyan": "#7dd3fc"
+ },
+ "tokenColors": [
+  {
+   "scope": "comment",
+   "settings": {
+    "foreground": "#8a91b5",
+    "fontStyle": "italic"
+   }
+  },
+  {
+   "scope": [
+    "keyword",
+    "storage.modifier",
+    "storage.type"
+   ],
+   "settings": {
+    "foreground": "#c792ea"
+   }
+  },
+  {
+   "scope": [
+    "support.type",
+    "entity.name.type",
+    "storage.type.std"
+   ],
+   "settings": {
+    "foreground": "#7dd3fc"
+   }
+  },
+  {
+   "scope": "string",
+   "settings": {
+    "foreground": "#4ade80"
+   }
+  },
+  {
+   "scope": "constant.numeric",
+   "settings": {
+    "foreground": "#fbbf24"
+   }
+  },
+  {
+   "scope": "entity.name.function",
+   "settings": {
+    "foreground": "#8b8ef8"
+   }
+  },
+  {
+   "scope": "keyword.operator",
+   "settings": {
+    "foreground": "#8d92aa"
+   }
+  }
+ ]
+}

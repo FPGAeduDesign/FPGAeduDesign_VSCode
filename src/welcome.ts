@@ -7,6 +7,7 @@ import * as vscode from 'vscode';
 import { cuscoScene, cuscoStyle } from './cusco';
 import { Language, language } from './i18n';
 import { getSetting, updateSetting, affectsSetting } from './utils/settings';
+import { applyTheme, chooseTheme, currentTheme, savedTheme, themes } from './themes';
 
 const links: Record<string, string> = {
     youtube: 'https://www.youtube.com/@FPGAeduDesign',
@@ -68,10 +69,12 @@ const texts: Record<Language, Record<string, string>> = {
 
 let panel: vscode.WebviewPanel | undefined;
 /** First run, between the language question and the page: ask the name, then greet with the simulation. */
-let intro: '' | 'name' | 'hello' = '';
+let intro: '' | 'name' | 'theme' | 'hello' = '';
+/** The theme the user had before the first run, to give it back with «Mantener mi tema». */
+let previousTheme: string | undefined;
 
-/** «ask» the language; in it, ask the «name» and say «hello»; then the welcome «page». */
-export type Screen = 'ask' | 'name' | 'hello' | 'page';
+/** «ask» the language; in it, ask the «name», offer a «theme» and say «hello»; then the welcome «page». */
+export type Screen = 'ask' | 'name' | 'theme' | 'hello' | 'page';
 
 /** First name from Git or from the computer account, to say hello. It never leaves the machine. */
 export function friendlyName(gitName: string, account: string): string {
@@ -87,7 +90,7 @@ function userName(): string {
     return friendlyName(git, account);
 }
 
-export function welcomeHtml(lang: Language, extensionPath: string, nonce: string, logo: string, screen: Screen = 'page', name = ''): string {
+export function welcomeHtml(lang: Language, extensionPath: string, nonce: string, logo: string, screen: Screen = 'page', name = '', theme = ''): string {
     const t = texts[lang], folder = path.join(extensionPath, 'resources', 'welcome');
     const icon = (name: string) => name === 'linkedin'
         ? '<svg viewBox="0 0 24 24"><rect width="24" height="24" rx="3"/><text x="12" y="17" text-anchor="middle" font-size="13" font-weight="700">in</text></svg>'
@@ -126,6 +129,11 @@ ${cuscoStyle}
 .begin i{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:#7ee08a;color:#10240f}
 .begin svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;animation:nudge 1.6s ease-in-out infinite}@keyframes nudge{50%{transform:translateX(3px)}}
 .begin:hover{filter:brightness(1.1);box-shadow:0 3px 12px #0005}.begin:focus-visible{outline:1px solid #7ee08a;outline-offset:3px}@media (prefers-reduced-motion:reduce){.begin svg{animation:none}}
+.themes{justify-content:center;gap:12px;margin-top:10px}.first .theme{flex-direction:column;gap:8px;padding:10px;width:132px;font-size:13px;border:2px solid var(--vscode-widget-border,#8886);background:none;color:var(--vscode-foreground)}
+.first .theme[aria-pressed="true"]{border-color:#4fb862}.swatch{display:flex;flex-direction:column;justify-content:center;gap:5px;width:108px;height:64px;padding:0 12px;box-sizing:border-box;border-radius:5px;border:1px solid #8886}.swatch i{height:5px;border-radius:3px}
+.dark{background:#0e1120}.dim{background:#22263a}.light{background:#fff}.keep{background:var(--vscode-editor-background)}.keep i{background:var(--vscode-editor-foreground);opacity:.5}
+.dark i:nth-child(1),.dim i:nth-child(1){background:#4ade80}.dark i:nth-child(2),.dim i:nth-child(2){background:#8b8ef8}.dark i:nth-child(3),.dim i:nth-child(3){background:#fbbf24}.light i:nth-child(1){background:#15803d}.light i:nth-child(2){background:#4f46e5}.light i:nth-child(3){background:#a16207}
+.swatch i:nth-child(2){width:65%}.swatch i:nth-child(3){width:80%}
 </style></head><body>`;
     const tail = `<script nonce="${nonce}">const api=acquireVsCodeApi();document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='name')document.querySelector('[data-save]').click()});document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.open)document.getElementById(d.open).showModal();else if(d.close)document.getElementById(d.close).close();else if(d.save)api.postMessage({name:document.getElementById('name').value});else api.postMessage({...d})});</script>
 </body></html>`;
@@ -141,13 +149,18 @@ ${cuscoStyle}
         const es = lang === 'es';
         return `${head}<div class="first">${mark}<h1>${es ? '¿Cómo te llamas?' : 'What is your name?'}</h1><input id="name" maxlength="40" value="${who}" placeholder="${es ? 'Tu nombre (opcional)' : 'Your name (optional)'}" aria-label="${es ? 'Tu nombre' : 'Your name'}" autofocus><p><small>${es ? 'Solo se guarda en tu equipo.' : 'It is only saved on your computer.'}</small></p>${next(es ? 'Continuar' : 'Continue', 'data-save="name"')}</div>${tail}`;
     }
+    if (screen === 'theme') {
+        const es = lang === 'es';
+        const card = (id: string, label: string, kind: string) => `<button class="theme" data-theme="${id}" aria-pressed="${theme === id}"><span class="swatch ${kind}"><i></i><i></i><i></i></span>${label}</button>`;
+        return `${head}<div class="first">${mark}<h1>${es ? 'Elige cómo se ve' : 'Choose how it looks'}</h1><p><small>${es ? 'Son opcionales. Puedes cambiarlo cuando quieras.' : 'They are optional. You can change it any time.'}</small></p><div class="row themes">${card('keep', es ? 'Mantener mi tema' : 'Keep my theme', 'keep')}${themes.map(x => card(x.id, x.short, x.id)).join('')}</div>${next(es ? 'Continuar' : 'Continue', 'data-start="hello"')}</div>${tail}`;
+    }
     if (screen === 'hello') {
         const hi = lang === 'es' ? `¡Hola${who ? ', ' + who : ''}! Bienvenido a FPGAeduDesign` : `Hi${who ? ', ' + who : ''}! Welcome to FPGAeduDesign`;
         return `${head}<div class="first">${mark}<h1>${hi}</h1><p class="meaning">${t.meaning}</p>${cuscoScene(lang)}<p class="motto">${t.madeIn}</p>${next(lang === 'es' ? 'Empezar' : 'Get started', 'data-start="page"')}</div>${tail}`;
     }
     return `${head}
 <header><img src="${logo}" alt="FPGAeduDesign"><div><h1>FPGAeduDesign</h1><p class="meaning">${t.meaning}</p><p>${t.subtitle}</p></div>
-<div class="row">${choice('es', 'Español')}${choice('en', 'English')}</div></header>
+<div class="row">${choice('es', 'Español')}${choice('en', 'English')}<button data-themes="pick">${lang === 'es' ? 'Tema' : 'Theme'}</button></div></header>
 <section><h2>${t.start}</h2>${['install', 'verify', 'create', 'panel'].map((id, i) => step(id, i + 1)).join('')}
 ${tutorial ? `<div class="row center"><button data-link="tutorial">▶ ${t.tutorial}</button></div>` : ''}</section>
 <section><h2>${t.community}</h2><div class="chats">${chat('whatsapp')}${chat('telegram')}</div>
@@ -170,23 +183,27 @@ function render(context: vscode.ExtensionContext): void {
     panel.title = 'FPGAeduDesign · ' + texts[lang].title;
     const logo = panel.webview.asWebviewUri(vscode.Uri.joinPath(context.extensionUri, 'resources', 'welcome', 'logo.png')).toString();
     panel.webview.html = welcomeHtml(lang, context.extensionUri.fsPath, randomBytes(18).toString('base64'), logo,
-        !getSetting<string>('language', '') ? 'ask' : intro || 'page', context.globalState.get<string>('fpgaedu.name') ?? userName());
+        !getSetting<string>('language', '') ? 'ask' : intro || 'page', context.globalState.get<string>('fpgaedu.name') ?? userName(), currentTheme(previousTheme));
 }
 
 export function showWelcome(context: vscode.ExtensionContext, onStart?: () => void): void {
     if (panel) { panel.reveal(); return; }
     panel = vscode.window.createWebviewPanel('fpgaedu.welcome', 'FPGAeduDesign', vscode.ViewColumn.One,
         { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'resources', 'welcome')] });
-    panel.onDidDispose(() => { panel = undefined; intro = ''; });
+    panel.onDidDispose(() => { panel = undefined; intro = ''; previousTheme = undefined; });
     panel.webview.onDidReceiveMessage(async message => {
         const address = message?.link === 'tutorial' ? tutorial : links[message?.link];
         if (address) { await vscode.env.openExternal(vscode.Uri.parse(address)); }
         else if (actions[message?.action]) { await vscode.commands.executeCommand(actions[message.action]); }
         else if (typeof message?.name === 'string') {
             await context.globalState.update('fpgaedu.name', message.name.trim().slice(0, 40));
-            intro = 'hello';
+            intro = 'theme';
+            previousTheme = savedTheme();
             render(context);
         }
+        else if (typeof message?.theme === 'string') { await applyTheme(message.theme, previousTheme); render(context); }
+        else if (message?.themes) { await chooseTheme(); }
+        else if (message?.start === 'hello') { intro = 'hello'; render(context); }
         else if (message?.start === 'page') { intro = ''; render(context); onStart?.(); }
         else if (message?.language === 'es' || message?.language === 'en') {
             if (!getSetting<string>('language', '')) { intro = 'name'; }
@@ -222,6 +239,7 @@ export function registerWelcome(context: vscode.ExtensionContext): void {
     context.subscriptions.push(
         vscode.commands.registerCommand('fpgaedu.welcome', open),
         vscode.commands.registerCommand('fpgaedu.language', chooseLanguage),
+        vscode.commands.registerCommand('fpgaedu.theme', chooseTheme),
         vscode.workspace.onDidChangeConfiguration(event => {
             if (!affectsSetting(event, 'language')) { return; }
             render(context);

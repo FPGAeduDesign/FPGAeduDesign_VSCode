@@ -1,3 +1,10 @@
+# v0.20.0 · Temas FPGAeduDesign
+
+- Tres temas opcionales: **FPGAeduDesign Dark**, **Dim** y **Light**. Se ofrecen en el primer inicio (con **Mantener mi tema** marcado) y con **FPGAeduDesign: Elegir tema**; nunca se cambian solos.
+- RTL, FSM y Waves usan los colores de la marca, en temas claros y oscuros.
+- RTL: las primitivas de la FPGA (rPLL, OSER10…) y las memorias ya no salen como cajas negras en temas oscuros; tienen color propio, borde discontinuo y leyenda.
+- El pie de la vista ya no muestra una versión antigua.
+
 # v0.19.0 · Flujo en la barra de estado
 
 - **Flujo** en la barra de estado: Código, Síntesis, Enrutado, Bitstream y Programar, cada paso con su estado; al pasar el ratón, su tiempo y resultado (celdas, MHz). Al programar muestra el porcentaje. Desde **Flujo** o **Programar** se elige SRAM o Flash.

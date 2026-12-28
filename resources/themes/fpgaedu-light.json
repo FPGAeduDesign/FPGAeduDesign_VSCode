@@ -1,0 +1,120 @@
+{
+ "name": "FPGAeduDesign Light",
+ "type": "light",
+ "colors": {
+  "editor.background": "#ffffff",
+  "editor.foreground": "#1b1e2e",
+  "foreground": "#1b1e2e",
+  "descriptionForeground": "#5b607a",
+  "focusBorder": "#4f46e5",
+  "sideBar.background": "#f5f6fb",
+  "sideBar.border": "#dadded",
+  "activityBar.background": "#f5f6fb",
+  "activityBar.foreground": "#1b1e2e",
+  "activityBarBadge.background": "#4f46e5",
+  "titleBar.activeBackground": "#f5f6fb",
+  "statusBar.background": "#f5f6fb",
+  "statusBar.border": "#dadded",
+  "statusBar.foreground": "#5b607a",
+  "statusBar.noFolderBackground": "#f5f6fb",
+  "editorGroupHeader.tabsBackground": "#f5f6fb",
+  "tab.activeBackground": "#ffffff",
+  "tab.inactiveBackground": "#f5f6fb",
+  "tab.activeBorderTop": "#15803d",
+  "tab.border": "#dadded",
+  "panel.background": "#ffffff",
+  "panel.border": "#dadded",
+  "panelTitle.activeBorder": "#15803d",
+  "widget.border": "#dadded",
+  "editorGroup.border": "#dadded",
+  "editorWidget.background": "#eef0f8",
+  "dropdown.background": "#eef0f8",
+  "dropdown.border": "#dadded",
+  "input.background": "#eef0f8",
+  "input.border": "#dadded",
+  "button.background": "#4f46e5",
+  "button.foreground": "#ffffff",
+  "button.secondaryBackground": "#eef0f8",
+  "list.activeSelectionBackground": "#dfe1fb",
+  "list.inactiveSelectionBackground": "#eef0f8",
+  "list.hoverBackground": "#eef0f8",
+  "editorLineNumber.foreground": "#a3a8c0",
+  "editorLineNumber.activeForeground": "#1b1e2e",
+  "editor.lineHighlightBackground": "#eef0f8",
+  "editor.selectionBackground": "#c7caf780",
+  "charts.green": "#15803d",
+  "charts.blue": "#0369a1",
+  "charts.yellow": "#a16207",
+  "charts.red": "#c62828",
+  "charts.purple": "#4f46e5",
+  "terminal.background": "#ffffff",
+  "terminal.ansiGreen": "#15803d",
+  "terminal.ansiYellow": "#a16207",
+  "terminal.ansiRed": "#c62828",
+  "terminal.ansiBlue": "#4f46e5",
+  "terminal.ansiCyan": "#0369a1",
+  "list.activeSelectionForeground": "#1b1e2e",
+  "list.activeSelectionIconForeground": "#1b1e2e",
+  "list.focusForeground": "#1b1e2e",
+  "quickInputList.focusForeground": "#1b1e2e",
+  "quickInputList.focusIconForeground": "#1b1e2e",
+  "editorSuggestWidget.selectedForeground": "#1b1e2e",
+  "menu.selectionForeground": "#1b1e2e",
+  "quickInputList.focusBackground": "#dfe1fb",
+  "menu.selectionBackground": "#dfe1fb",
+  "editorSuggestWidget.selectedBackground": "#dfe1fb"
+ },
+ "tokenColors": [
+  {
+   "scope": "comment",
+   "settings": {
+    "foreground": "#6b7089",
+    "fontStyle": "italic"
+   }
+  },
+  {
+   "scope": [
+    "keyword",
+    "storage.modifier",
+    "storage.type"
+   ],
+   "settings": {
+    "foreground": "#8b2fb0"
+   }
+  },
+  {
+   "scope": [
+    "support.type",
+    "entity.name.type",
+    "storage.type.std"
+   ],
+   "settings": {
+    "foreground": "#0369a1"
+   }
+  },
+  {
+   "scope": "string",
+   "settings": {
+    "foreground": "#15803d"
+   }
+  },
+  {
+   "scope": "constant.numeric",
+   "settings": {
+    "foreground": "#a16207"
+   }
+  },
+  {
+   "scope": "entity.name.function",
+   "settings": {
+    "foreground": "#4338ca"
+   }
+  },
+  {
+   "scope": "keyword.operator",
+   "settings": {
+    "foreground": "#5b607a"
+   }
+  }
+ ]
+}

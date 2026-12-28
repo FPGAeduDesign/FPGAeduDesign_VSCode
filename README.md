@@ -22,6 +22,15 @@ Los visores RTL, FSM y Waves permiten acercar con Ctrl+rueda y exportar imágene
 
 En RTL, **Vista → Compacta** reúne cadenas de AND, OR y XOR en símbolos de varias entradas y agrupa multiplexores privados. Los MUX muestran nombres de controles, anchos de bus y condiciones de selección; el detalle de las condiciones largas aparece bajo el puntero. Pulsa una conexión para resaltar la señal, sus ramificaciones y sus terminales. Usa **Ctrl+clic** sobre el cable para consultar su origen HDL. **Esc** o un clic en el fondo limpia el seguimiento y la referencia resaltada.
 
+## Temas
+
+Tres temas opcionales, pensados para que las capturas se vean bien en la web, en GitHub y en documentos. Se ofrecen en el primer inicio y puedes cambiarlos con **FPGAeduDesign: Elegir tema** (`Ctrl+Shift+P`). La extensión funciona igual con cualquier otro tema.
+
+| Dark | Dim | Light |
+|---|---|---|
+| ![Tema Dark](docs/images/tema-dark.png) | ![Tema Dim](docs/images/tema-dim.png) | ![Tema Light](docs/images/tema-light.png) |
+| Web y GitHub | Sesiones largas | LaTeX, papers e impresión |
+
 ## Recorrido
 
 El ejemplo incluido (barrido de LEDs con FSM para Tang Nano 9K) permite probar todo el flujo.
@@ -123,6 +132,8 @@ La extensión es libre y completa. Si te sirve, puedes dejar una estrella en Git
 ![Made in Cusco - Peru for the world](docs/images/cusco-en.png)
 
 FPGAeduDesign stands for **FPGA Education & Design**.
+
+**Themes:** three optional ones (FPGAeduDesign Dark, Dim and Light), offered on first run and with **FPGAeduDesign: Choose theme**.
 
 A digital design environment for VS Code with VHDL, Verilog and SystemVerilog support, made in Cusco, Peru, for the world. Manage projects, explore their architecture, simulate signals, assign pins and program the FPGA from the editor. The extension speaks Spanish and English.
 

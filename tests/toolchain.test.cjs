@@ -216,6 +216,9 @@ test('the welcome page speaks both languages and only opens the official links',
         assert.ok(hello.includes(lang === 'es' ? '>bandera<' : '>flag<'), 'the signals are named in the chosen language');
         const meaning = lang === 'es' ? 'FPGA Educación &amp; Diseño' : 'FPGA Education &amp; Design';
         assert.ok(html.includes(meaning) && hello.includes(meaning) && first.includes('Educación') && first.includes('Education'), 'the name is spelled out');
+        const themed = welcomeHtml(lang, root, 'n', 'logo.png', 'theme', 'Ana', 'keep');
+        for (const id of ['keep', 'dark', 'dim', 'light']) { assert.ok(themed.includes(`data-theme="${id}"`), id); }
+        assert.ok(themed.includes('data-theme="keep" aria-pressed="true"'), 'keeping your theme is the default');
         const asked = welcomeHtml(lang, root, 'n', 'logo.png', 'name', '<Ana">');
         assert.ok(asked.includes('value="&lt;Ana&quot;&gt;"') && asked.includes(lang === 'es' ? '¿Cómo te llamas?' : 'What is your name?'));
         assert.ok(first.indexOf('>Español<') < first.indexOf('>English<') && first.includes('class="main" data-language="es"'), 'Spanish first and highlighted');
@@ -255,7 +258,7 @@ test('the greeting uses the first name and ignores generic accounts', () => {
     for (const account of ['user', 'Admin', 'estudiante01', 'root', '']) { assert.equal(friendlyName('', account), '', account); }
 });
 
-test('first run: language, then name, then the greeting, then the page', async () => {
+test('first run: language, name, theme, greeting and page', async () => {
     const Module = require('node:module'), load = Module._load, root = require('node:path').join(__dirname, '..');
     const settings = {}, state = new Map(), listeners = {}, notices = [];
     let receive;
@@ -265,12 +268,12 @@ test('first run: language, then name, then the greeting, then the page', async (
         env: { language: 'en' }, commands: { registerCommand: () => ({}), executeCommand: async () => {} },
         window: { createWebviewPanel: () => panel, showInformationMessage: async text => { notices.push(text); } },
         workspace: {
-            getConfiguration: () => ({ get: (key, fallback) => settings[key] ?? fallback, update: async (key, value) => { settings[key] = value; listeners.change({ affectsConfiguration: () => true }); } }),
+            getConfiguration: () => ({ get: (key, fallback) => settings[key] ?? fallback, inspect: key => ({ globalValue: settings[key] }), update: async (key, value) => { settings[key] = value; listeners.change({ affectsConfiguration: () => true }); } }),
             onDidChangeConfiguration: handler => { listeners.change = handler; return {}; }
         }
     };
     Module._load = function (request, ...rest) { return request === 'vscode' ? vscode : load.call(this, request, ...rest); };
-    const fresh = () => { for (const key of Object.keys(require.cache)) { if (/out[\\/](welcome|i18n|utils[\\/]settings)\.js$/.test(key)) { delete require.cache[key]; } } };
+    const fresh = () => { for (const key of Object.keys(require.cache)) { if (/out[\\/](welcome|themes|i18n|utils[\\/]settings)\.js$/.test(key)) { delete require.cache[key]; } } };
     try {
         fresh();
         require('../out/welcome').registerWelcome({ subscriptions: [], extensionMode: 1, extensionUri: { fsPath: root }, globalState: { get: key => state.get(key), update: async (key, value) => { state.set(key, value); } } });
@@ -278,7 +281,15 @@ test('first run: language, then name, then the greeting, then the page', async (
         assert.ok(panel.webview.html.includes('data-language="en"') && !panel.webview.html.includes('machu_picchu'));
         await receive({ language: 'es' });
         assert.ok(panel.webview.html.includes('¿Cómo te llamas?'));
+        settings.colorTheme = 'Mi tema';
         await receive({ name: '  Ana  ' });
+        assert.ok(panel.webview.html.includes('data-theme="keep" aria-pressed="true"'));
+        await receive({ theme: 'light' });
+        assert.equal(settings.colorTheme, 'FPGAeduDesign Light');
+        assert.ok(panel.webview.html.includes('data-theme="light" aria-pressed="true"'));
+        await receive({ theme: 'keep' });
+        assert.equal(settings.colorTheme, 'Mi tema', 'keeping your theme gives it back');
+        await receive({ start: 'hello' });
         assert.ok(panel.webview.html.includes('¡Hola, Ana!') && panel.webview.html.includes('machu_picchu'));
         assert.equal(notices.length, 0, 'the reload notice waits for the start button');
         await receive({ start: 'page' });

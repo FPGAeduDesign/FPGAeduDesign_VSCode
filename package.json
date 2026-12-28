@@ -2,7 +2,7 @@
   "name": "fpgaedudesign",
   "displayName": "FPGAeduDesign HDL Workbench",
   "description": "Entorno HDL para VHDL, Verilog y SystemVerilog con RTL jerárquico, FSM, simulación, editor visual de pines y programación FPGA.",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "author": {
     "name": "Roly Sandro Gutierrez Benito"
   },
@@ -88,6 +88,23 @@
   "publisher": "fpgaedudesign",
   "main": "./out/extension.js",
   "contributes": {
+    "themes": [
+      {
+        "label": "FPGAeduDesign Dark",
+        "uiTheme": "vs-dark",
+        "path": "./resources/themes/fpgaedu-dark.json"
+      },
+      {
+        "label": "FPGAeduDesign Dim",
+        "uiTheme": "vs-dark",
+        "path": "./resources/themes/fpgaedu-dim.json"
+      },
+      {
+        "label": "FPGAeduDesign Light",
+        "uiTheme": "vs",
+        "path": "./resources/themes/fpgaedu-light.json"
+      }
+    ],
     "viewsContainers": {
       "activitybar": [
         {
@@ -480,6 +497,12 @@
         "title": "Idioma / Language",
         "category": "FPGAeduDesign",
         "icon": "$(globe)"
+      },
+      {
+        "command": "fpgaedu.theme",
+        "title": "Elegir tema / Choose theme",
+        "category": "FPGAeduDesign",
+        "icon": "$(color-mode)"
       }
     ],
     "configuration": [
@@ -795,6 +818,11 @@
           "command": "fpgaedu.language",
           "when": "view == fpgaedu.projects",
           "group": "2_fpgaedu@2"
+        },
+        {
+          "command": "fpgaedu.theme",
+          "when": "view == fpgaedu.projects",
+          "group": "2_fpgaedu@3"
         }
       ],
       "view/item/context": [

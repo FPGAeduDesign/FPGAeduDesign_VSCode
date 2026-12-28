@@ -224,7 +224,7 @@ export async function schematic(analysis: Analysis, module: string, view: RtlVie
     schematicRendering = rendering.catch(() => undefined);
     const rendered: string = await rendering;
     const svg = rendered.replace('<svg ', '<svg class="rtl-classic" ').replace(/<g s:type="([^"]+)"/g, (tag, type: string) => {
-        const kind = type === 'generic' ? 'module' : /dff|latch/.test(type) ? 'register' : /inputExt|outputExt/.test(type) ? 'port' : type === 'constant' ? 'constant' : /and|or|not|mux|add|sub|eq|lt|le|ge|gt/.test(type) ? 'logic' : 'module';
+        const kind = type === 'split' || type === 'join' ? 'bus' : type === 'generic' ? 'module' : /dff|latch/.test(type) ? 'register' : /inputExt|outputExt/.test(type) ? 'port' : type === 'constant' ? 'constant' : /and|or|not|mux|add|sub|eq|lt|le|ge|gt/.test(type) ? 'logic' : 'module';
         return `${tag} data-kind="${kind}"`;
     });
     const onml = require('onml'), tree = onml.parse(svg);

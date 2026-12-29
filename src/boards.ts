@@ -4,8 +4,8 @@ import * as path from 'path';
 /** A development board described by data: resources/boards/<id>/board.json and its photo. */
 export interface BoardSignal { name: string; pin: string; silk: string; io?: string; drive?: string; pull?: 'DOWN' | 'UP'; aliases?: string[] }
 export interface BoardText { es: string; en: string }
-/** `zones`: [x, y, width, height] on the photo of each view. `vectors`: port base name and its usual synonyms. */
-export interface BoardPeripheral { id: string; name: BoardText; note?: BoardText; zones?: Record<string, number[]>; vectors?: Record<string, string[]>; signals: BoardSignal[] }
+/** `zones`: [x, y, width, height] on the photo of each view, or a list of them when the parts are apart. `vectors`: port base name and its usual synonyms. */
+export interface BoardPeripheral { id: string; name: BoardText; note?: BoardText; zones?: Record<string, number[] | number[][]>; vectors?: Record<string, string[]>; signals: BoardSignal[] }
 export interface BoardView { id: string; name: BoardText; image: string; size: number[] }
 export interface BoardDefinition {
     id: string; label: string; version: string; family: 'gowin'; device: string; chipdb: string; frequency: number;

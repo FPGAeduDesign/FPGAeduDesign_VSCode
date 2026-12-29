@@ -206,14 +206,16 @@
         function showView() {
             const current = board.views.find(item => item.id === view);
             api.show(current);
-            const zones = board.peripherals.filter(item => item.zones && item.zones[view]).map(peripheral => {
-                const [x, y, width, height] = peripheral.zones[view], scale = 600 / current.size[0];
-                const zone = button('board-zone' + (peripheral.id === chosen ? ' selected' : ''), undefined, () => choose(peripheral.id));
-                zone.dataset.peripheral = peripheral.id;
-                zone.title = peripheral.name[language];
-                zone.setAttribute('aria-label', zone.title);
-                Object.assign(zone.style, { left: x * scale + 'px', top: y * scale + 'px', width: width * scale + 'px', height: height * scale + 'px' });
-                return zone;
+            const zones = board.peripherals.filter(item => item.zones && item.zones[view]).flatMap(peripheral => {
+                const area = peripheral.zones[view], rects = Array.isArray(area[0]) ? area : [area], scale = 600 / current.size[0];
+                return rects.map(([x, y, width, height]) => {
+                    const zone = button('board-zone' + (peripheral.id === chosen ? ' selected' : ''), undefined, () => choose(peripheral.id));
+                    zone.dataset.peripheral = peripheral.id;
+                    zone.title = peripheral.name[language];
+                    zone.setAttribute('aria-label', zone.title);
+                    Object.assign(zone.style, { left: x * scale + 'px', top: y * scale + 'px', width: width * scale + 'px', height: height * scale + 'px' });
+                    return zone;
+                });
             });
             api.zones.replaceChildren(...zones);
             for (const tab of bar.querySelectorAll('[data-view]')) { tab.setAttribute('aria-pressed', String(tab.dataset.view === view)); }

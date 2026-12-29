@@ -1,3 +1,7 @@
+# v0.21.1 · Zonas de la Lite-1k
+
+- Explorer Lite-1k: las zonas de clic de la foto coinciden con cada componente, y SW1 y SW2 tienen cada uno la suya.
+
 # v0.21.0 · Explorer Lite-1k
 
 - Nueva placa **Explorer Lite-1k V1.0** (GW1NZ-1): foto, periféricos y restricciones de pines. Los pines sin usar quedan con pull-down y los segmentos E y DP en bajo, para que el display no se encienda solo.

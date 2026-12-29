@@ -16,7 +16,8 @@ test('every board has its photos, valid zones and one voltage per pin', () => {
         for (const view of board.views) { assert.ok(fs.existsSync(path.join(root, 'resources/boards', board.id, view.image)), view.image); }
         const voltage = new Map(), names = new Set();
         for (const peripheral of board.peripherals) {
-            for (const [view, [x, y, width, height]] of Object.entries(peripheral.zones || {})) {
+            const rects = Object.entries(peripheral.zones || {}).flatMap(([view, area]) => (Array.isArray(area[0]) ? area : [area]).map(rect => [view, rect]));
+            for (const [view, [x, y, width, height]] of rects) {
                 const size = board.views.find(item => item.id === view).size;
                 assert.ok(x >= 0 && y >= 0 && x + width <= size[0] && y + height <= size[1], peripheral.id + ' fits in ' + view);
             }

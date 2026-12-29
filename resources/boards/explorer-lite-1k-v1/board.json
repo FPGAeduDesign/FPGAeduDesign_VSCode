@@ -1,0 +1,611 @@
+{
+ "label": "Explorer Lite-1k V1.0",
+ "version": "1.0",
+ "vendor": "FPGAeduDesign",
+ "family": "gowin",
+ "device": "GW1NZ-LV1QN48C6/I5",
+ "chipdb": "GW1NZ-1",
+ "frequency": 27,
+ "programmer": "tangnano1k",
+ "views": [
+  {
+   "id": "front",
+   "name": {
+    "es": "Anverso",
+    "en": "Front"
+   },
+   "image": "board.png",
+   "size": [
+    1000,
+    491
+   ]
+  }
+ ],
+ "unusedPins": {
+  "pull": "DOWN",
+  "low": [
+   27,
+   28
+  ],
+  "except": [
+   42,
+   47
+  ]
+ },
+ "peripherals": [
+  {
+   "id": "clock",
+   "name": {
+    "es": "Reloj 27 MHz",
+    "en": "27 MHz clock"
+   },
+   "signals": [
+    {
+     "name": "clk",
+     "pin": "47",
+     "silk": "CLK",
+     "io": "LVCMOS33",
+     "aliases": [
+      "clock",
+      "sys_clk",
+      "clk27",
+      "clk_27m",
+      "clk_in"
+     ]
+    }
+   ],
+   "zones": {
+    "front": [
+     407,
+     281,
+     53,
+     59
+    ]
+   }
+  },
+  {
+   "id": "leds",
+   "name": {
+    "es": "4 LEDs",
+    "en": "4 LEDs"
+   },
+   "signals": [
+    {
+     "name": "led[0]",
+     "pin": "24",
+     "silk": "LED4",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "led[1]",
+     "pin": "23",
+     "silk": "LED5",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "led[2]",
+     "pin": "22",
+     "silk": "LED6",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "led[3]",
+     "pin": "21",
+     "silk": "LED7",
+     "io": "LVCMOS33"
+    }
+   ],
+   "zones": {
+    "front": [
+     698,
+     365,
+     84,
+     76
+    ]
+   },
+   "vectors": {
+    "led": [
+     "leds",
+     "ld"
+    ]
+   },
+   "note": {
+    "es": "Encienden con 1. Comparten pin con la selección de dígito del display.",
+    "en": "They light with 1. They share pins with the display digit select."
+   }
+  },
+  {
+   "id": "buttons",
+   "name": {
+    "es": "Pulsadores",
+    "en": "Push buttons"
+   },
+   "signals": [
+    {
+     "name": "btn[0]",
+     "pin": "13",
+     "silk": "SW1",
+     "io": "LVCMOS33",
+     "pull": "DOWN"
+    },
+    {
+     "name": "btn[1]",
+     "pin": "44",
+     "silk": "SW2",
+     "io": "LVCMOS33",
+     "pull": "DOWN"
+    }
+   ],
+   "zones": {
+    "front": [
+     39,
+     205,
+     48,
+     238
+    ]
+   },
+   "vectors": {
+    "btn": [
+     "button",
+     "buttons",
+     "key"
+    ]
+   },
+   "note": {
+    "es": "Entregan 1 al presionar.",
+    "en": "They read 1 when pressed."
+   }
+  },
+  {
+   "id": "switches",
+   "name": {
+    "es": "Interruptores DIP",
+    "en": "DIP switches"
+   },
+   "signals": [
+    {
+     "name": "sw[0]",
+     "pin": "20",
+     "silk": "DIP1",
+     "io": "LVCMOS33",
+     "pull": "DOWN"
+    },
+    {
+     "name": "sw[1]",
+     "pin": "19",
+     "silk": "DIP2",
+     "io": "LVCMOS33",
+     "pull": "DOWN"
+    },
+    {
+     "name": "sw[2]",
+     "pin": "18",
+     "silk": "DIP3",
+     "io": "LVCMOS33",
+     "pull": "DOWN"
+    },
+    {
+     "name": "sw[3]",
+     "pin": "17",
+     "silk": "DIP4",
+     "io": "LVCMOS33",
+     "pull": "DOWN"
+    }
+   ],
+   "zones": {
+    "front": [
+     842,
+     345,
+     157,
+     129
+    ]
+   },
+   "vectors": {
+    "sw": [
+     "switch",
+     "switches",
+     "dip",
+     "interruptor"
+    ]
+   },
+   "note": {
+    "es": "Entregan 1 en ON.",
+    "en": "They read 1 when ON."
+   }
+  },
+  {
+   "id": "rgb",
+   "name": {
+    "es": "LED RGB",
+    "en": "RGB LED"
+   },
+   "signals": [
+    {
+     "name": "rgb[0]",
+     "pin": "9",
+     "silk": "LEDR",
+     "io": "LVCMOS33",
+     "aliases": [
+      "led_r",
+      "ledr"
+     ]
+    },
+    {
+     "name": "rgb[1]",
+     "pin": "11",
+     "silk": "LEDG",
+     "io": "LVCMOS33",
+     "aliases": [
+      "led_g",
+      "ledg"
+     ]
+    },
+    {
+     "name": "rgb[2]",
+     "pin": "10",
+     "silk": "LEDB",
+     "io": "LVCMOS33",
+     "aliases": [
+      "led_b",
+      "ledb"
+     ]
+    }
+   ],
+   "zones": {
+    "front": [
+     466,
+     325,
+     50,
+     42
+    ]
+   },
+   "vectors": {
+    "rgb": [
+     "led_rgb"
+    ]
+   },
+   "note": {
+    "es": "Verde y azul comparten pin con la UART.",
+    "en": "Green and blue share pins with the UART."
+   }
+  },
+  {
+   "id": "display",
+   "name": {
+    "es": "Display de 7 segmentos",
+    "en": "7-segment display"
+   },
+   "signals": [
+    {
+     "name": "seg[0]",
+     "pin": "34",
+     "silk": "A",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "seg[1]",
+     "pin": "32",
+     "silk": "B",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "seg[2]",
+     "pin": "30",
+     "silk": "C",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "seg[3]",
+     "pin": "29",
+     "silk": "D",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "seg[4]",
+     "pin": "28",
+     "silk": "E",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "seg[5]",
+     "pin": "33",
+     "silk": "F",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "seg[6]",
+     "pin": "31",
+     "silk": "G",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "seg[7]",
+     "pin": "27",
+     "silk": "DP",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "dig[0]",
+     "pin": "24",
+     "silk": "DIG1",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "dig[1]",
+     "pin": "23",
+     "silk": "DIG2",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "dig[2]",
+     "pin": "22",
+     "silk": "DIG3",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "dig[3]",
+     "pin": "21",
+     "silk": "DIG4",
+     "io": "LVCMOS33"
+    }
+   ],
+   "zones": {
+    "front": [
+     642,
+     133,
+     295,
+     180
+    ]
+   },
+   "vectors": {
+    "seg": [
+     "segment",
+     "segments",
+     "segmentos"
+    ],
+    "dig": [
+     "digit",
+     "digits",
+     "an"
+    ]
+   },
+   "note": {
+    "es": "Cátodo común: segmentos y dígitos se activan con 1. dig[0] es el de la izquierda.",
+    "en": "Common cathode: segments and digits are active high. dig[0] is the leftmost."
+   }
+  },
+  {
+   "id": "uart",
+   "name": {
+    "es": "UART (CH340)",
+    "en": "UART (CH340)"
+   },
+   "signals": [
+    {
+     "name": "uart_tx",
+     "pin": "10",
+     "silk": "TX",
+     "io": "LVCMOS33",
+     "aliases": [
+      "tx",
+      "txd"
+     ]
+    },
+    {
+     "name": "uart_rx",
+     "pin": "11",
+     "silk": "RX",
+     "io": "LVCMOS33",
+     "aliases": [
+      "rx",
+      "rxd"
+     ],
+     "pull": "UP"
+    }
+   ],
+   "zones": {
+    "front": [
+     0,
+     28,
+     129,
+     93
+    ]
+   },
+   "note": {
+    "es": "Comparte pines con el LED RGB.",
+    "en": "Shares pins with the RGB LED."
+   }
+  },
+  {
+   "id": "i2c",
+   "name": {
+    "es": "I2C (OLED)",
+    "en": "I2C (OLED)"
+   },
+   "signals": [
+    {
+     "name": "scl",
+     "pin": "28",
+     "silk": "SCL",
+     "io": "LVCMOS33",
+     "aliases": [
+      "i2c_scl"
+     ]
+    },
+    {
+     "name": "sda",
+     "pin": "27",
+     "silk": "SDA",
+     "io": "LVCMOS33",
+     "aliases": [
+      "i2c_sda"
+     ]
+    }
+   ],
+   "zones": {
+    "front": [
+     799,
+     0,
+     107,
+     73
+    ]
+   },
+   "note": {
+    "es": "Comparte pines con los segmentos E y DP.",
+    "en": "Shares pins with segments E and DP."
+   }
+  },
+  {
+   "id": "lcd",
+   "name": {
+    "es": "LCD 1602",
+    "en": "LCD 1602"
+   },
+   "signals": [
+    {
+     "name": "lcd_rs",
+     "pin": "31",
+     "silk": "RS",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "lcd_rw",
+     "pin": "32",
+     "silk": "RW",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "lcd_e",
+     "pin": "33",
+     "silk": "E",
+     "io": "LVCMOS33",
+     "aliases": [
+      "lcd_en"
+     ]
+    },
+    {
+     "name": "lcd_d[0]",
+     "pin": "34",
+     "silk": "D0",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "lcd_d[1]",
+     "pin": "35",
+     "silk": "D1",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "lcd_d[2]",
+     "pin": "38",
+     "silk": "D2",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "lcd_d[3]",
+     "pin": "39",
+     "silk": "D3",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "lcd_d[4]",
+     "pin": "40",
+     "silk": "D4",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "lcd_d[5]",
+     "pin": "41",
+     "silk": "D5",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "lcd_d[6]",
+     "pin": "42",
+     "silk": "D6",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "lcd_d[7]",
+     "pin": "43",
+     "silk": "D7",
+     "io": "LVCMOS33"
+    }
+   ],
+   "zones": {
+    "front": [
+     236,
+     0,
+     491,
+     59
+    ]
+   },
+   "vectors": {
+    "lcd_d": [
+     "lcd_data"
+    ]
+   },
+   "note": {
+    "es": "Comparte pines con el display y la PSRAM.",
+    "en": "Shares pins with the display and the PSRAM."
+   }
+  },
+  {
+   "id": "psram",
+   "name": {
+    "es": "PSRAM SPI 8 MB",
+    "en": "8 MB SPI PSRAM"
+   },
+   "signals": [
+    {
+     "name": "psram_cs",
+     "pin": "42",
+     "silk": "CS",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "psram_sck",
+     "pin": "6",
+     "silk": "SCK",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "psram_mosi",
+     "pin": "40",
+     "silk": "SIO0",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "psram_miso",
+     "pin": "39",
+     "silk": "SIO1",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "psram_sio2",
+     "pin": "38",
+     "silk": "SIO2",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "psram_sio3",
+     "pin": "41",
+     "silk": "SIO3",
+     "io": "LVCMOS33"
+    }
+   ],
+   "zones": {
+    "front": [
+     323,
+     126,
+     76,
+     59
+    ]
+   },
+   "note": {
+    "es": "Opcional. Comparte pines con la LCD.",
+    "en": "Optional. Shares pins with the LCD."
+   }
+  }
+ ]
+}

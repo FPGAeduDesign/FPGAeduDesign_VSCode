@@ -1,3 +1,7 @@
+# v0.21.0 · Explorer Lite-1k
+
+- Nueva placa **Explorer Lite-1k V1.0** (GW1NZ-1): foto, periféricos y restricciones de pines. Los pines sin usar quedan con pull-down y los segmentos E y DP en bajo, para que el display no se encienda solo.
+
 # v0.20.0 · Temas FPGAeduDesign
 
 - Tres temas opcionales: **FPGAeduDesign Dark**, **Dim** y **Light**. Se ofrecen en el primer inicio (con **Mantener mi tema** marcado) y con **FPGAeduDesign: Elegir tema**; nunca se cambian solos.

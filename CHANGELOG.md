@@ -1,3 +1,7 @@
+# v0.21.2 · Diagramas de estados completos
+
+- El estado inicial ya no desaparece del diagrama cuando ningún otro vuelve a él (por ejemplo, el arranque de una pantalla). La recuperación que hacía la extensión no funcionaba con el formato de nombres de las versiones nuevas de Yosys.
+
 # v0.21.1 · Zonas de la Lite-1k
 
 - Explorer Lite-1k: las zonas de clic de la foto coinciden con cada componente, y SW1 y SW2 tienen cada uno la suya.

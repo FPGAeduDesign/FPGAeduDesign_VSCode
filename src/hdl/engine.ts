@@ -66,9 +66,11 @@ function startAtInitialState(rtlil: string, candidates: string[], before: any, o
     }
     let module = '';
     let count = 0;
-    return rtlil.replace(/^module \\(\S+)$|^  cell \$dff (.+)\n[\s\S]*?^  end$/gm, (block: string, name?: string, cell?: string) => {
-        if (name) { module = name; return block; }
-        const initial = initials.get(module + '/' + (/connect \\Q \\(\S+)\s*$/m.exec(block)?.[1] || ''));
+    // Newer Yosys writes names as "$pub@12  # \name"; older releases write "\name".
+    return rtlil.replace(/^module (\S+(?: {2}# \S+)?)$|^  cell \$dff (.+)\n[\s\S]*?^  end$/gm, (block: string, name?: string, cell?: string) => {
+        if (name) { module = rtlilCellName(name).replace(/^\\/, ''); return block; }
+        const q = /connect \\Q (\S+)(?: {2}# \\Q (\S+))?\s*$/m.exec(block);
+        const initial = initials.get(module + '/' + (q?.[2] || q?.[1] || '').replace(/^\\/, ''));
         // A loose wire, not a constant: with a constant reset Yosys still drops the state.
         const wire = 'fpgaedu_noreset_' + count++;
         return !initial ? block : `  wire \\${wire}\n` + block.replace('cell $dff ' + cell + '\n', () => `cell $adff ${cell}\n    parameter \\ARST_POLARITY 1'1\n    parameter \\ARST_VALUE ${initial.length}'${initial}\n    connect \\ARST \\${wire}\n`);
@@ -98,11 +100,12 @@ export async function analyze(project: HdlProject, tools: Tools, log: (s: string
     const netlistPath = path.join(directory, 'netlist.json');
     const diagramPath = path.join(directory, 'diagram.json');
     let rtlil = path.join(directory, 'fsm.il');
+    const undetected = path.join(directory, 'before-fsm.il');
     let converted: { file: string; text: string } | undefined;
     // Views need original-source markers. The automatic board frontend may use a plugin that omits them.
     const viewProject = project.language === 'vhdl' && project.vhdlFrontend === 'auto' ? { ...project, vhdlFrontend: 'synth' as const } : project;
     const command = await prepareYosysCommand(viewProject, tools.yosys, top => [
-        ...primitiveLibraries(project.board, tools.yosys, tools.env), `hierarchy -check -top ${top}`, 'proc', 'opt -nodffe -nosdff', `write_json ${q(originalPath)}`, 'fsm_detect', 'fsm_extract', 'fsm_opt',
+        ...primitiveLibraries(project.board, tools.yosys, tools.env), `hierarchy -check -top ${top}`, 'proc', 'opt -nodffe -nosdff', `write_json ${q(originalPath)}`, `write_rtlil ${q(undetected)}`, 'fsm_detect', 'fsm_extract', 'fsm_opt',
         `write_rtlil ${q(rtlil)}`, `write_json ${q(intermediate)}`, 'opt_clean', `write_json ${q(diagramPath)}`, 'fsm_map', 'opt_clean', `write_json ${q(netlistPath)}`
     ], { ghdl: tools.ghdl, env: tools.env, log, cancel, onConverted: (file, text) => { converted = { file, text }; } });
     try { await execute(command.command[0], command.command.slice(1), project.basePath, tools.env, log, cancel); }
@@ -112,7 +115,8 @@ export async function analyze(project: HdlProject, tools: Tools, log: (s: string
     const netlist = JSON.parse(fs.readFileSync(netlistPath, 'utf8'));
     let diagram = JSON.parse(fs.readFileSync(diagramPath, 'utf8'));
     if (converted) {
-        const candidates = initializedFsmCandidates(project, before);
+        // Checked before detection: a machine Yosys does detect also loses a start state that nothing returns to.
+        const candidates = initializedFsmCandidates(project, original);
         if (candidates.length) {
             const selection = path.join(directory, 'initialized-fsm.selection');
             const recovered = path.join(directory, 'initialized-fsm.json');
@@ -123,14 +127,14 @@ export async function analyze(project: HdlProject, tools: Tools, log: (s: string
             fs.writeFileSync(script, asciiText([
                 `yosys read_rtlil ${tq(resettable)}`, 'yosys select -clear',
                 `yosys select -read ${tq(selection)}`, 'yosys setattr -set fsm_encoding {"auto"}',
-                'yosys select -clear', 'yosys fsm_extract', 'yosys fsm_opt', 'yosys opt_clean',
+                'yosys select -clear', 'yosys fsm_detect', 'yosys fsm_extract', 'yosys fsm_opt', 'yosys opt_clean',
                 `yosys write_rtlil ${tq(recoveredRtlil)}`, `yosys write_json ${tq(recovered)}`
             ].join('\n') + '\n', [project.basePath]));
             try {
                 log('FSM view: checking enumerated registers with an initial value.\n');
-                fs.writeFileSync(resettable, startAtInitialState(fs.readFileSync(rtlil, 'utf8'), candidates, before, original));
+                fs.writeFileSync(resettable, startAtInitialState(fs.readFileSync(undetected, 'utf8'), candidates, original, original));
                 await execute(tools.yosys, ['-c', script], directory, tools.env, log, cancel);
-                fs.writeFileSync(recoveredRtlil, fs.readFileSync(recoveredRtlil, 'utf8').replace(/connect \\ARST \\fpgaedu_noreset_\d+/g, () => "connect \\ARST 1'0"));
+                fs.writeFileSync(recoveredRtlil, fs.readFileSync(recoveredRtlil, 'utf8').replace(/connect \\ARST (?:\S+ {2}# \\ARST )?\\fpgaedu_noreset_\d+/g, () => "connect \\ARST 1'0"));
                 before = removeDummyReset(JSON.parse(fs.readFileSync(recovered, 'utf8')));
                 diagram = removeDummyReset(JSON.parse(fs.readFileSync(recovered, 'utf8')));
                 rtlil = recoveredRtlil;

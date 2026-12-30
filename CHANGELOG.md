@@ -1,3 +1,10 @@
+# v0.23.0 · Esquemático que se puede leer
+
+- **Buscar señal o celda:** escribe un nombre y el diagrama va hasta ahí y lo resalta. Enter pasa al siguiente resultado.
+- Se corrige un dibujo suelto, sin conexiones, que aparecía en módulos con un `case` sin valor por defecto.
+- **Arrastra para moverte** y usa el **minimapa** para saber en qué parte estás.
+- La leyenda muestra solo los colores que aparecen en el diagrama.
+
 # v0.22.0 · Placa y pines, rediseñada
 
 Para las placas Explorer:

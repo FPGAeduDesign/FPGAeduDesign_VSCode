@@ -406,6 +406,8 @@
 "Compuertas": "Gates",
 "Ver fuente del módulo": "Show module source",
 "Sin FSM detectada": "No FSM detected",
+"Buscar señal o celda": "Find signal or cell",
+"Sin resultados": "No results",
 "Analiza el proyecto para ver la jerarquía RTL elaborada por Yosys.": "Analyze the project to see the RTL hierarchy elaborated by Yosys.",
 "Celda": "Cell",
 "Lógica": "Logic",

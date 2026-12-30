@@ -160,15 +160,101 @@
             group.setAttribute('role','button'); group.setAttribute('aria-label',caption); group.setAttribute('tabindex','0'); } });
         if(!hierarchy.length || hierarchy.at(-1).module !== currentModule) hierarchy=[{module:currentModule,label:moduleLabel(currentModule),view:currentView}];
         $('hierarchyPath').replaceChildren(); hierarchy.forEach((item,index) => { const button=node('button',item.label,$('hierarchyPath'));button.title=item.label;button.addEventListener('click',()=>{hierarchy=hierarchy.slice(0,index+1);requestRtl(item.module,item.view||'logic');}); });
-        selectCell(''); enable();
+        selectCell(''); enable(); indexDiagram();
         if (metadata.preserveView && !rtlAutoFit) { scroller.scrollLeft = scroll.left; scroller.scrollTop = scroll.top; }
         else { rtlAutoFit = true; frame(fitSchematic); }
         applyPendingFollow();
     }
-    function zoom(value,manual=true) { if(manual)rtlAutoFit=false;value = Math.max(1, Math.min(1600, Math.round(value))); $('zoom').value = value; $('zoomValue').textContent = value + ' %'; const svg = $('diagram').querySelector('svg'); if (svg) svg.style.width = `${svgWidth * value / 100}px`; }
+    function zoom(value,manual=true) { if(manual)rtlAutoFit=false;value = Math.max(1, Math.min(1600, Math.round(value))); $('zoom').value = value; $('zoomValue').textContent = value + ' %'; const svg = $('diagram').querySelector('svg'); if (svg) svg.style.width = `${svgWidth * value / 100}px`; drawMap(); }
     $('zoom').addEventListener('input', () => zoom(Number($('zoom').value)));
+    const readableZoom = 100;
     function fitSchematic() { const svg=$('diagram').querySelector('svg');if(!svg)return;const box=svg.viewBox?.baseVal, height=box?.height || Number.parseFloat(svg.getAttribute('height')) || 400;zoom(Math.min((($('diagram').clientWidth || 700)-30)/svgWidth,(($('diagram').clientHeight || 350)-30)/height)*100,false);$('diagram').scrollTop=0;$('diagram').scrollLeft=0; }
     $('fit').addEventListener('click',()=>{rtlAutoFit=true;fitSchematic();});
+    function centre(items) {
+        const host=$('diagram'), rects=items.map(item=>item.getBoundingClientRect()), view=host.getBoundingClientRect();
+        const middle=(low,high)=>(Math.min(...rects.map(rect=>rect[low]))+Math.max(...rects.map(rect=>rect[high])))/2;
+        host.scrollLeft+=middle('left','right')-(view.left+view.width/2);
+        host.scrollTop+=middle('top','bottom')-(view.top+view.height/2);
+    }
+    // Search by name: signals light up their whole net, cells are selected.
+    let found = new Map(), lastSearch = '', nextMatch = 0;
+    function indexDiagram() {
+        found = new Map(); lastSearch = ''; $('rtlSearch').value = ''; $('rtlSearchCount').textContent = '';
+        const add = (name, entry) => { if (!name || name.startsWith('$')) return; const list = found.get(name) || []; list.push(entry); found.set(name, list); };
+        const nets = new Set();
+        for (const item of $('diagram').querySelectorAll('.rtl-net-hit[data-rtl-label], .rtl-terminal[data-rtl-label]')) {
+            const name = item.dataset.rtlLabel.replace(/ · \d+ bits?$/, ''), key = name + ' ' + item.dataset.rtlNet;
+            if (name !== 'Señal interna' && !/^[01xz]+$|^\$/i.test(name) && !nets.has(key)) { nets.add(key); add(name, { net: item.dataset.rtlNet }); }
+        }
+        // Ports are found as signals; constants and bus splitters are not something anyone looks up.
+        for (const cell of cells) {
+            const group = cellGroup(cell.name);
+            if (!group || ['port', 'constant'].includes(group.dataset.kind) || ['split', 'join'].includes(group.getAttribute('s:type'))) continue;
+            for (const name of new Set([cell.name.startsWith('$') ? '' : cell.name, cell.entity, cell.label])) add(name, { cell: cell.name });
+        }
+        $('rtlSearchList').replaceChildren(); for (const name of [...found.keys()].sort((a, b) => a.localeCompare(b))) node('option', undefined, $('rtlSearchList')).value = name;
+        $('rtlSearch').disabled = !found.size;
+        const kinds = new Set([...$('diagram').querySelectorAll('g[data-kind]')].map(group => group.dataset.kind));
+        for (const item of document.querySelectorAll('[data-legend]')) item.hidden = Boolean(kinds.size) && !kinds.has(item.dataset.legend);
+        const drawing = $('diagram').querySelector('svg')?.cloneNode(true);
+        if (drawing) {
+            drawing.querySelectorAll('title,[data-ui-only]').forEach(item => item.remove());
+            drawing.querySelectorAll('*').forEach(item => { for (const attr of ['id', 'tabindex', 'role', 'data-cell', 'data-rtl-net', 'data-rtl-bits']) item.removeAttribute(attr); });
+            drawing.removeAttribute('style'); drawing.setAttribute('width', '100%'); drawing.setAttribute('height', '100%');
+        }
+        $('rtlMapDrawing').replaceChildren(...(drawing ? [drawing] : []));
+    }
+    function cellGroup(name) { return [...$('diagram').querySelectorAll('[data-cell]')].find(group => group.dataset.cell === name); }
+    function search(again) {
+        const typed = $('rtlSearch').value.trim().toLowerCase(); $('rtlSearchCount').textContent = '';
+        if (!typed) { lastSearch = ''; clearRoute(); return; }
+        const names = [...found.keys()], exact = names.filter(name => name.toLowerCase() === typed);
+        const matches = (exact.length ? exact : names.filter(name => name.toLowerCase().includes(typed))).flatMap(name => found.get(name));
+        if (!matches.length) { $('rtlSearchCount').textContent = 'Sin resultados'; return; }
+        nextMatch = again && typed === lastSearch ? (nextMatch + 1) % matches.length : 0; lastSearch = typed;
+        if (matches.length > 1) $('rtlSearchCount').textContent = (nextMatch + 1) + ' / ' + matches.length;
+        const match = matches[nextMatch];
+        if (Number($('zoom').value) < readableZoom) zoom(readableZoom);
+        if (match.cell) { selectCell(match.cell); centre([cellGroup(match.cell)]); }
+        else { const route = [...$('diagram').querySelectorAll('[data-rtl-net]')].find(item => item.dataset.rtlNet === match.net); if (route) { selectRoute(route); centre([route]); } }
+    }
+    $('rtlSearch').addEventListener('change', () => { if ($('rtlSearch').value.trim().toLowerCase() !== lastSearch) search(false); });
+    $('rtlSearch').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); search(true); } });
+    // The map appears only while the diagram is larger than its window.
+    const mapSize = { width: 190, height: 150 };
+    function drawMap() {
+        const host = $('diagram'), svg = host.querySelector('svg'), map = $('rtlMap');
+        const big = svg && $('rtlMapDrawing').firstChild && (host.scrollWidth > host.clientWidth + 4 || host.scrollHeight > host.clientHeight + 4);
+        map.hidden = !big; if (!big) return;
+        const drawn = svg.getBoundingClientRect(), view = host.getBoundingClientRect(); if (!drawn.width || !drawn.height) return;
+        const k = Math.min(mapSize.width / drawn.width, mapSize.height / drawn.height);
+        map.style.width = drawn.width * k + 'px'; map.style.height = drawn.height * k + 'px';
+        const clamp = (value, max) => Math.max(0, Math.min(max, value)), left = clamp(view.left - drawn.left, drawn.width), top = clamp(view.top - drawn.top, drawn.height);
+        const frameStyle = $('rtlMapView').style;
+        frameStyle.left = left * k + 'px'; frameStyle.top = top * k + 'px';
+        frameStyle.width = (clamp(view.right - drawn.left, drawn.width) - left) * k + 'px'; frameStyle.height = (clamp(view.bottom - drawn.top, drawn.height) - top) * k + 'px';
+    }
+    $('diagram').addEventListener('scroll', drawMap);
+    function mapMove(event) {
+        const host = $('diagram'), map = $('rtlMap').getBoundingClientRect(), drawn = host.querySelector('svg')?.getBoundingClientRect(), view = host.getBoundingClientRect();
+        if (!drawn || !map.width) return;
+        rtlAutoFit = false;
+        host.scrollLeft += drawn.left + (event.clientX - map.left) / map.width * drawn.width - (view.left + view.width / 2);
+        host.scrollTop += drawn.top + (event.clientY - map.top) / map.height * drawn.height - (view.top + view.height / 2);
+    }
+    $('rtlMap').addEventListener('pointerdown', event => { event.preventDefault(); $('rtlMap').setPointerCapture?.(event.pointerId); mapMove(event); });
+    $('rtlMap').addEventListener('pointermove', event => { if (event.buttons & 1) mapMove(event); });
+    // Drag to move; a press that did not move is still a click.
+    let drag, dragged = false;
+    $('diagram').addEventListener('pointerdown', event => { dragged = false; if (event.button !== 0) return; const host = $('diagram'); drag = { x: event.clientX, y: event.clientY, left: host.scrollLeft, top: host.scrollTop }; });
+    window.addEventListener('pointermove', event => {
+        if (!drag) return; const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+        if (!(event.buttons & 1)) { drag = undefined; $('diagram').classList.remove('rtl-dragging'); return; }
+        if (!dragged && Math.hypot(dx, dy) < 5) return;
+        dragged = true; rtlAutoFit = false; $('diagram').classList.add('rtl-dragging'); $('diagram').scrollLeft = drag.left - dx; $('diagram').scrollTop = drag.top - dy;
+    });
+    window.addEventListener('pointerup', () => { drag = undefined; $('diagram').classList.remove('rtl-dragging'); });
+    $('diagram').addEventListener('click', event => { if (dragged) { dragged = false; event.stopImmediatePropagation(); } }, true);
     $('actualSize').addEventListener('click', () => zoom(100));
     function selectCell(name) {
         clearRoute();
@@ -391,6 +477,6 @@
     }
     waves = new globalThis.FpgaeduWaves({ send, notice, vscode, changed });
     window.addEventListener('message',event=>{const m=event.data;if(!m||typeof m.type!=='string')return;workflow?.message(m);switch(m.type){case'waveControl':waves.control(m);break;case'imageExportRequest':void graphics.export(m.view,m.format);break;case'viewContext':applyView(m.view);break;case'selectMachine':if(analysis?.fsms[m.machine]){$('machines').value=m.machine;showFsm();}break;case'waveMode':waves.setMode(m.mode);break;case'uiSettings':$('internalViews').hidden=Boolean(dedicated)||!m.internalTabs;break;case'navigate':if(m.view==='tools')drawer(true);else if(['schematic','fsm','waves','pins'].includes(m.view))tab(m.view);break;case'project':showProject(m.project);break;case'analysis':showAnalysis(m.result,m.preserveView);break;case'rtlStatus':showRtlStatus(m);break;case'schematic':showSvg(m.svg,m);break;case'toolSettings':toolSettings(m);break;case'toolsSaved':notice('');if(dedicated==='tools'){$('toolStatus').textContent='Herramientas guardadas. Puedes volver a tu vista.';}else drawer(false);break;case'simulation':waves.simulation(m);if(m.mode!=='interactive')tab('waves');break;case'interactiveReady':waves.ready(m);if(waves.mode==='interactive')tab('waves');break;case'testbenchInvalidated':waves.clear('testbench');break;case'clearTrace':waves.clear();break;case'interactiveInvalidated':waves.invalidateInteractive(m.session);break;case'interactiveDeferred':waves.defer(m.session);break;case'invalidated':case'projectReset':notice('');clearRoute();analysisState=undefined;graphics.context=null;graphics.setSelection(null);$('fsmEdit').disabled=true;$('fsmReset').disabled=true;analysis=undefined;cells=[];currentModule='';selectedCell='';hierarchy=[];fsmSelection=undefined;$('hierarchyPath').replaceChildren();$('fsmSource').disabled=true;$('fsmSelectionTitle').textContent='Analiza las fuentes actuales.';$('fsmSelectionCondition').textContent='';$('cells').replaceChildren();$('cellType').textContent='Analiza las fuentes actuales.';$('cellPorts').textContent='';$('cellHint').textContent='';$('diagram').replaceChildren();$('fsmDiagram').replaceChildren();$('modules').replaceChildren();$('machines').replaceChildren();$('transitions').querySelector('tbody').replaceChildren();waves.clear();$('schematicHint').textContent='Analiza RTL para ver la lógica.';$('schematicHint').hidden=false;$('cellInspector').hidden=true;showRtlStatus(undefined);break;case'busy':if(m.value)notice('');busy=m.value;waves.busyChanged(m.value,m.action);$('state').textContent=busy?'Ejecutando…':project?.language.toUpperCase()||'Sin proyecto';if(!busy&&!$('notice').classList.contains('error'))notice('');enable();break;case'error':if(m.projectPath&&m.projectPath!==project?.path)break;if(!waves.error(m))notice(m.text,true);break;case'notice':notice(m.text);break;}});
-    if(globalThis.ResizeObserver){const resize=new ResizeObserver(()=>{if(!$('schematic').hidden&&rtlAutoFit)fitSchematic();if(!$('fsm').hidden&&fsmAutoFit)fitFsm();});resize.observe($('diagram'));resize.observe($('fsmDiagram'));}
+    if(globalThis.ResizeObserver){const resize=new ResizeObserver(()=>{if(!$('schematic').hidden){if(rtlAutoFit)fitSchematic();else drawMap();}if(!$('fsm').hidden&&fsmAutoFit)fitFsm();});resize.observe($('diagram'));resize.observe($('fsmDiagram'));}
     if(dedicated){applyView(dedicated);if(globalThis.FpgaeduResultLayout)resultLayout=new globalThis.FpgaeduResultLayout(send,dedicated,waves);changed();}enable();send('ready');
 })();

@@ -78,9 +78,23 @@ export function schematicModule(analysis: Analysis, module: string, view: RtlVie
             connections
         };
     }
-    const result = projected || selected;
+    const result = withoutDontCares(projected || selected);
     return view === 'compact' ? compactModule(result) : result;
 }
+/**
+ * A case without a default leaves inputs that are all "x". The drawing tool would take equal runs of them for one signal
+ * and draw a wire from nowhere to nowhere, so each such input is left unconnected instead.
+ */
+function withoutDontCares(module: any): any {
+    const dontCare = (cell: any, pin: string, bits: any[]) => cell.port_directions?.[pin] !== 'output' && bits.length > 1 && bits.every(bit => bit === 'x');
+    const cells = Object.entries(module.cells || {}) as [string, any][];
+    if (!cells.some(([, cell]) => Object.entries(cell.connections || {}).some(([pin, bits]) => dontCare(cell, pin, bits as any[])))) { return module; }
+    // Far above the real nets: the drawing tool numbers its constants right after those.
+    let free = 1_000_000;
+    return { ...module, cells: Object.fromEntries(cells.map(([name, cell]) => [name, { ...cell, connections: Object.fromEntries(
+        (Object.entries(cell.connections || {}) as [string, any[]][]).map(([pin, bits]) => [pin, dontCare(cell, pin, bits) ? bits.map(() => free++) : bits])) }])) };
+}
+
 export function interfacePreview(project: HdlProject, analysis?: Analysis, module = analysis?.top || project.top || 'top'): any {
     const compiled = analysis?.netlist.modules[module], unit = findDeclaredUnit(declaredUnits(project), module, compiled?.attributes);
     if (!compiled && !unit) { return undefined; }

@@ -1,3 +1,7 @@
+# v0.25.1 · Vista «Compuertas» al reabrir
+
+- **Corrección:** al reabrir el esquemático en la vista «Compuertas», el selector mostraba «Interfaz».
+
 # v0.25.0 · Diagramas de estados más claros
 
 - Una flecha marca el estado inicial.

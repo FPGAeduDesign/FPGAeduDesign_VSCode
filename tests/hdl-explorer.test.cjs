@@ -605,3 +605,5 @@ test('a wire can be followed into a submodule and back up, arriving with the mat
         assert.ok(x.d.querySelector('[data-rtl-net="5,6"]').classList.contains('rtl-route-selected'),'back in the parent, lit is selected');
     }finally{x.dom.window.close()}
 });
+
+test('a reopened schematic keeps its gate view even when the drawing arrives before the analysis',()=>{const x=ui('schematic');try{x.send({type:'project',project});x.send({type:'schematic',module:'demo_top',view:'gates',cells:[],svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>'});assert.strictEqual(x.d.getElementById('rtlView').value,'gates');x.send({type:'analysis',result:{top:'demo_top',modules:[{name:'demo_top',cells:0,gateView:true}],fsms:[],warnings:[]}});assert.strictEqual(x.d.getElementById('rtlView').value,'gates');}finally{x.w.close();}});

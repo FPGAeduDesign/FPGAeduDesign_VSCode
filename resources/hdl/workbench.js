@@ -38,7 +38,7 @@
         $('enterModuleText').textContent=Number.isInteger(chosen?.fsmIndex)?'Abrir FSM':currentView==='interface'?'Abrir arquitectura':'Entrar al módulo';$('enterModule').setAttribute('aria-label',$('enterModuleText').textContent);$('enterModule').title=$('enterModuleText').textContent;
         const gateView = analysis?.modules.find(module => module.name === (currentModule || analysis.top))?.gateView;
         if (gateView && !gateViewOption.isConnected) { $('rtlView').append(gateViewOption); }
-        if (!gateView && gateViewOption.isConnected) { if ($('rtlView').value === 'gates') { $('rtlView').value = 'logic'; } gateViewOption.remove(); }
+        if (analysis && !gateView && gateViewOption.isConnected && currentView !== 'gates') { if ($('rtlView').value === 'gates') { $('rtlView').value = 'logic'; } gateViewOption.remove(); }
         $('rtlView').disabled=busy||!project;for(const option of $('rtlView').options)option.disabled=option.value!=='interface'&&(!analysis||analysisState?.stale);
         const available = !!analysis && !analysisState?.stale;
         $('rtlFsm').hidden = !available || !analysis.fsms.length;
@@ -148,7 +148,7 @@
         svg.style.width = `${svgWidth * Number($('zoom').value) / 100}px`; svg.style.height = 'auto';
         const scroller = $('diagram'), scroll = { left: scroller.scrollLeft, top: scroller.scrollTop };
         scroller.replaceChildren(document.importNode(svg, true));
-        cells = metadata.cells || []; links = metadata.links || { instances:{}, ports:{} }; currentModule = metadata.module || $('modules').value;currentView=metadata.view||'logic';$('rtlView').value=currentView.startsWith('block:')?'blocks':currentView;$('schematicHint').hidden=true;
+        cells = metadata.cells || []; links = metadata.links || { instances:{}, ports:{} }; currentModule = metadata.module || $('modules').value;currentView=metadata.view||'logic';if(currentView==='gates'&&!gateViewOption.isConnected)$('rtlView').append(gateViewOption);$('rtlView').value=currentView.startsWith('block:')?'blocks':currentView;$('schematicHint').hidden=true;
         if ([...$('modules').options].some(option => option.value === currentModule)) $('modules').value = currentModule;
         const names = new Set(cells.map(cell => cell.name));
         $('diagram').querySelectorAll('g[id]').forEach(group=>{const name=group.id.slice(5),kind=group.dataset.kind,type=group.getAttribute('s:type');if(group.id.startsWith('cell_')&&!names.has(name)&&(kind==='constant'||type==='split'||type==='join'))cells.push({name,type:kind==='constant'?'Constante':'Conexión de bus',label:kind==='constant'?'Constante · '+(group.querySelector('text')?.textContent||name):'Conexión de bus',ports:[],source:false,sourceKind:'related',sourceFallback:true});});

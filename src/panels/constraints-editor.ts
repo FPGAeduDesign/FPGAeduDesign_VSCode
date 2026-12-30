@@ -488,6 +488,7 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
 
     private getHTML(webview: Webview): string {
         const boardPanelUri = webview.asWebviewUri(Uri.joinPath(this._context.extensionUri, 'webview-js', 'board-panel.js'));
+        const pinCardsUri = webview.asWebviewUri(Uri.joinPath(this._context.extensionUri, 'webview-js', 'pin-cards.js'));
         const toolkitUri = webview.asWebviewUri(Uri.joinPath(this._context.extensionUri, 'node_modules', '@vscode', 'webview-ui-toolkit', 'dist', 'toolkit.js'));
         const mainUri = webview.asWebviewUri(Uri.joinPath(this._context.extensionUri, 'webview-js', 'constraints-editor.js'));
         const codiconsUri = webview.asWebviewUri(Uri.joinPath(this._context.extensionUri, 'node_modules', '@vscode', 'codicons', 'dist', 'codicon.css'));
@@ -509,6 +510,7 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
                     <meta name="viewport" content="width=device-width, initial-scale=1.0">
                     <script type="module" src="${toolkitUri}"></script>
                     <script type="module" src="${boardPanelUri}"></script>
+                    <script type="module" src="${pinCardsUri}"></script>
                     <script type="module" src="${mainUri}"></script>
                     <link rel="stylesheet" href="${codiconsUri}">
                     <title>FPGAeduDesign · Placa y pines</title>
@@ -736,6 +738,39 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
                         #pad-port-picker button,.constraint-cell {cursor:pointer;}
                         #pad-port-picker button:disabled {opacity:.55;cursor:default;}
                         #pad-port-picker select {max-width:100%;}
+                        #auto-slot button{font:inherit;cursor:pointer;border:0;border-radius:2px;padding:5px 11px;background:var(--vscode-button-background);color:var(--vscode-button-foreground);}
+                        #refresh-ports{font:inherit;cursor:pointer;background:transparent;color:var(--vscode-foreground);border:1px solid var(--vscode-panel-border,#555);border-radius:2px;padding:4px 9px;}
+                        #refresh-ports[hidden],#show-templates[hidden],#board-fit[hidden],#ports-note[hidden],.panel-bar[hidden]{display:none;}
+                        #ports-note{margin:4px 0;color:var(--vscode-descriptionForeground);}
+                        #proposal-slot .panel-line{display:grid;grid-template-columns:auto minmax(60px,1fr) minmax(90px,1fr) minmax(0,1fr);gap:8px;align-items:center;padding:2px 0;}
+                        #proposal-slot .panel-actions{display:flex;gap:6px;margin:6px 0;}#proposal-slot button{font:inherit;cursor:pointer;color:var(--vscode-foreground);background:transparent;border:1px solid var(--vscode-panel-border,#555);border-radius:4px;padding:3px 9px;}
+                        #proposal-slot button.panel-main{background:var(--vscode-button-background);color:var(--vscode-button-foreground);border-color:transparent;}
+                        #proposal-slot h4{margin:8px 0 4px;}#proposal-slot small{color:var(--vscode-descriptionForeground);}
+                        .cards-mode h1{width:100%;}#card-tools{display:flex;flex:1;justify-content:flex-end;align-items:center;gap:12px;flex-wrap:wrap;font-weight:400;}#card-tools[hidden],#auto-slot[hidden],#port-cards[hidden],#port-ask[hidden]{display:none;}
+                        #port-search{font:inherit;width:190px;padding:5px 9px;border-radius:4px;border:1px solid var(--vscode-panel-border,#555);background:var(--vscode-dropdown-background);color:var(--vscode-dropdown-foreground);}
+                        .card-progress{width:140px;height:6px;border-radius:3px;background:var(--vscode-panel-border,#333);overflow:hidden;}.card-progress i{display:block;height:100%;background:#3fae5a;}.card-progress[hidden]{display:none;}
+                        #editor-container.cards-mode #pins-workspace{grid-template-columns:minmax(340px,460px) minmax(360px,1fr);}
+                        .cards-mode #table-title-section,.cards-mode #table,.cards-mode .board-zoom,.cards-mode #board-popup h3,.cards-mode #board-selection-hint,.cards-mode .panel-chips,.cards-mode .panel-detail>small,.cards-mode .panel-detail .panel-signal{display:none!important;}
+                        .cards-mode #board-popup-container.board-inline{position:sticky;top:8px;align-self:start;}.cards-mode .board-inline #board-popup{border:0;background:transparent;padding:0;}.cards-mode .board-inline #board-scroll{max-height:none;margin:0;overflow:hidden;}
+                        .port-card{border:1px solid var(--vscode-panel-border,#333);border-radius:8px;padding:10px 14px;margin:0 0 10px;background:var(--vscode-sideBar-background);}.port-card[hidden]{display:none;}
+                        .port-card.pending{border-color:var(--vscode-editorWarning-foreground,#d7a800);}.port-card.selected{border-color:#3fae5a;}
+                        .port-card header{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;cursor:pointer;}.port-card header small,#port-ask small{color:var(--vscode-descriptionForeground);}
+                        .port-row{display:grid;grid-template-columns:minmax(118px,.8fr) 14px minmax(0,1.3fr) 92px;gap:8px;align-items:center;padding:4px 6px;border-radius:4px;cursor:pointer;}.port-row[hidden]{display:none;}
+                        .port-row.selected,.port-row.asked{background:var(--vscode-list-hoverBackground);}.port-row code{overflow-wrap:anywhere;font-size:12px;}.port-row.unknown code{font-style:italic;color:var(--vscode-descriptionForeground);}
+                        .port-row .port-pin{max-width:none;}.port-arrow{color:var(--vscode-descriptionForeground);}.port-ok{color:#3fae5a;text-align:center;}.port-miss{color:var(--vscode-editorWarning-foreground,#d7a800);text-align:center;}
+                        #port-cards button,#port-ask button{font:inherit;cursor:pointer;border-radius:4px;border:1px solid var(--vscode-panel-border,#555);background:transparent;color:var(--vscode-foreground);padding:4px 10px;}
+                        #port-cards button.port-add{border:0;color:var(--vscode-descriptionForeground);padding:4px 0;}
+                        #port-cards button.port-use,#port-ask button.ask-best{background:var(--vscode-button-background);color:var(--vscode-button-foreground);border-color:transparent;}
+                        #port-ask{text-align:left;margin:10px 0;padding:12px 14px;border:1px solid var(--vscode-editorWarning-foreground,#d7a800);border-radius:8px;background:var(--vscode-sideBar-background);}
+                        #port-ask small{display:block;margin:4px 0 8px;}.ask-choices{display:flex;flex-wrap:wrap;gap:6px;}
+                        @media(max-width:800px){#editor-container.cards-mode #pins-workspace{grid-template-columns:minmax(0,1fr);}.cards-mode #board-popup-container.board-inline{position:static;}}
+                        #turn-board{font:inherit;cursor:pointer;background:transparent;color:var(--vscode-foreground);border:1px solid var(--vscode-panel-border,#555);border-radius:2px;padding:4px 9px;}#turn-board[hidden]{display:none;}
+                        .cards-mode .board-inline #board-popup.standing{display:grid;grid-template-columns:auto minmax(260px,1fr);grid-template-rows:auto 1fr;column-gap:16px;align-items:start;}
+                        .cards-mode #board-popup.standing #board-scroll{grid-column:1;grid-row:1/span 2;overflow:hidden;}.cards-mode #board-popup.standing #port-ask{grid-column:2;grid-row:1;margin-top:0;}.cards-mode #board-popup.standing #board-panel{grid-column:2;grid-row:2;text-align:left;}.cards-mode #board-popup.standing #pad-port-picker{grid-column:2;}
+                        .port-pin{width:100%;max-width:240px;font:inherit;padding:4px 6px;border-radius:3px;background:var(--vscode-dropdown-background);color:var(--vscode-dropdown-foreground);border:1px solid var(--vscode-dropdown-border,transparent);}
+                        #constraints-table tr.port-pending td:first-child{box-shadow:inset 3px 0 var(--vscode-editorWarning-foreground,#d7a800);}
+                        #constraints-table tr.port-pending .port-pin{border-color:var(--vscode-editorWarning-foreground,#d7a800);}
+                        #constraints-table tr.port-unknown td:first-child{color:var(--vscode-descriptionForeground);font-style:italic;}
                         .constraint-cell {border-color:transparent;background:transparent;text-align:start;overflow-wrap:anywhere;}
                         .constraint-cell:hover {background:var(--vscode-list-hoverBackground);}
                         #pin-options>summary {cursor:pointer;color:var(--vscode-descriptionForeground);}
@@ -776,7 +811,7 @@ export class ConstraintsEditor implements CustomEditorProvider<ConstraintsFileDo
                             </div>
                             <div id="panel-side">
                                 <section id="edit-row">
-                                  <details id="pin-options"><summary>Opciones de la asignación</summary>
+                                  <details id="pin-options"><summary>Opciones avanzadas</summary>
                                     <h3 id="edit-panel-title">
                                         <span>Asignación seleccionada</span>
                                         <vscode-button id="remove-constraint" appearance="icon" aria-label="Remove Constraint">

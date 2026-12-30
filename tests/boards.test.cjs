@@ -84,6 +84,7 @@ test('editor: choose a peripheral on the photo, assign, automatic assignment and
         window.requestAnimationFrame = callback => callback();
         const loaded = new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
         window.eval(fs.readFileSync(path.join(root, 'webview-js/board-panel.js'), 'utf8'));
+        window.eval(fs.readFileSync(path.join(root, 'webview-js/pin-cards.js'), 'utf8'));
         window.eval(fs.readFileSync(path.join(root, 'webview-js/constraints-editor.js'), 'utf8'));
         await loaded;
         const send = (type, body) => window.dispatchEvent(new window.MessageEvent('message', { data: { type, body } }));

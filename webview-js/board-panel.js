@@ -103,6 +103,8 @@
         const bar = element('div', 'panel-bar'), chips = element('div', 'panel-chips'), warnings = element('div', 'panel-warnings');
         const detail = element('div', 'panel-detail'), proposal = element('div', 'panel-proposal');
         root.append(bar, proposal, warnings, chips, detail);
+        // The editor can lift the proposal and the automatic button above its table, next to the ports.
+        api.proposalSlot?.append(proposal);
         api.anchor.after(root);
 
         function apply(items) {
@@ -221,7 +223,7 @@
             for (const tab of bar.querySelectorAll('[data-view]')) { tab.setAttribute('aria-pressed', String(tab.dataset.view === view)); }
         }
 
-        function choose(id) {
+        function choose(id, silent) {
             chosen = id;
             const peripheral = board.peripherals.find(item => item.id === id);
             // A peripheral that only exists on the other side turns the board over.
@@ -229,13 +231,17 @@
             showView();
             for (const chip of chips.children) { chip.setAttribute('aria-pressed', String(chip.dataset.peripheral === id)); }
             showDetail();
+            if (!silent) { api.chosen?.(id); }
         }
 
         return {
+            /** Marks a peripheral without answering back to the editor. */
+            highlight(id) { if (board && id && id !== chosen) { choose(id, true); } },
             /** Shows a board, or hides the panel when the board is not described by data. */
             setBoard(definition, chosenLanguage) {
                 board = definition; language = chosenLanguage === 'en' ? 'en' : 'es'; waiting = undefined; chosen = undefined;
                 root.hidden = !board;
+                api.autoSlot?.replaceChildren(); proposal.replaceChildren();
                 if (!board) { api.zones.replaceChildren(); return; }
                 view = board.views[0].id;
                 bar.replaceChildren(...board.views.map(item => {
@@ -243,7 +249,9 @@
                     tab.dataset.view = item.id;
                     return tab;
                 }));
-                if (api.editable()) { bar.append(button('panel-main panel-auto', T().auto, () => assign())); }
+                // A single side needs no tab.
+                bar.hidden = board.views.length < 2 && Boolean(api.autoSlot);
+                if (api.editable()) { (api.autoSlot || bar).append(button('panel-main panel-auto', T().auto, () => { assign(); proposal.scrollIntoView?.({ block: 'nearest' }); })); }
                 chips.replaceChildren(...board.peripherals.map(peripheral => {
                     const chip = button('panel-chip', peripheral.name[language], () => choose(peripheral.id));
                     chip.dataset.peripheral = peripheral.id;

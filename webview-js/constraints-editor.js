@@ -658,8 +658,35 @@ function main() {
     let boardZoom='fit',effectiveScale=1;
     function setBoardZoom(value){const centerX=(boardHost.scrollLeft+boardHost.clientWidth/2)/effectiveScale,centerY=(boardHost.scrollTop+boardHost.clientHeight/2)/effectiveScale;boardZoom=value==='fit'?'fit':Number(value);fitBoard();if(boardZoom!=='fit'){boardHost.scrollLeft=Math.max(0,centerX*effectiveScale-boardHost.clientWidth/2);boardHost.scrollTop=Math.max(0,centerY*effectiveScale-boardHost.clientHeight/2);}else{boardHost.scrollLeft=0;boardHost.scrollTop=0;}}
     boardFit.onclick=()=>setBoardZoom('fit');boardScale.onchange=()=>setBoardZoom(boardScale.value);
-    function fitBoard(){const image=Object.values(boardImages).find(image=>!image.classList.contains('hide'));if(!image||!image.naturalWidth)return;const height=image.naturalHeight*600/image.naturalWidth;effectiveScale=boardZoom==='fit'?Math.min(1,Math.max(.01,boardHost.clientWidth/600)):boardZoom;boardCanvas.style.transform='scale('+effectiveScale+')';boardCanvas.style.height=height+'px';boardStage.style.width=(600*effectiveScale)+'px';boardStage.style.height=(height*effectiveScale)+'px';boardHost.style.height=Math.min(420,height*effectiveScale)+'px';boardScale.value=String(boardZoom);boardScale.querySelector('[value="fit"]').textContent='Ajustado · '+Math.round(effectiveScale*100)+' %';boardFit.setAttribute('aria-pressed',String(boardZoom==='fit'));}
-    if(globalThis.ResizeObserver)new ResizeObserver(fitBoard).observe(boardHost);
+    // A long board is shown standing only when that makes it bigger; the user may still keep it flat.
+    let boardTurn = vscode.getState?.()?.boardTurn, standing = false;
+    const turnButton = document.createElement('button');
+    turnButton.type = 'button'; turnButton.id = 'turn-board'; turnButton.hidden = true;
+    function fitBoard(){
+        const image=Object.values(boardImages).find(image=>!image.classList.contains('hide'));if(!image||!image.naturalWidth)return;
+        const height=image.naturalHeight*600/image.naturalWidth, described=Boolean(definition);
+        const width=described?boardPopup.clientWidth:boardHost.clientWidth;
+        const flat=described?Math.min(width/600,Math.max(280,window.innerHeight*.56)/height):Math.min(1,width/600);
+        // Standing needs room beside the photo for the question and the peripheral.
+        // Its height is what is left under the heading, so the foot of the board is never cut off.
+        const room=described?window.innerHeight-Math.max(0,boardPopup.getBoundingClientRect().top+(window.scrollY||0))-12:0;
+        const upright=described?Math.min(room/600,(width-290)/height):0;
+        // Described boards have no zoom: the photo always fits whole, with nothing to scroll.
+        if(described){boardZoom='fit';}
+        const gains=described&&boardZoom==='fit'&&upright>flat*1.1;
+        standing=gains&&boardTurn!=='flat';
+        effectiveScale=boardZoom!=='fit'?boardZoom:Math.max(.01,standing?upright:flat);
+        const shownWidth=(standing?height:600)*effectiveScale, shownHeight=(standing?600:height)*effectiveScale;
+        boardCanvas.style.transform=(standing?'translateX('+height*effectiveScale+'px) rotate(90deg) ':'')+'scale('+effectiveScale+')';
+        boardCanvas.style.height=height+'px';boardStage.style.width=shownWidth+'px';boardStage.style.height=shownHeight+'px';
+        boardHost.style.height=Math.min(described?Infinity:420,shownHeight)+'px';boardHost.style.width=standing?shownWidth+'px':'';
+        boardStage.style.marginInline=described?'auto':'';document.getElementById('board-popup').classList.toggle('standing',standing);
+        turnButton.hidden=!gains;turnButton.textContent=(standing?'▭ ':'▯ ')+(language==='en'?(standing?'Lay flat':'Stand up'):(standing?'Echar placa':'Parar placa'));
+        boardScale.value=String(boardZoom);boardScale.querySelector('[value="fit"]').textContent='Ajustado · '+Math.round(effectiveScale*100)+' %';boardFit.setAttribute('aria-pressed',String(boardZoom==='fit'));
+    }
+    turnButton.onclick = () => { boardTurn = standing ? 'flat' : 'standing'; vscode.setState?.({ ...vscode.getState?.(), boardTurn }); fitBoard(); };
+    window.addEventListener('resize', fitBoard);
+    if(globalThis.ResizeObserver){const observer=new ResizeObserver(()=>requestAnimationFrame(fitBoard));observer.observe(boardHost);observer.observe(boardPopup);}
     for(const image of Object.values(boardImages))image.addEventListener('load',fitBoard);
     let isEditable = false;
     let templates = {}
@@ -691,6 +718,153 @@ function main() {
     cancelPad.textContent = 'Cancelar';
     pinPicker.append(pinLabel, portChoice, applyPad, cancelPad);
     boardHint.after(pinPicker);
+
+    // Boards described by data list every Top port, with or without a pin.
+    let topPorts = [], portsState = 'idle';
+    const autoSlot = document.createElement('span'), proposalSlot = document.createElement('div'), portsNote = document.createElement('p');
+    autoSlot.id = 'auto-slot'; proposalSlot.id = 'proposal-slot'; portsNote.id = 'ports-note';
+    const refreshPorts = document.createElement('button');
+    refreshPorts.type = 'button'; refreshPorts.id = 'refresh-ports'; refreshPorts.hidden = true;
+    refreshPorts.textContent = '↻'; refreshPorts.title = refreshPorts.ariaLabel = 'Volver a leer los puertos del Top';
+    document.getElementById('table-title-section').after(proposalSlot, portsNote);
+    refreshPorts.onclick = () => { portsState = 'loading'; requestPorts(); updateConstraintsTable(); };
+
+    const pinsIn = location => String(location || '').split(',').map(value => value.trim()).filter(value => /^\d+$/.test(value));
+
+    /** Each use of each pin, grouped by peripheral; the header only adds the pins nothing else uses. */
+    function pinChoices() {
+        const choices = [], listed = new Set();
+        const peripherals = definition.peripherals.filter(item => item.id !== 'gpio').concat(definition.peripherals.filter(item => item.id === 'gpio'));
+        for (const peripheral of peripherals) {
+            for (const signal of peripheral.signals) {
+                if (peripheral.id === 'gpio' && listed.has(signal.pin)) { continue; }
+                listed.add(signal.pin);
+                const group = peripheral.name[language];
+                choices.push({ pin: signal.pin, group, silk: signal.silk, signal });
+                // A differential pair may also be written as two ports, one per pin.
+                const halves = pinsIn(signal.pin);
+                if (halves.length === 2) { halves.forEach((pin, half) => choices.push({ pin, group, silk: signal.silk + (half ? '−' : '+'), signal })); }
+            }
+        }
+        return choices;
+    }
+
+    function pinSelect(name, index, location) {
+        const select = document.createElement('select');
+        select.className = 'port-pin';
+        select.setAttribute('aria-label', 'Pin de ' + name);
+        const current = pinsIn(location).join(',');
+        select.append(new Option(language === 'en' ? '— no pin —' : '— sin pin —', ''));
+        const groups = new Map();
+        // A shared pin is shown with the name that fits the port: SCL rather than the segment wired to the same pin.
+        const asked = globalThis.FpgaBoards?.match(definition, [name])[0]?.signal?.silk;
+        let found = !current, chosen;
+        for (const choice of pinChoices()) {
+            if (!groups.has(choice.group)) { const group = document.createElement('optgroup'); group.label = choice.group; groups.set(choice.group, group); }
+            const owner = pinsIn(choice.pin).map(pin => pinOwner(pin, index ?? -1)).find(Boolean);
+            const option = new Option(choice.silk + ' · ' + choice.pin + (owner ? (language === 'en' ? ' (used by ' : ' (usa ') + owner.name + ')' : ''), choice.pin);
+            option.disabled = Boolean(owner);
+            if (current && choice.pin === current) { found = true; if (!chosen || choice.silk === asked) { chosen = option; } }
+            groups.get(choice.group).append(option);
+        }
+        if (!found) { select.append(new Option('pin ' + current, current)); }
+        select.append(...groups.values());
+        select.value = current;
+        if (chosen) { chosen.selected = true; }
+        select.onclick = event => event.stopPropagation();
+        select.onchange = () => setRowPin(name, index, select.value);
+        return select;
+    }
+
+    function removeRow(index) {
+        vscode.postMessage({ type: 'edit', editType: 'deletion', rowIndex: index, rowValue: constraintsTable.rowsData[index] });
+        constraintsTable.rowsData.splice(index, 1);
+        assigningRow = null; editRowIndex = null;
+    }
+
+    function setRowPin(name, index, value) {
+        if (!isEditable) { return; }
+        closePadPicker();
+        const choices = pinChoices().filter(choice => choice.pin === value);
+        const signal = (choices.find(choice => choice.signal.drive) || choices[0])?.signal;
+        const wanted = value.includes(',') ? { standard: signal?.io } : { ...boardPanel?.optionsFor(value) };
+        if (!value) {
+            if (index !== null) { removeRow(index); }
+        } else if (index === null) {
+            const row = { name, location: value, options: '', ...(signal?.drive ? { drive: signal.drive } : {}) };
+            for (const [field, option] of Object.entries(wanted)) { if (option) { row[field] = option; } }
+            recalculateOptions(row);
+            editRowIndex = constraintsTable.rowsData.length;
+            constraintsTable.rowsData.push(row);
+            vscode.postMessage({ type: 'edit', editType: 'addition', rowIndex: editRowIndex, rowValue: row });
+        } else {
+            // A pull the previous pin asked for does not follow the port to the new one.
+            const row = constraintsTable.rowsData[index], previous = boardPanel?.optionsFor(pinsIn(row.location)[0]) || {};
+            if (previous.pullMode && row.pullMode === previous.pullMode && !wanted.pullMode) { wanted.pullMode = ''; }
+            constraintsTable.rowsData[index] = { ...row, location: value };
+            vscode.postMessage({ type: 'edit', editType: 'change', rowIndex: index, field: 'location', newValue: value });
+            editRowIndex = index;
+            for (const [field, option] of Object.entries(wanted)) { if (option !== undefined) { setOption(index, field, option); } }
+        }
+        updateConstraintsTable();
+        updateEditWindow();
+    }
+
+    /** The Top ports in their order, then the rows whose name the Top does not have. */
+    function portEntries() {
+        const rows = constraintsTable.rowsData, used = new Set();
+        const entries = [];
+        for (const port of topPorts) {
+            const index = rows.findIndex((row, at) => row.name === port && !used.has(at));
+            // The negative half of a differential pair is constrained by the positive one.
+            const positive = port.replace(/_n(?=(\[\d+\])?$)/i, '_p');
+            if (index < 0 && positive !== port && rows.some(row => row.name === positive && pinsIn(row.location).length > 1)) { continue; }
+            if (index >= 0) { used.add(index); }
+            entries.push({ name: port, index: index < 0 ? null : index, inTop: true });
+        }
+        rows.forEach((row, index) => { if (!used.has(index)) { entries.push({ name: row.name, index, inTop: !topPorts.length }); } });
+        return entries;
+    }
+
+    function updatePortsHeader() {
+        const described = Boolean(definition);
+        editorContainer.classList.toggle('cards-mode', described);
+        showTemplateWindowBtn.hidden = described;
+        boardFit.hidden = described;
+        refreshPorts.hidden = autoSlot.hidden = !described;
+        if (cards) { cards.tools.hidden = cards.list.hidden = !described; if (!described) { cards.ask.hidden = true; } }
+        portsNote.hidden = !described || portsState === 'ready';
+        portsNote.textContent = portsState === 'loading' ? (language === 'en' ? 'Reading the Top ports…' : 'Leyendo los puertos del Top…')
+            : portsState === 'failed' ? (language === 'en' ? 'The Top ports could not be read. Check the code and press ↻.' : 'No se pudieron leer los puertos del Top. Revisa el código y pulsa ↻.') : '';
+    }
+
+    /** The peripheral a port is wired to; a shared pin goes where the name of the port says. */
+    function peripheralOf(name, location) {
+        const pin = pinsIn(location).join(','), found = globalThis.FpgaBoards?.match(definition, [name])[0];
+        if (found?.signal && pinsIn(found.signal.pin).join(',') === pin) { return found.peripheral; }
+        return definition.peripherals.find(item => item.signals.some(signal => pinsIn(signal.pin).join(',') === pin))
+            || definition.peripherals.find(item => item.signals.some(signal => pinsIn(location).every(one => pinsIn(signal.pin).includes(one))));
+    }
+
+    let chosenPeripheral;
+    const cards = globalThis.FpgaCards?.create({
+        state: () => ({ definition, language, entries: portEntries(), rows: constraintsTable.rowsData, editable: isEditable, selected: editRowIndex, chosen: chosenPeripheral,
+            topPorts: topPorts.length, pinsIn, owner: pinOwner, peripheralOf }),
+        pinSelect, assign: setRowPin, addSignal: () => addConstraintBtn.click(),
+        choose: id => { chosenPeripheral = id; boardPanel?.highlight(id); cards.render(); },
+        select: (index, id) => {
+            assigningRow = null; closePadPicker(); editRowIndex = index;
+            if (id) { chosenPeripheral = id; boardPanel?.highlight(id); }
+            updateEditWindow(); cards.render();
+        }
+    });
+    const editorContainer = document.getElementById('editor-container');
+    if (cards) {
+        editorContainer.querySelector('h1').append(cards.tools);
+        cards.tools.append(turnButton, refreshPorts, autoSlot);
+        document.getElementById('table').before(cards.list);
+        document.getElementById('board-popup').append(cards.ask);
+    }
 
     function requestPorts() {
         if (readingPorts) { return; }
@@ -759,17 +933,16 @@ function main() {
     }
 
     const updateConstraintsTable = () => {
-        if (constraintsTable.rowsData.length === 0) {
-            noConstrainsMsg.classList.remove('hide');
-        } else if (!noConstrainsMsg.classList.contains('hide')) {
-            noConstrainsMsg.classList.add('hide');
-        }
+        updatePortsHeader();
+        if (definition && cards) { boardPanel?.refresh(); cards.render(); return; }
+        noConstrainsMsg.classList.toggle('hide', constraintsTable.rowsData.length > 0);
         const head=document.createElement('thead'),heading=document.createElement('tr');
         for(const column of constraintsTable.columnDefinitions){const th=document.createElement('th');th.textContent=column.title;heading.append(th);}head.append(heading);
         const body = document.createElement('tbody');
         constraintsTable.rowsData.forEach((data, index) => {
             const row = document.createElement('tr');
             row.classList.toggle('highlight', index === editRowIndex);
+            row.dataset.index = index;
             for (const column of constraintsTable.columnDefinitions) {
                 const cell = document.createElement('td');
                 const field = column.columnDataKey;
@@ -921,7 +1094,8 @@ function main() {
             boardImages.registry = definitionImage;
             boardPanel = FpgaBoards.create({
                 anchor: boardHost, zones, rows: () => constraintsTable.rowsData, editable: () => isEditable, requestPorts, selectPin,
-                apply: applyAssignments, setOption,
+                apply: applyAssignments, setOption, autoSlot, proposalSlot,
+                chosen: id => { chosenPeripheral = id; cards?.touch(id); cards?.list.querySelector('[data-group="' + id + '"]')?.scrollIntoView?.({ block: 'nearest' }); },
                 show: view => { definitionImage.src = view.uri; definitionImage.alt = definition.label + ' · ' + view.name[language]; requestAnimationFrame(fitBoard); }
             });
         }
@@ -1191,7 +1365,7 @@ function main() {
             }
             const rows = constraintsTable.querySelectorAll('tbody tr');
             rows.forEach((row) => {
-                if (row.rowIndex === (editRowIndex + 1) && row.rowIndex > 0) {
+                if (editRowIndex !== null && row.dataset.index === String(editRowIndex)) {
                     if (!row.classList.contains('highlight')) {
                         row.classList.add('highlight');
                     }
@@ -1660,6 +1834,7 @@ function main() {
 					} else {
 						// Load the initial image into the canvas.
 						await loadFile(body.value, [], body.uri);
+						if (definition) { portsState = 'loading'; updateConstraintsTable(); requestPorts(); }
 						return;
 					}
 				}
@@ -1672,6 +1847,9 @@ function main() {
                 {
                     readingPorts = false;
                     ports = Array.isArray(body.ports) ? body.ports : [];
+                    portsState = ports.length ? 'ready' : 'failed';
+                    topPorts = ports;
+                    if (definition) { updateConstraintsTable(); }
                     updatePortList();
                     showPortChoices();
                     boardPanel?.ports(ports);

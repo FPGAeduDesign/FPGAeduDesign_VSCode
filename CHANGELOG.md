@@ -1,3 +1,13 @@
+# v0.22.0 · Placa y pines, rediseñada
+
+Para las placas Explorer:
+
+- Los puertos del Top aparecen en tarjetas por periférico; arriba, los que faltan, con un botón para usar el pin sugerido.
+- Foto grande de la placa. Debajo pregunta dónde conectar el puerto pendiente; al tocar una zona ofrece sus pines libres.
+- El pin se elige en la misma fila, con los nombres impresos en la placa. Los pares del HDMI se distinguen (CK+, CK−, D0+…).
+- La placa se muestra parada cuando así se ve más grande; "Parar placa" / "Echar placa" lo cambia.
+- Buscador de puertos, barra de avance y "Asignación automática" arriba.
+
 # v0.21.2 · Diagramas de estados completos
 
 - El estado inicial ya no desaparece del diagrama cuando ningún otro vuelve a él (por ejemplo, el arranque de una pantalla). La recuperación que hacía la extensión no funcionaba con el formato de nombres de las versiones nuevas de Yosys.

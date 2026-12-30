@@ -11,16 +11,14 @@ Entorno de diseño digital para VS Code con soporte de VHDL, Verilog y SystemVer
 | Herramienta | Qué puedes hacer |
 |---|---|
 | Proyectos | Crear un proyecto vacío o un ejemplo, gestionar Sources y Testbenches, elegir el Top y explorar sus instancias. |
-| RTL | Inspeccionar interfaces y circuitos jerárquicos, compactar compuertas y multiplexores, seguir conexiones y consultar el HDL asociado a los elementos del diagrama. |
-| FSM | Explorar estados y transiciones, consultar sus condiciones y fuentes, ajustar la disposición y exportar el diagrama. |
+| RTL | Ver el circuito en [cinco vistas](#vistas-del-esquemático), de la caja de la entidad a las compuertas; entrar en cada bloque, seguir conexiones y saltar al HDL. |
+| FSM | Ver el diagrama con su estado inicial, leer la tabla de transiciones, saltar al código de cada condición, ajustar la disposición y exportar. |
 | Waves | Ejecutar un testbench o editar estímulos interactivos, desglosar buses, generar reloj y valores aleatorios, recorrer flancos y medir con cursores A/B. |
 | Flujo | Ver cada paso, desde el código hasta la placa, con su estado, tiempo y resultado (celdas, MHz), y abrir su salida completa. |
-| Placa y pines | Asignar puertos desde la placa interactiva o su tabla y editar restricciones CST, PCF o LPF según el perfil. |
+| Placa y pines | Asignar puertos por periférico (LEDs, display, pulsadores…) junto a la foto de la placa, o de forma automática, y guardar CST, PCF o LPF según el perfil. |
 | Implementación y programación | Generar el bitstream y programar SRAM o Flash con las herramientas del perfil seleccionado. El detalle de ejecución aparece en Output → FPGAeduDesign. |
 
 Los visores RTL, FSM y Waves permiten acercar con Ctrl+rueda y exportar imágenes PNG o SVG. Waves adapta sus controles al ancho del editor y puede simular hasta milisegundos según la configuración y el diseño. La interfaz utiliza los colores del tema claro u oscuro de VS Code.
-
-En RTL, **Vista → Compacta** reúne cadenas de AND, OR y XOR en símbolos de varias entradas y agrupa multiplexores privados. Los MUX muestran nombres de controles, anchos de bus y condiciones de selección; el detalle de las condiciones largas aparece bajo el puntero. Pulsa una conexión para resaltar la señal, sus ramificaciones y sus terminales. Usa **Ctrl+clic** sobre el cable para consultar su origen HDL. **Esc** o un clic en el fondo limpia el seguimiento y la referencia resaltada.
 
 ## Temas
 
@@ -33,7 +31,7 @@ Tres temas opcionales, pensados para que las capturas se vean bien en la web, en
 
 ## Recorrido
 
-El ejemplo incluido (barrido de LEDs con FSM para Tang Nano 9K) permite probar todo el flujo.
+Las capturas usan el ejemplo `09_semaforo` de la [Explorer Edge-9k](https://github.com/FPGAeduDesign/development_boards/tree/main/Explorer-Edge-9k/examples), con el tema FPGAeduDesign Dark.
 
 **Proyecto:** fuentes, testbenches, Top y pines en la barra lateral.
 
@@ -43,15 +41,19 @@ El ejemplo incluido (barrido de LEDs con FSM para Tang Nano 9K) permite probar t
 
 ![Vista RTL](docs/images/rtl.png)
 
-**FSM:** estados y transiciones detectados en tu HDL.
+**FSM:** los estados y transiciones detectados en tu HDL, con una flecha en el estado inicial. El botón **Ocultar «en otro caso»** quita los lazos que solo significan «se queda donde está».
 
 ![Vista FSM](docs/images/fsm.png)
+
+**Tabla de transiciones:** una fila por flecha, agrupadas por estado. Al pulsar una fila se marca la flecha y el código que la produce.
+
+![Tabla de transiciones](docs/images/fsm-tabla.png)
 
 **Ondas:** simulación con cursores, flancos y buses.
 
 ![Formas de onda](docs/images/ondas.png)
 
-**Placa y pines:** asigna señales sobre el dibujo de la placa.
+**Placa y pines:** los puertos agrupados por periférico junto a la foto de tu placa.
 
 ![Editor de pines](docs/images/pines.png)
 
@@ -66,6 +68,32 @@ El ejemplo incluido (barrido de LEDs con FSM para Tang Nano 9K) permite probar t
 **Bienvenida:** guía en 4 pasos, en español o inglés (Proyectos → «…» → Bienvenida).
 
 ![Página de bienvenida](docs/images/bienvenida.png)
+
+## Vistas del esquemático
+
+Se eligen en **Vista**, arriba del esquemático. Aquí, el mismo módulo (el control del semáforo) en las cinco:
+
+| Vista | Para qué sirve | Ejemplo |
+|---|---|---|
+| **Interfaz · caja** | Ver solo las entradas y salidas de la entidad. | ![Interfaz](docs/images/vista-interface.png) |
+| **Bloques** | Entender el diseño de un vistazo: máquinas de estados, registros, lógica y memorias como cajas que se abren. | ![Bloques](docs/images/vista-blocks.png) |
+| **Arquitectura** | Ver el circuito elaborado, con sus operadores, multiplexores y registros. | ![Arquitectura](docs/images/vista-logic.png) |
+| **Compacta** | La arquitectura con las cadenas de AND, OR y XOR y los multiplexores reunidos. | ![Compacta](docs/images/vista-compact.png) |
+| **Compuertas** | Ver también la lógica que la máquina de estados genera. | ![Compuertas](docs/images/vista-gates.png) |
+
+**Leyenda de colores** (tema oscuro):
+
+| Color | Qué es |
+|---|---|
+| 🟥 Rojo | Lógica: compuertas, multiplexores, sumas y comparaciones. |
+| 🟫 Ocre | Registro (almacena un valor con el reloj). |
+| 🟨 Ocre con borde amarillo | Máquina de estados. |
+| 🟩 Verde | Puerto de entrada o salida. |
+| 🟪 Morado | Constante. |
+| 🟦 Azul | Entidad o módulo instanciado. |
+| ⬜ Gris azulado | Primitiva o memoria. Con borde discontinuo, en Bloques, un grupo de lógica. |
+
+Pulsa una conexión para resaltar la señal y sus ramificaciones; **Ctrl+clic** sobre el cable lleva a su origen HDL. Un doble clic abre un bloque, y la ruta de arriba te devuelve al nivel anterior. **Esc** limpia la selección.
 
 **Para comenzar**
 
@@ -140,11 +168,11 @@ A digital design environment for VS Code with VHDL, Verilog and SystemVerilog su
 | Tool | What you can do |
 |---|---|
 | Projects | Create an empty or example project, manage Sources and Testbenches, choose the Top and explore its instances. |
-| RTL | Inspect hierarchical circuits, follow connections and jump from diagram elements to their HDL. |
-| FSM | Explore states and transitions, their conditions and sources, and export the diagram. |
+| RTL | Five views (interface, blocks, architecture, compact, gates): open any block, follow connections and jump to the HDL. See the [pictures above](#vistas-del-esquemático). |
+| FSM | State diagram with its initial state, a transition table linked to the source, and image export. |
 | Waves | Run a testbench or edit interactive stimuli, expand buses, step through edges and measure with A/B cursors. |
 | Flow | Follow every step from the sources to the board, with its state, time and result (cells, MHz), and open its full output. |
-| Board and pins | Assign ports on the board picture or in a table (CST, PCF or LPF). |
+| Board and pins | Assign ports by peripheral next to the board photo, or automatically (CST, PCF or LPF). |
 | Build and program | Generate the bitstream and program SRAM or Flash. |
 
 **Getting started**

@@ -266,6 +266,8 @@ export function enrichFsm(project: HdlProject, fsm: Fsm, module: any, converted?
     };
     const controls = (cell.connections?.CTRL_IN || []).map(describe);
     fsm.inputNames = controls.map((item: { label: string }) => item.label);
+    // Rows that ask for something this state makes false can never happen: they are not arrows of the machine.
+    const impossible = new Set<object>();
     for (const transition of fsm.transitions) {
         const terms: string[] = [], locations: SourceLocation[] = [];
         [...transition.input].reverse().forEach((value, i) => {
@@ -278,6 +280,7 @@ export function enrichFsm(project: HdlProject, fsm: Fsm, module: any, converted?
             const input = controls[i]; if (input.source) { locations.push(input.source); }
             const term = generated(input.label) ? expression(bit, transition.from) : input.label;
             const held = value === '1' ? term : negate(term);
+            if (held === false) { impossible.add(transition); }
             if (typeof held === 'string') { terms.push(splitTop(held, '∨').length > 1 ? `(${held})` : held); }
         });
         transition.condition = [...new Set(terms)].join(' ∧ ') || 'siempre';
@@ -289,6 +292,7 @@ export function enrichFsm(project: HdlProject, fsm: Fsm, module: any, converted?
         const chosen = targeted ? [...targeted, ...held.filter(item => !targeted.outside || !targeted.outside(item))] : locations;
         transition.sources = chosen.filter((item, i) => chosen.findIndex(other => other.file === item.file && other.line === item.line) === i);
     }
+    fsm.transitions = fsm.transitions.filter(transition => !impossible.has(transition));
     return fsm;
 }
 
@@ -306,7 +310,7 @@ function writtenComparison(line: string, location: SourceLocation): string | und
         const exact = line.slice(location.column, location.endColumn).trim();
         if (/(?:==|!=|\/=|<=|>=|[=<>])/.test(exact) && !/[;]/.test(exact)) { return exact.replace(/^\(\s*(.*?)\s*\)$/, '$1'); }
     }
-    const comparisons = [...line.matchAll(/([A-Za-z_][\w.]*(?:\([^()]*\))?)\s*(==|!=|\/=|>=|<=|(?<![<>:\/!=])=(?!=)|<|>)\s*([A-Za-z_0-9][\w']*(?:\s*[-+*]\s*[A-Za-z_0-9]\w*)*)/g)]
+    const comparisons = [...line.matchAll(/([A-Za-z_][\w.]*(?:\([^()]*\))?)\s*(==|!=|\/=|>=|<=|(?<![<>:\/!=])=(?!=)|<|>)\s*((?:[xXoObB]?"[0-9a-zA-Z_]*"|[A-Za-z_0-9][\w']*)(?:\s*[-+*]\s*[A-Za-z_0-9]\w*)*)/g)]
         .filter(match => !/^(?:next_)?state$/i.test(match[1]) || !/^[A-Z_]\w*$/.test(match[3]));
     const near = comparisons.sort((a, b) => Math.abs((a.index || 0) - location.column) - Math.abs((b.index || 0) - location.column))[0];
     return near ? `${near[1]} ${near[2]} ${near[3]}` : undefined;

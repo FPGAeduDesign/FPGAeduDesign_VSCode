@@ -290,3 +290,20 @@ body[data-host=panel] main{padding-top:0}
 .rtl-toolbar .hierarchy-path button{flex:none;max-width:none}
 .rtl-toolbar .hierarchy-path button small{font-size:.9em;color:var(--muted)}
 .rtl-toolbar .hierarchy-path button[aria-current]{font-weight:700}
+
+#fsmLoops[hidden]{display:none}#fsmLoops[aria-pressed=true]{outline:1px solid var(--focus)}
+
+/* Transition table: grouped by state, the chosen arrow of the diagram highlighted. */
+#transitions{border-collapse:collapse;width:100%}
+#transitions th,#transitions td{text-align:left;padding:4px 12px 4px 6px;vertical-align:top}
+#transitions th{color:var(--muted);font-weight:500;border-bottom:1px solid var(--border)}
+#transitions td:last-child{font-family:var(--code-font);width:100%;white-space:normal}
+#transitions td:not(:last-child){white-space:nowrap}
+#transitions tbody tr{cursor:pointer}
+#transitions tr.fsm-group td{border-top:1px solid var(--border)}
+#transitions tr.fsm-stays td:not(:first-child){color:var(--muted)}
+#transitions tbody tr:hover{background:var(--vscode-list-hoverBackground,var(--selected))}
+#transitions tbody tr[aria-selected=true]{background:var(--vscode-list-activeSelectionBackground,var(--selected));color:var(--vscode-list-activeSelectionForeground,var(--foreground))}
+#transitions tbody tr[aria-selected=true] td,#transitions tbody tr[aria-selected=true] button{color:inherit}
+#transitions .fsm-repeated{opacity:.35}
+#transitions small{margin-left:6px;color:var(--muted);font-size:.85em}

@@ -119,7 +119,8 @@
         $('modules').replaceChildren(); $('machines').replaceChildren();
         const machine = data.fsms.findIndex(fsm => previousMachine?.module === fsm.module && previousMachine?.cell === fsm.cell);
         for (const module of data.modules) { const option = node('option', `${module.label||module.name} · ${module.cells} celdas`, $('modules')); option.value = module.name; option.selected = module.name === data.top; }
-        data.fsms.forEach((fsm, index) => { const option = node('option', `${data.modules.find(module=>module.name===fsm.module)?.label||fsm.module.replace(/^.*\\/, '')} · FSM ${index+1}`, $('machines')); option.value = index; });
+        const machineNames=data.fsms.map((fsm,index)=>`${data.modules.find(module=>module.name===fsm.module)?.label||fsm.module.replace(/^.*\\/, '')} · ${/\\([^$\\]+)\$\d*$/.exec(fsm.cell)?.[1]||'FSM '+(index+1)}`);
+        machineNames.forEach((name, index) => { const option = node('option', machineNames.indexOf(name)===machineNames.lastIndexOf(name)?name:name+' '+(index+1), $('machines')); option.value = index; });
         $('schematicHint').textContent = `${data.modules.length} módulos. Selecciona uno para explorar su esquema; Ajustar muestra el conjunto y 1:1 recupera el tamaño original.`;
         if (machine >= 0) { $('machines').value = machine; }
         fsmSelection = undefined;
@@ -354,7 +355,7 @@
     $('moduleSource').addEventListener('click', () => send('source', { module: currentModule || project?.top }));
     function drawer(open) { if(dedicated){send(open?'openView':'returnView',open?{view:'tools'}:{});return;} $('toolDrawer').hidden = !open; $('openTools').setAttribute('aria-expanded', String(open)); if (open) send('toolSettings'); }
     $('openTools').addEventListener('click', () => drawer($('toolDrawer').hidden)); $('closeTools').addEventListener('click', () => drawer(false));
-    function clearFsm(){if(fsmSelection)send('clearSource');fsmSelection=undefined;$('fsmSelection').hidden=true;graphics.setSelection(null);$('fsmElement').value='';$('fsmSource').disabled=true;$('fsmSelectionTitle').textContent='Selecciona un estado o una transición';$('fsmSelectionCondition').textContent='';}
+    function clearFsm(){if(fsmSelection)send('clearSource');fsmSelection=undefined;$('fsmSelection').hidden=true;graphics.setSelection(null);$('fsmElement').value='';$('fsmSource').disabled=true;$('fsmSelectionTitle').textContent='Selecciona un estado o una transición';$('fsmSelectionCondition').textContent='';markFsmRow();}
     document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;if(event.target.closest?.('input,select,textarea'))return;if(selectedCell)send('clearSource');selectCell('');clearFsm();if(!dedicated)drawer(false);});
     $('fsmDiagram').addEventListener('click',event=>{if(!event.target.closest('[data-fsm-state],[data-fsm-edge],[data-ui-only]'))clearFsm();});
     const toolNames = [['yosys', 'Yosys'], ['ghdl', 'GHDL'], ['iverilog', 'Icarus'], ['vvp', 'vvp'], ['nextpnr', 'nextpnr'], ['gowinPack', 'Gowin pack'], ['openFPGALoader', 'Programador']];
@@ -386,27 +387,60 @@
             $('fsmSelectionTitle').textContent=label(selection.state)+' · '+selection.state;
             $('fsmSelectionCondition').textContent='';
         }
-        else {const transitions=selection.transitions.map(i=>fsm.transitions[i]);$('fsmSelectionTitle').textContent=label(transitions[0].from)+' → '+label(transitions[0].to);$('fsmSelectionCondition').textContent=[...new Set(transitions.map(t=>t.condition||('Entradas '+t.input)))].join('  ∨  ');}
+        else {const transitions=selection.transitions.map(i=>fsm.transitions[i]);$('fsmSelectionTitle').textContent=label(transitions[0].from)+' → '+label(transitions[0].to);$('fsmSelectionCondition').textContent=arrowCondition(fsm,selection.transitions).full;}
         $('fsmSource').disabled=!!analysisState?.stale;
-        graphics.setSelection(selection);
+        graphics.setSelection(selection);markFsmRow();
         if(navigate&&!graphics.editing&&!analysisState?.stale)locateFsm();
     }
     function roundedRoute(points){let d='M'+points[0].x+' '+points[0].y;for(let i=1;i<points.length-1;i++){const a=points[i-1],b=points[i],c=points[i+1],ab=Math.hypot(b.x-a.x,b.y-a.y),bc=Math.hypot(c.x-b.x,c.y-b.y),r=Math.min(16,ab/2,bc/2);if(!ab||!bc)continue;d+=' L'+(b.x+(a.x-b.x)*r/ab)+' '+(b.y+(a.y-b.y)*r/ab)+' Q'+b.x+' '+b.y+' '+(b.x+(c.x-b.x)*r/bc)+' '+(b.y+(c.y-b.y)*r/bc);}const last=points.at(-1);return d+' L'+last.x+' '+last.y;}
+    // One row for each arrow of the diagram, in the order a student follows the machine.
+    function arrowCondition(fsm, indices) {
+        const route = fsm.layout?.edges.find(item => item.indices[0] === indices[0]);
+        return { full: route?.full || [...new Set(indices.map(i => fsm.transitions[i].condition || 'Entradas ' + fsm.transitions[i].input))].join(' ∨ '), otherwise: route?.text === 'en otro caso' };
+    }
     function fillFsmTable() {
         const body = $('transitions').querySelector('tbody');
         const fsm = analysis?.fsms[Number($('machines').value) || 0];
         if (!fsm || body.childElementCount || !document.querySelector('.fsm-table').open) { return; }
         const label = state => fsm.stateInfo?.[state]?.label || state;
-        fsm.transitions.slice(0, 5000).forEach((transition, index) => {
-            const row = node('tr', undefined, body);
-            const button = node('button', label(transition.from), node('td', undefined, row));
-            button.onclick = () => selectFsm({ transitions: [index] });
-            node('td', label(transition.to), row);
-            node('td', transition.condition || transition.input, row).title = 'KISS2: ' + transition.input;
-            node('td', transition.output, row);
-        });
+        const arrows = new Map();
+        fsm.transitions.slice(0, 5000).forEach((transition, index) => { const key = JSON.stringify([transition.from, transition.to]); if (!arrows.has(key)) { arrows.set(key, []); } arrows.get(key).push(index); });
+        const order = state => state === fsm.reset ? -1 : fsm.states.indexOf(state);
+        const rows = [...arrows.values()].map(indices => ({ indices, ...fsm.transitions[indices[0]] }))
+            .sort((a, b) => order(a.from) - order(b.from) || Number(a.from === a.to) - Number(b.from === b.to) || order(a.to) - order(b.to));
+        let previous;
+        for (const arrow of rows) {
+            const row = node('tr', undefined, body), first = arrow.from !== previous, stays = arrow.from === arrow.to; previous = arrow.from;
+            row.dataset.arrow = arrow.indices[0]; row.className = (first ? 'fsm-group' : '') + (stays ? ' fsm-stays' : '');
+            const origin = node('td', undefined, row), button = node('button', label(arrow.from), origin);
+            if (!first) { button.classList.add('fsm-repeated'); }
+            if (first && arrow.from === fsm.reset) { node('small', 'inicial', origin); }
+            node('td', stays ? 'se queda' : '→ ' + label(arrow.to), row);
+            const condition = arrowCondition(fsm, arrow.indices), cell = node('td', undefined, row);
+            for (const [i, part] of (condition.otherwise ? ['en otro caso'] : alternatives(condition.full)).entries()) { node('div', (i ? '∨ ' : '') + part, cell); }
+            if (condition.otherwise) { cell.title = condition.full; }
+            row.onclick = () => selectFsm({ transitions: arrow.indices });
+        }
+        markFsmRow();
+    }
+    // Each alternative of a long condition goes on its own line.
+    function alternatives(text) {
+        const parts = []; let depth = 0, start = 0;
+        for (let i = 0; i < text.length; i++) {
+            if (text[i] === '(') { depth++; } else if (text[i] === ')') { depth--; } else if (text[i] === '∨' && !depth) { parts.push(text.slice(start, i).trim()); start = i + 1; }
+        }
+        return [...parts, text.slice(start).trim()];
+    }
+    function markFsmRow() {
+        const chosen = fsmSelection?.transitions, state = fsmSelection?.state;
+        const fsm = analysis?.fsms[Number($('machines').value) || 0];
+        for (const row of $('transitions').querySelectorAll('tbody tr')) {
+            const index = Number(row.dataset.arrow);
+            row.setAttribute('aria-selected', String(Boolean(chosen?.includes(index) || state !== undefined && fsm?.transitions[index].from === state)));
+        }
     }
     document.querySelector('.fsm-table').addEventListener('toggle', fillFsmTable);
+    $('fsmLoops').onclick=()=>{vscode.setState?.({...vscode.getState?.(),fsmHideOtherwise:!vscode.getState?.()?.fsmHideOtherwise});showFsm(true);};
     function showFsm(preserve=false, updated=false) {
         const graph=$('fsmDiagram'),body=$('transitions').querySelector('tbody'),oldSvg=graph.querySelector('svg'),scale=Number(oldSvg?.dataset.scale||1),scroll={x:graph.scrollLeft,y:graph.scrollTop};
         graph.replaceChildren();
@@ -423,8 +457,12 @@
         shown.forEach((state,i)=>{const remaining=Math.min(columns,shown.length-Math.floor(i/columns)*columns);positions.set(state,{x:width/2+(i%columns-(remaining-1)/2)*210,y:100+Math.floor(i/columns)*160});});if(layout)for(const item of layout.nodes)positions.set(item.id,{x:item.x+item.width/2,y:item.y+item.height/2});
         const edges=new Map();fsm.transitions.forEach((t,i)=>{const key=JSON.stringify([t.from,t.to]);if(!edges.has(key))edges.set(key,[]);edges.get(key).push(i);});
         const choices=$('fsmElement');if(!preserve||updated){choices.replaceChildren();node('option','Estado o transición…',choices).value='';for(const state of shown)node('option',label(state)+' · '+state,choices).value='state:'+state;}
+        const initial=positions.get(fsm.reset);
+        if(initial){const angle=layout?.initialAngle??Math.PI,at=r=>(initial.x+Math.cos(angle)*r)+' '+(initial.y+Math.sin(angle)*r),mark=svgNode('g',{class:'fsm-initial'},undefined,svg);svgNode('path',{d:'M'+at(78)+' L'+at(37),stroke:'var(--fsm-border)','stroke-width':2.5,fill:'none','marker-end':'url(#fsm-arrow)'},undefined,mark);svgNode('path',{d:'M'+at(80)+' l0 .01',stroke:'var(--fsm-border)','stroke-width':8,'stroke-linecap':'round'},undefined,mark);svgNode('title',{},'Estado inicial',mark);}
+        const otherwise=layout?.edges.filter(item=>item.text==='en otro caso').map(item=>item.indices[0])||[],hide=Boolean(vscode.getState?.()?.fsmHideOtherwise);
+        $('fsmLoops').hidden=!otherwise.length;$('fsmLoops').setAttribute('aria-pressed',String(hide));$('fsmLoops').textContent=(hide?'Mostrar':'Ocultar')+' «en otro caso»';
         for(const [key,indices] of [...edges].slice(0,1000)){
-            const [from,to]=JSON.parse(key),a=positions.get(from),b=positions.get(to);if(!a||!b)continue;let d,x,y;
+            const [from,to]=JSON.parse(key),a=positions.get(from),b=positions.get(to);if(!a||!b||hide&&otherwise.includes(indices[0]))continue;let d,x,y;
             if(from===to){d=`M${a.x-22} ${a.y-27} C${a.x-74} ${a.y-101} ${a.x+74} ${a.y-101} ${a.x+22} ${a.y-27}`;x=a.x;y=a.y-69;}
             else{const angle=Math.atan2(b.y-a.y,b.x-a.x),dx=Math.cos(angle)*36,dy=Math.sin(angle)*36,cx=(a.x+b.x)/2-Math.sin(angle)*34,cy=(a.y+b.y)/2+Math.cos(angle)*34;d=`M${a.x+dx} ${a.y+dy} Q${cx} ${cy} ${b.x-dx} ${b.y-dy}`;x=cx;y=cy-7;}
             const conditions=[...new Set(indices.map(i=>fsm.transitions[i].condition||('in='+fsm.transitions[i].input)))],full=conditions.join(' ∨ '),brief=conditions.length>1?conditions[0]+' ∨ …':conditions[0],short=brief.length>23?brief.slice(0,20)+'…':brief;

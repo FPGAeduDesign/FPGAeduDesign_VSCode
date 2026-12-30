@@ -48,3 +48,17 @@ test('the box of an inout holds its driver instead of feeding itself', () => {
     assert.deepStrictEqual(cells.$block$sda.fpgaeduView.members, ['$drive']);
     assert.deepStrictEqual(cells.$block$sda.connections, { low: [2], sda: [3] });
 });
+
+test('a comparison already said by another one is left out of a state machine condition', () => {
+    const { guardText } = require('../out/hdl/fsm-layout');
+    assert.strictEqual(guardText(['seg1 ∧ ¬(resto > 2 ∧ peaton) ∧ ¬(resto > 1)']), 'seg1 ∧ ¬(resto > 1)');
+    assert.strictEqual(guardText(['n > 1 ∧ n > 4']), 'n > 4');
+    assert.strictEqual(guardText(['¬(n > 2 ∧ a) ∧ n > 1']), '¬(n > 2 ∧ a) ∧ n > 1', 'nothing is dropped when it still matters');
+    assert.strictEqual(guardText(['n > 1 ∧ m > 4']), 'n > 1 ∧ m > 4');
+});
+
+test('a negated product is never written as if only its first comparison were negated', () => {
+    const { guardText, guardSummary } = require('../out/hdl/fsm-layout');
+    for (const read of [guardText, guardSummary]) { assert.strictEqual(read(['¬(n = 9 ∧ acaba)']), '¬(n = 9 ∧ acaba)'); }
+    assert.strictEqual(guardText(['¬(n = ultimo)']), 'n ≠ ultimo');
+});

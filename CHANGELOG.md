@@ -1,3 +1,15 @@
+# v0.25.0 · Diagramas de estados más claros
+
+- Una flecha marca el estado inicial.
+- Las condiciones ya no quedan escritas sobre las flechas.
+- Botón para ocultar los lazos «en otro caso».
+- **Corrección:** algunas condiciones negadas se mostraban mal (`¬(n = 9 ∧ listo)` salía como `n ≠ 9 ∧ listo`).
+- **Corrección:** los valores como `x"01"` salían cortados (`x`) en las condiciones.
+- **Corrección:** ya no aparecen transiciones imposibles, que se mostraban como `siempre`.
+- Las condiciones se simplifican cuando una comparación ya incluye a otra.
+- Tabla de transiciones nueva: una fila por flecha, agrupadas por estado y enlazadas con el diagrama.
+- Cada máquina se llama como su señal (`oled · estado`), no «FSM 1».
+
 # v0.24.0 · Vista «Bloques»
 
 - Nueva vista del esquemático: cada registro con su lógica, y la lógica de cada salida, en una sola caja. Doble clic para ver su circuito.

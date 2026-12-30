@@ -1,6 +1,10 @@
+# v0.24.0 · Vista «Bloques» (prototipo)
+
+- Nueva vista del esquemático: cada registro con su lógica, y la lógica de cada salida, en una sola caja. Doble clic para ver su circuito.
+- En la vista de interfaz, los puertos `inout` ya tienen su cable, como los demás.
+
 # v0.23.0 · Esquemático que se puede leer
 
-- **Buscar señal o celda:** escribe un nombre y el diagrama va hasta ahí y lo resalta. Enter pasa al siguiente resultado.
 - Se corrige un dibujo suelto, sin conexiones, que aparecía en módulos con un `case` sin valor por defecto.
 - **Arrastra para moverte** y usa el **minimapa** para saber en qué parte estás.
 - La leyenda muestra solo los colores que aparecen en el diagrama.

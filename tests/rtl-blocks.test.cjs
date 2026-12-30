@@ -1,0 +1,42 @@
+const test = require('node:test'), assert = require('node:assert');
+const { schematicModule, circuitView } = require('../out/hdl/schematic-view');
+
+const cell = (type, inputs, outputs) => ({ type, attributes: {},
+    connections: { ...inputs, ...outputs },
+    port_directions: Object.fromEntries([...Object.keys(inputs).map(pin => [pin, 'input']), ...Object.keys(outputs).map(pin => [pin, 'output'])]) });
+// q <= q xor d, and y = q and d
+const design = {
+    ports: { clk: { direction: 'input', bits: [2] }, d: { direction: 'input', bits: [3] }, y: { direction: 'output', bits: [6] } },
+    netnames: { q: { hide_name: 0, bits: [4] } },
+    cells: {
+        $next: cell('$xor', { A: [4], B: [3] }, { Y: [5] }),
+        $state: cell('$dff', { CLK: [2], D: [5] }, { Q: [4] }),
+        $out: cell('$and', { A: [4], B: [3] }, { Y: [6] })
+    }
+};
+const analysis = { netlist: { modules: { top: design } }, diagramNetlist: { modules: { top: design } } };
+
+test('a register and each output become one box with whole signals as pins', () => {
+    const cells = schematicModule(analysis, 'top', 'blocks').cells;
+    assert.deepStrictEqual(Object.keys(cells), ['$block$q', '$block$y']);
+    assert.deepStrictEqual(Object.keys(cells.$block$q.connections).sort(), ['clk', 'd', 'q'], 'its own value stays inside');
+    assert.ok(cells.$block$q.connections.clk[0] !== 2, 'the clock pin stays without its wire');
+    assert.ok(!schematicModule(analysis, 'top', 'blocks').ports.clk);
+    assert.deepStrictEqual(cells.$block$y.connections, { q: [4], d: [3], y: [6] });
+});
+
+test('a box opens to its own circuit', () => {
+    const inside = schematicModule(analysis, 'top', 'block:q');
+    assert.deepStrictEqual(Object.keys(inside.cells).sort(), ['$next', '$state']);
+    assert.deepStrictEqual(Object.keys(inside.ports).sort(), ['clk', 'd', 'q']);
+    assert.strictEqual(circuitView('block:q'), 'block:q');
+    assert.strictEqual(circuitView('anything'), 'logic');
+});
+
+test('an inout port of the interface box has its wire, and its symbol lies beyond it', () => {
+    const { interfacePreview } = require('../out/hdl/schematic-view');
+    const svg = interfacePreview({ top: 'top', includedFilePaths: [] }, { top: 'top', netlist: { modules: { top: { ports: { sda: { direction: 'inout', bits: [2] } } } } } }, 'top').svg;
+    const tip = Number(/class="port-wire" d="M\d+ \d+ H(\d+)"/.exec(svg)[1]);
+    const xs = /class="port-glyph" points="([^"]+)"/.exec(svg)[1].split(' ').map(point => Number(point.split(',')[0]));
+    assert.strictEqual(Math.min(...xs), tip);
+});

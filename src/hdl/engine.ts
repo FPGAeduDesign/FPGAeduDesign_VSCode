@@ -219,7 +219,14 @@ export async function schematic(analysis: Analysis, module: string, view: RtlVie
     if (Object.keys(selected.cells || {}).length > 1500) { throw new Error('Esquematico con mas de 1500 celdas: selecciona un modulo menor.'); }
     for (const [name, value] of Object.entries(selected.cells || {}) as [string, any][]) {
         const index = analysis.fsms?.findIndex(item => item.module === module && item.cell === name);
-        if (value.type === '$fsm' && index !== undefined && index >= 0) { value.type = 'FSM'; value.attributes = { ...value.attributes, instanceLabel: analysis.fsms[index].states.length + ' estados · abrir' }; }
+        if (value.fpgaeduView?.kind === 'block') {
+            value.type = value.fpgaeduView.label;
+            value.attributes = { ...value.attributes, instanceLabel: (value.fpgaeduView.block === 'register' ? 'registro' : 'lógica') + ' · abrir' };
+        } else if (view === 'blocks' && value.type === '$fsm' && index !== undefined && index >= 0) {
+            value.type = 'FSM ' + (/\\([^$\\]+)\$/.exec(name)?.[1] || ''); value.attributes = { ...value.attributes, instanceLabel: analysis.fsms[index].states.length + ' estados · abrir' };
+        } else if (view === 'blocks' && /^\$memrd/.test(value.type)) {
+            value.type = 'memoria';
+        } else if (value.type === '$fsm' && index !== undefined && index >= 0) { value.type = 'FSM'; value.attributes = { ...value.attributes, instanceLabel: analysis.fsms[index].states.length + ' estados · abrir' }; }
         else if (analysis.modules.some(item => item.name === value.type)) { const child = analysis.modules.find(item => item.name === value.type)!; value.attributes = { ...value.attributes, instanceLabel: name }; value.type = child.label || child.name; }
     }
     const baseSkin = fs.readFileSync(path.join(__dirname, '../../resources/hdl/classic.svg'), 'utf8');
@@ -241,6 +248,7 @@ export async function schematic(analysis: Analysis, module: string, view: RtlVie
         }
         if (!source) { return; }
         if (source.type === '$fsm') { node.attr['data-kind'] = 'fsm'; }
+        else if (source.fpgaeduView?.kind === 'block') { node.attr['data-kind'] = source.fpgaeduView.block === 'register' ? 'register' : 'module'; }
         else if (source.fpgaeduView) { node.attr['data-kind'] = 'logic'; }
         else if (analysis.modules.some(item => item.name === source.type)) { node.attr['data-kind'] = 'instance'; }
     } });

@@ -277,9 +277,7 @@ body[data-host=panel] main{padding-top:0}
 /* Primitivas y memorias: no tienen interior que abrir; borde discontinuo para distinguirlas. */
 .rtl-classic [data-kind="module"]>rect{stroke-dasharray:6 3}
 
-/* Schematic: search, map of a big diagram and drag to move around it. */
-#rtlSearch{width:190px;max-width:100%;padding:4px 8px;font:inherit;color:var(--vscode-input-foreground,var(--foreground));background:var(--vscode-input-background,var(--background));border:1px solid var(--vscode-input-border,var(--border));border-radius:3px}
-#rtlSearchCount{font-size:calc(var(--ui-size)*.92);color:var(--muted)}#rtlSearchCount:empty{display:none}
+/* Schematic: map of a big diagram and drag to move around it. */
 #diagram{cursor:grab}#diagram.rtl-dragging,#diagram.rtl-dragging *{cursor:grabbing!important;user-select:none}
 .rtl-map{position:absolute;right:14px;bottom:14px;z-index:1;border:1px solid var(--vscode-widget-border,var(--border));border-radius:4px;background:var(--vscode-editorWidget-background,var(--background));box-shadow:0 1px 6px var(--vscode-widget-shadow,transparent);cursor:pointer;touch-action:none;line-height:0}
 .rtl-map[hidden]{display:none}.rtl-map svg{display:block;width:100%;height:100%;pointer-events:none}

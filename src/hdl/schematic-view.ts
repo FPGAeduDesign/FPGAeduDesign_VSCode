@@ -3,8 +3,11 @@ import type { HdlProject } from './model';
 import { declaredPortRange, declaredUnits, findDeclaredUnit } from './source-index';
 import { busMark } from './rtl-buses';
 import { compactModule } from './rtl-compact';
+import { blockContents, blockModule } from './rtl-blocks';
 
-export type RtlView = 'interface' | 'logic' | 'gates' | 'compact';
+export type RtlView = 'interface' | 'logic' | 'gates' | 'compact' | 'blocks' | `block:${string}`;
+/** A circuit view asked by a webview; anything unknown is the architecture. */
+export const circuitView = (view: unknown): RtlView => typeof view === 'string' && /^(?:gates|compact|blocks|block:.{1,200})$/.test(view) ? view as RtlView : 'logic';
 export const interfaceCell = '__fpgaedu_interface__';
 export function diagramNetlist(analysis: Analysis, module: string, view: RtlView = 'logic'): any {
     return view === 'gates' ? analysis.netlist : analysis.diagramNetlist || analysis.netlist;
@@ -79,7 +82,9 @@ export function schematicModule(analysis: Analysis, module: string, view: RtlVie
         };
     }
     const result = withoutDontCares(projected || selected);
-    return view === 'compact' ? compactModule(result) : result;
+    if (view === 'compact') { return compactModule(result); }
+    if (view === 'blocks') { return blockModule(result); }
+    return view.startsWith('block:') ? blockContents(result, view.slice(6)) || result : result;
 }
 /**
  * A case without a default leaves inputs that are all "x". The drawing tool would take equal runs of them for one signal
@@ -113,7 +118,7 @@ export function interfacePreview(project: HdlProject, analysis?: Analysis, modul
         list.forEach((port, index) => {
             const y = top + 30 + index * 34, x = right ? left + boxWidth : left, tip = right ? x + 30 : x - 30;
             const shape = port.direction === 'inout'
-                ? `${tip - 30},${y} ${tip - 19},${y - 10} ${tip - 11},${y - 10} ${tip},${y} ${tip - 11},${y + 10} ${tip - 19},${y + 10}`
+                ? `${tip},${y} ${tip + 11},${y - 10} ${tip + 19},${y - 10} ${tip + 30},${y} ${tip + 19},${y + 10} ${tip + 11},${y + 10}`
                 : right ? `${tip},${y} ${tip + 15},${y - 10} ${tip + 30},${y - 10} ${tip + 30},${y + 10} ${tip + 15},${y + 10}` : `${tip},${y} ${tip - 15},${y - 10} ${tip - 30},${y - 10} ${tip - 30},${y + 10} ${tip - 15},${y + 10}`;
             const annotation = port.width && port.width > 1 ? require('onml').stringify(busMark((x + tip) / 2 - 3, y, port.width))
                 : port.width === undefined && label(port) ? `<text x="${tip}" y="${y + 23}" text-anchor="${right ? 'start' : 'end'}" class="port-width">${escape(label(port))}</text>` : '';

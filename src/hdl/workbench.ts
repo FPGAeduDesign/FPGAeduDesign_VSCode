@@ -23,7 +23,7 @@ import { findExecutable, forgetToolDirectories, toolFile } from '../utils/tool-s
 import { describeCells, focusColumns, hierarchyLinks, moduleSource, cellReference, netReference, SourceLocation } from './presentation';
 import { designTargets, testbenchTops, prepareInteractive, runInteractive, defaultStimuli, validateStimuli, InteractiveSession } from './interactive';
 import { decodeDiagramImage, ImageFormat } from './image-export';
-import { schematicModule, interfacePreview, RtlView, interfaceCell, hasGateView } from './schematic-view';
+import { schematicModule, interfacePreview, RtlView, interfaceCell, hasGateView, circuitView } from './schematic-view';
 import { declaredPinPorts, declaredUnits, findDeclaredUnit, findProjectTop } from './source-index';
 import { HdlExplorer, ExplorerSnapshot, ExplorerNode, SimulationUi } from './explorer';
 import { editProjectFiles, setProjectTop, setSimulationLimit, createHdlFile } from './project-edit';
@@ -855,7 +855,7 @@ export class HdlWorkbench implements vscode.Disposable {
                     location = message.cell === interfaceCell ? unit?.source : unit?.ports.find(port => port.name.toLowerCase() === message.cell.toLowerCase())?.source;
                 } else {
                     if (!this.analysis || this.signature !== this.fingerprint(project)) { throw new Error('Analiza las fuentes actuales para localizar esta celda.'); }
-                    const reference = cellReference(project, this.analysis, module, message.cell, ['gates', 'interface', 'compact'].includes(message.view) ? message.view : 'logic');
+                    const reference = cellReference(project, this.analysis, module, message.cell, message.view === 'interface' ? 'interface' : circuitView(message.view));
                     location = reference.location;
                     const kinds: Record<string, string> = { exact: 'exact', related: 'related', declaration: 'declaration', module: 'module only', none: 'no source' };
                     this.log(`RTL ${module.replace(/^\$paramod\\/, '').split('\\')[0]} · ${message.cell} (${message.view || 'logic'}) → ${location ? path.basename(location.file) + ':' + (location.line + 1) : '—'} [${kinds[reference.kind] || reference.kind}]`);
@@ -883,7 +883,7 @@ export class HdlWorkbench implements vscode.Disposable {
         if (!result || this.signature !== this.fingerprint(project)) { throw new Error('Analiza las fuentes actuales para localizar esta ruta.'); }
         const module = typeof message.module === 'string' ? message.module : result.top;
         if (!result.modules.some(item => item.name === module) || !Array.isArray(message.bits) || !message.bits.length || message.bits.length > 16384 || message.bits.some((bit: unknown) => !Number.isSafeInteger(bit) || Number(bit) < 0)) { return; }
-        const view: RtlView = ['gates','compact'].includes(message.view) ? message.view : 'logic';
+        const view = circuitView(message.view);
         const hints = Array.isArray(message.cells) ? message.cells.filter((name: unknown) => typeof name === 'string' && name.length <= 16384).slice(0, 64) : [];
         const reference = netReference(project, result, module, message.bits, view, hints);
         let location = reference.location;
@@ -1338,7 +1338,7 @@ export class HdlWorkbench implements vscode.Disposable {
         if (!this.projectPath) { return; }
         const project = loadProject(this.projectPath), result = this.analysis;
         const module = typeof requested === 'string' ? requested : result?.top || project.top;
-        const view: RtlView = representation === 'interface' || representation === 'gates' || representation === 'compact' ? representation : 'logic';
+        const view: RtlView = representation === 'interface' ? 'interface' : circuitView(representation);
         const request = ++this.diagramRequest;
         const current = result && this.signature === this.fingerprint(project);
         if (view === 'interface' && !current) {

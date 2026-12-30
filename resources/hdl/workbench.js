@@ -147,7 +147,7 @@
         svg.style.width = `${svgWidth * Number($('zoom').value) / 100}px`; svg.style.height = 'auto';
         const scroller = $('diagram'), scroll = { left: scroller.scrollLeft, top: scroller.scrollTop };
         scroller.replaceChildren(document.importNode(svg, true));
-        cells = metadata.cells || []; links = metadata.links || { instances:{}, ports:{} }; currentModule = metadata.module || $('modules').value;currentView=metadata.view||'logic';$('rtlView').value=currentView;$('schematicHint').hidden=true;
+        cells = metadata.cells || []; links = metadata.links || { instances:{}, ports:{} }; currentModule = metadata.module || $('modules').value;currentView=metadata.view||'logic';$('rtlView').value=currentView.startsWith('block:')?'blocks':currentView;$('schematicHint').hidden=true;
         if ([...$('modules').options].some(option => option.value === currentModule)) $('modules').value = currentModule;
         const names = new Set(cells.map(cell => cell.name));
         $('diagram').querySelectorAll('g[id]').forEach(group=>{const name=group.id.slice(5),kind=group.dataset.kind,type=group.getAttribute('s:type');if(group.id.startsWith('cell_')&&!names.has(name)&&(kind==='constant'||type==='split'||type==='join'))cells.push({name,type:kind==='constant'?'Constante':'Conexión de bus',label:kind==='constant'?'Constante · '+(group.querySelector('text')?.textContent||name):'Conexión de bus',ports:[],source:false,sourceKind:'related',sourceFallback:true});});
@@ -160,40 +160,17 @@
             group.setAttribute('role','button'); group.setAttribute('aria-label',caption); group.setAttribute('tabindex','0'); } });
         if(!hierarchy.length || hierarchy.at(-1).module !== currentModule) hierarchy=[{module:currentModule,label:moduleLabel(currentModule),view:currentView}];
         $('hierarchyPath').replaceChildren(); hierarchy.forEach((item,index) => { const button=node('button',item.label,$('hierarchyPath'));button.title=item.label;button.addEventListener('click',()=>{hierarchy=hierarchy.slice(0,index+1);requestRtl(item.module,item.view||'logic');}); });
-        selectCell(''); enable(); indexDiagram();
+        selectCell(''); enable(); describeDrawing();
         if (metadata.preserveView && !rtlAutoFit) { scroller.scrollLeft = scroll.left; scroller.scrollTop = scroll.top; }
         else { rtlAutoFit = true; frame(fitSchematic); }
         applyPendingFollow();
     }
     function zoom(value,manual=true) { if(manual)rtlAutoFit=false;value = Math.max(1, Math.min(1600, Math.round(value))); $('zoom').value = value; $('zoomValue').textContent = value + ' %'; const svg = $('diagram').querySelector('svg'); if (svg) svg.style.width = `${svgWidth * value / 100}px`; drawMap(); }
     $('zoom').addEventListener('input', () => zoom(Number($('zoom').value)));
-    const readableZoom = 100;
     function fitSchematic() { const svg=$('diagram').querySelector('svg');if(!svg)return;const box=svg.viewBox?.baseVal, height=box?.height || Number.parseFloat(svg.getAttribute('height')) || 400;zoom(Math.min((($('diagram').clientWidth || 700)-30)/svgWidth,(($('diagram').clientHeight || 350)-30)/height)*100,false);$('diagram').scrollTop=0;$('diagram').scrollLeft=0; }
     $('fit').addEventListener('click',()=>{rtlAutoFit=true;fitSchematic();});
-    function centre(items) {
-        const host=$('diagram'), rects=items.map(item=>item.getBoundingClientRect()), view=host.getBoundingClientRect();
-        const middle=(low,high)=>(Math.min(...rects.map(rect=>rect[low]))+Math.max(...rects.map(rect=>rect[high])))/2;
-        host.scrollLeft+=middle('left','right')-(view.left+view.width/2);
-        host.scrollTop+=middle('top','bottom')-(view.top+view.height/2);
-    }
-    // Search by name: signals light up their whole net, cells are selected.
-    let found = new Map(), lastSearch = '', nextMatch = 0;
-    function indexDiagram() {
-        found = new Map(); lastSearch = ''; $('rtlSearch').value = ''; $('rtlSearchCount').textContent = '';
-        const add = (name, entry) => { if (!name || name.startsWith('$')) return; const list = found.get(name) || []; list.push(entry); found.set(name, list); };
-        const nets = new Set();
-        for (const item of $('diagram').querySelectorAll('.rtl-net-hit[data-rtl-label], .rtl-terminal[data-rtl-label]')) {
-            const name = item.dataset.rtlLabel.replace(/ · \d+ bits?$/, ''), key = name + ' ' + item.dataset.rtlNet;
-            if (name !== 'Señal interna' && !/^[01xz]+$|^\$/i.test(name) && !nets.has(key)) { nets.add(key); add(name, { net: item.dataset.rtlNet }); }
-        }
-        // Ports are found as signals; constants and bus splitters are not something anyone looks up.
-        for (const cell of cells) {
-            const group = cellGroup(cell.name);
-            if (!group || ['port', 'constant'].includes(group.dataset.kind) || ['split', 'join'].includes(group.getAttribute('s:type'))) continue;
-            for (const name of new Set([cell.name.startsWith('$') ? '' : cell.name, cell.entity, cell.label])) add(name, { cell: cell.name });
-        }
-        $('rtlSearchList').replaceChildren(); for (const name of [...found.keys()].sort((a, b) => a.localeCompare(b))) node('option', undefined, $('rtlSearchList')).value = name;
-        $('rtlSearch').disabled = !found.size;
+    // The legend shows only what is drawn, and the map gets its copy of the drawing.
+    function describeDrawing() {
         const kinds = new Set([...$('diagram').querySelectorAll('g[data-kind]')].map(group => group.dataset.kind));
         for (const item of document.querySelectorAll('[data-legend]')) item.hidden = Boolean(kinds.size) && !kinds.has(item.dataset.legend);
         const drawing = $('diagram').querySelector('svg')?.cloneNode(true);
@@ -204,22 +181,6 @@
         }
         $('rtlMapDrawing').replaceChildren(...(drawing ? [drawing] : []));
     }
-    function cellGroup(name) { return [...$('diagram').querySelectorAll('[data-cell]')].find(group => group.dataset.cell === name); }
-    function search(again) {
-        const typed = $('rtlSearch').value.trim().toLowerCase(); $('rtlSearchCount').textContent = '';
-        if (!typed) { lastSearch = ''; clearRoute(); return; }
-        const names = [...found.keys()], exact = names.filter(name => name.toLowerCase() === typed);
-        const matches = (exact.length ? exact : names.filter(name => name.toLowerCase().includes(typed))).flatMap(name => found.get(name));
-        if (!matches.length) { $('rtlSearchCount').textContent = 'Sin resultados'; return; }
-        nextMatch = again && typed === lastSearch ? (nextMatch + 1) % matches.length : 0; lastSearch = typed;
-        if (matches.length > 1) $('rtlSearchCount').textContent = (nextMatch + 1) + ' / ' + matches.length;
-        const match = matches[nextMatch];
-        if (Number($('zoom').value) < readableZoom) zoom(readableZoom);
-        if (match.cell) { selectCell(match.cell); centre([cellGroup(match.cell)]); }
-        else { const route = [...$('diagram').querySelectorAll('[data-rtl-net]')].find(item => item.dataset.rtlNet === match.net); if (route) { selectRoute(route); centre([route]); } }
-    }
-    $('rtlSearch').addEventListener('change', () => { if ($('rtlSearch').value.trim().toLowerCase() !== lastSearch) search(false); });
-    $('rtlSearch').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); search(true); } });
     // The map appears only while the diagram is larger than its window.
     const mapSize = { width: 190, height: 150 };
     function drawMap() {
@@ -371,6 +332,7 @@
     $('cellSource').addEventListener('click', () => send('source', { module: currentModule, cell: selectedCell,...(currentView==='logic'?{}:{view:currentView}) }));
     function enterModule(){
         const cell=cells.find(item=>item.name===selectedCell);if(!cell)return;
+        if(cell.blockView){hierarchy.push({module:currentModule,label:cell.blockName,view:cell.blockView,instance:hierarchy.at(-1)?.instance});requestRtl(currentModule,cell.blockView);return;}
         if(Number.isInteger(cell.fsmIndex)&&analysis?.fsms[cell.fsmIndex]){if(dedicated){send('openView',{view:'fsm',machine:cell.fsmIndex});return;}$('machines').value=cell.fsmIndex;showFsm();tab('fsm');return;}
         if(cell.definitionOnly){if(cell.canAnalyze)send('analyze',{openLogic:true});else notice('Esta caja contiene la declaración de puertos. Define su arquitectura para abrir la circuitería.');return;}
         // Entering an instance shows its box (interface) first; from the box, "Abrir arquitectura" shows the circuit.

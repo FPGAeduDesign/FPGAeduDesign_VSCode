@@ -40,3 +40,11 @@ test('an inout port of the interface box has its wire, and its symbol lies beyon
     const xs = /class="port-glyph" points="([^"]+)"/.exec(svg)[1].split(' ').map(point => Number(point.split(',')[0]));
     assert.strictEqual(Math.min(...xs), tip);
 });
+
+test('the box of an inout holds its driver instead of feeding itself', () => {
+    const pad = { ports: { low: { direction: 'input', bits: [2] }, sda: { direction: 'inout', bits: [3] } }, netnames: {},
+        cells: { $drive: cell('$mux', { A: ['z'], B: ['0'], S: [2] }, { Y: [3] }) } };
+    const cells = schematicModule({ netlist: { modules: { top: pad } }, diagramNetlist: { modules: { top: pad } } }, 'top', 'blocks').cells;
+    assert.deepStrictEqual(cells.$block$sda.fpgaeduView.members, ['$drive']);
+    assert.deepStrictEqual(cells.$block$sda.connections, { low: [2], sda: [3] });
+});

@@ -159,7 +159,9 @@
             svgNode('title', {}, caption, group);
             group.setAttribute('role','button'); group.setAttribute('aria-label',caption); group.setAttribute('tabindex','0'); } });
         if(!hierarchy.length || hierarchy.at(-1).module !== currentModule) hierarchy=[{module:currentModule,label:moduleLabel(currentModule),view:currentView}];
-        $('hierarchyPath').replaceChildren(); hierarchy.forEach((item,index) => { const button=node('button',item.label,$('hierarchyPath'));button.title=item.label;button.addEventListener('click',()=>{hierarchy=hierarchy.slice(0,index+1);requestRtl(item.module,item.view||'logic');}); });
+        hierarchy.at(-1).view=currentView;
+        $('hierarchyPath').replaceChildren(); hierarchy.forEach((item,index) => { const [name,...detail]=item.label.split(' · ');const button=node('button',name,$('hierarchyPath'));button.title=item.label;if(detail.length)node('small',' · '+detail.join(' · '),button);if(index===hierarchy.length-1)button.setAttribute('aria-current','location');button.addEventListener('click',()=>{hierarchy=hierarchy.slice(0,index+1);requestRtl(item.module,item.view||'logic');}); });
+        $('hierarchyPath').scrollLeft=$('hierarchyPath').scrollWidth;
         selectCell(''); enable(); describeDrawing();
         if (metadata.preserveView && !rtlAutoFit) { scroller.scrollLeft = scroll.left; scroller.scrollTop = scroll.top; }
         else { rtlAutoFit = true; frame(fitSchematic); }
@@ -332,11 +334,18 @@
     $('cellSource').addEventListener('click', () => send('source', { module: currentModule, cell: selectedCell,...(currentView==='logic'?{}:{view:currentView}) }));
     function enterModule(){
         const cell=cells.find(item=>item.name===selectedCell);if(!cell)return;
-        if(cell.blockView){hierarchy.push({module:currentModule,label:cell.blockName,view:cell.blockView,instance:hierarchy.at(-1)?.instance});requestRtl(currentModule,cell.blockView);return;}
+        if(cell.blockView){hierarchy.push({module:currentModule,label:cell.blockName+' · '+cell.label.split(' · ')[0].toLowerCase(),view:cell.blockView,instance:hierarchy.at(-1)?.instance});requestRtl(currentModule,cell.blockView);return;}
         if(Number.isInteger(cell.fsmIndex)&&analysis?.fsms[cell.fsmIndex]){if(dedicated){send('openView',{view:'fsm',machine:cell.fsmIndex});return;}$('machines').value=cell.fsmIndex;showFsm();tab('fsm');return;}
         if(cell.definitionOnly){if(cell.canAnalyze)send('analyze',{openLogic:true});else notice('Esta caja contiene la declaración de puertos. Define su arquitectura para abrir la circuitería.');return;}
         // Entering an instance shows its box (interface) first; from the box, "Abrir arquitectura" shows the circuit.
-        if(!cell.childModule)return;const next=currentView==='interface'?'logic':'interface';hierarchy.push({module:cell.childModule,label:currentView==='interface'?'Arquitectura':cell.entity?cell.name+' · '+cell.entity:cell.name,view:next,instance:currentView==='interface'?hierarchy.at(-1)?.instance:cell.name});requestRtl(cell.childModule,next);
+        if(!cell.childModule)return;
+        // A module is one step of the path, its box and its circuit alike; the circuit opens in the view used above it.
+        if(currentView==='interface'&&hierarchy.length){
+            const level=hierarchy.at(-1),above=hierarchy.at(-2)?.view||'';
+            level.module=cell.childModule;level.view=above.startsWith('block')?'blocks':['compact','gates'].includes(above)?above:'logic';
+            requestRtl(cell.childModule,level.view);return;
+        }
+        hierarchy.push({module:cell.childModule,label:cell.entity?cell.name+' · '+cell.entity:cell.name,view:'interface',instance:cell.name});requestRtl(cell.childModule,'interface');
     }
     $('enterModule').addEventListener('click',enterModule);
     $('diagram').addEventListener('dblclick',event=>{const group=event.target.closest('[data-cell]');if(group){selectedCell=group.dataset.cell;enterModule();}});

@@ -31,8 +31,15 @@ function blocksOf(module: any): Block[] {
             addSource(signal, bits);
         }
     }
-    const cone = (start: Bit[]) => {
+    // «driven» bits are what a box must produce: an inout is also a source, but not of its own driver.
+    const cone = (start: Bit[], driven: Bit[] = []) => {
         const members = new Set<string>(), inputs = new Map<string, Bit[]>(), pending = [...start];
+        for (const bit of driven) {
+            const driver = typeof bit === 'number' ? comb.get(bit) : undefined;
+            if (!driver || members.has(driver)) { continue; }
+            members.add(driver);
+            for (const [, bits] of pins(module.cells[driver], false)) { pending.push(...bits); }
+        }
         while (pending.length) {
             const bit = pending.pop()!;
             if (typeof bit !== 'number') { continue; }
@@ -62,7 +69,7 @@ function blocksOf(module: any): Block[] {
     const combinational = (target: string, bits: Bit[]) => {
         const wanted = bits.filter(bit => typeof bit === 'number' && comb.has(bit) && !taken.has(bit));
         if (!wanted.length) { return; }
-        const { members, inputs } = cone(wanted);
+        const { members, inputs } = cone([], wanted);
         add('logic', target, wanted, members, inputs);
     };
     for (const [name, port] of Object.entries<any>(module.ports || {})) { if (port.direction !== 'input') { combinational(name, port.bits); } }

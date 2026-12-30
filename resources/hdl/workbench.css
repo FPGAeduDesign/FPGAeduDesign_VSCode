@@ -284,3 +284,9 @@ body[data-host=panel] main{padding-top:0}
 #rtlMapDrawing{width:100%;height:100%}
 #rtlMapView{position:absolute;border:1.5px solid var(--diagram-selection,var(--focus));background:color-mix(in srgb,var(--diagram-selection,#49a6ee) 18%,transparent);pointer-events:none;box-sizing:border-box}
 .legend span[hidden]{display:none}
+
+/* The path to the module on screen: one line of its own, the current level in bold. */
+.rtl-toolbar .hierarchy-path{flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
+.rtl-toolbar .hierarchy-path button{flex:none;max-width:none}
+.rtl-toolbar .hierarchy-path button small{font-size:.9em;color:var(--muted)}
+.rtl-toolbar .hierarchy-path button[aria-current]{font-weight:700}

@@ -1,6 +1,7 @@
-# v0.24.0 · Vista «Bloques» (prototipo)
+# v0.24.0 · Vista «Bloques»
 
 - Nueva vista del esquemático: cada registro con su lógica, y la lógica de cada salida, en una sola caja. Doble clic para ver su circuito.
+- La ruta de módulos tiene un nivel por módulo, ya sin «Arquitectura» repetido, y al entrar se conserva la vista.
 - En la vista de interfaz, los puertos `inout` ya tienen su cable, como los demás.
 
 # v0.23.0 · Esquemático que se puede leer

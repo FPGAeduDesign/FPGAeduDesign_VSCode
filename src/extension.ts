@@ -15,8 +15,8 @@ export function activate(context: vscode.ExtensionContext): void {
     });
     const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 101);
     status.text = '$(circuit-board) FPGAeduDesign';
-    status.tooltip = tr('Abrir FPGAeduDesign HDL Workbench');
-    status.command = 'fpgaedu.hdl.open';
+    status.tooltip = tr('Abrir la bienvenida de FPGAeduDesign');
+    status.command = 'fpgaedu.welcome';
     status.show();
     context.subscriptions.push(status);
     registerWelcome(context);

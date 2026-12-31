@@ -277,7 +277,7 @@ export class HdlWorkbench implements vscode.Disposable {
         for (const [token, file] of Object.entries({ script: 'workbench.js', waves: 'waves.js', graphics: 'graphics.js', workflow: 'workflow.js', resultLayout: 'result-layout.js', style: 'workbench.css', logo: 'logo.png' })) { html = html.replace('__' + (token === 'resultLayout' ? 'RESULT_LAYOUT' : token.toUpperCase()) + '__', created.webview.asWebviewUri(vscode.Uri.joinPath(resources, file)).toString()); }
         html = html.replace(/<body[^>]*>/, body => body + webviewTranslation(nonce, created.webview.asWebviewUri(vscode.Uri.joinPath(resources, 'i18n.js')).toString()));
         html = html.replace('__ICONS__', created.webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'node_modules', '@vscode', 'codicons', 'dist', 'codicon.css')).toString());
-        created.onDidDispose(() => { readyResolve(); if (this.panels.get(view) !== created) { return; } this.ready.delete(view); this.hydrated.delete(view); this.panels.delete(view); if (this.panel === created) { this.panel = undefined; } });
+        created.onDidDispose(() => { readyResolve(); if (this.panels.get(view) !== created) { return; } if (host === 'panel') { this.wavesViewClosed = Date.now(); } this.ready.delete(view); this.hydrated.delete(view); this.panels.delete(view); if (this.panel === created) { this.panel = undefined; } });
         created.onDidChangeViewState(event => { if (event.webviewPanel.active) { this.panel = created; if (view !== 'tools') { this.previousView = view; } } });
         created.webview.onDidReceiveMessage(async message => {
             if (!message || typeof message.type !== 'string') { return; }
@@ -326,14 +326,16 @@ export class HdlWorkbench implements vscode.Disposable {
         this.wavesViewResolved?.();
     }
     private wavesViewResolved?: () => void;
+    /** When the bottom-panel view was last disposed: tells moveWaves that it was open. */
+    private wavesViewClosed = 0;
     /** Set when VS Code has not registered the bottom-panel view (for example, updated without reloading the window). */
     private wavesPanelUnavailable = false;
 
     /** fpgaedudesign.waves.location changed: let go of the waves in the old place and show them in the new one. */
     private async moveWaves(): Promise<void> {
         const host = this.panels.get('waves');
-        // Hiding the panel view (its "when" clause) may dispose it before this event: reopen while there are waves to show.
-        if (!host) { if (this.waveFiles.size) { await this.openView('waves'); } return; }
+        // Hiding the panel view (its "when" clause) may dispose it before this event: reopen if it was there or there are waves to show.
+        if (!host) { if (this.waveFiles.size || Date.now() - this.wavesViewClosed < 5000) { await this.openView('waves'); } return; }
         const inPanel = host.viewColumn === undefined;
         if (inPanel === this.wavesInPanel()) { return; }
         if (inPanel) { this.panels.delete('waves'); this.ready.delete('waves'); this.hydrated.delete('waves'); if (this.panel === host) { this.panel = undefined; } }

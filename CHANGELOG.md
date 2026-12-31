@@ -1,3 +1,8 @@
+# v0.26.1 · Bienvenida desde la barra inferior
+
+- El botón **FPGAeduDesign** de la barra inferior abre la página de bienvenida.
+- **Corrección:** al cambiar `waves.location` a `editor`, las ondas abiertas no pasaban al editor.
+
 # v0.26.0 · Kallpax Core-20k
 
 - Nueva placa **Kallpax Core-20k V1.0** (GW2AR-18, 100 MHz): foto con zonas de clic, periféricos y restricciones de pines, y el barrido de 8 LEDs como ejemplo. Los LEDs, el amplificador de audio y la transmisión Ethernet quedan con pull-down cuando el diseño no los usa.

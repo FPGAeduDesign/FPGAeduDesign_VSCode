@@ -65,7 +65,7 @@ Las capturas usan el ejemplo `09_semaforo` de la [Explorer Edge-9k](https://gith
 
 ![Diseño y bitstream listo](docs/images/implementacion.png)
 
-**Bienvenida:** guía en 4 pasos, en español o inglés (Proyectos → «…» → Bienvenida).
+**Bienvenida:** guía en 4 pasos, en español o inglés (botón **FPGAeduDesign** de la barra inferior).
 
 ![Página de bienvenida](docs/images/bienvenida.png)
 
@@ -177,7 +177,7 @@ A digital design environment for VS Code with VHDL, Verilog and SystemVerilog su
 
 **Getting started**
 
-1. Open FPGAeduDesign in the side bar and press **Add HDL project**, or open the Welcome page from Projects → «…».
+1. Open FPGAeduDesign in the side bar and press **Add HDL project**, or open the Welcome page with the **FPGAeduDesign** button in the status bar.
 2. Add your files to **Sources**, select the **Top** and press **Analyze RTL**.
 3. Choose a testbench or the interactive mode and run the simulation.
 4. Assign the pins of your board and press **Program FPGA (SRAM)**; the status bar shows the progress of each step.

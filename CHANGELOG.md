@@ -1,3 +1,8 @@
+# v0.26.2 · Preparada para la tienda de VS Code
+
+- **Corrección:** en el esquemático, las salidas sin usar de un módulo aparecían unidas entre sí. Ahora cada una se dibuja suelta.
+- Icono cuadrado, para que se vea bien en la vista Extensiones.
+
 # v0.26.1 · Bienvenida desde la barra inferior
 
 - El botón **FPGAeduDesign** de la barra inferior abre la página de bienvenida.

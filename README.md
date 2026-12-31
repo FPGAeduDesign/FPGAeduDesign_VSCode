@@ -145,7 +145,7 @@ Roly Sandro Gutierrez Benito · **@rsgb24**
 CEO y director general de FPGAeduDesign · Cusco, Perú  
 Cinco años de experiencia en hardware reconfigurable.
 
-FPGAeduDesign HDL Workbench se basa en Lushay Code, de Lushay Labs. La distribución incluye la licencia MIT y los avisos de sus dependencias. Consulta los [créditos y licencias de terceros](THIRD_PARTY_NOTICES.md) y el [README del proyecto de base](README_LUSHAY_ORIGINAL.md).
+FPGAeduDesign HDL Workbench se basa en Lushay Code, de Lushay Labs. La distribución incluye la licencia MIT y los avisos de sus dependencias. Consulta los [créditos y licencias de terceros](THIRD_PARTY_NOTICES.md) y el [README del proyecto de base](docs/lushay-original/README.md).
 
 Para comunicar un problema, indica la versión de la extensión, el sistema operativo, el lenguaje, la placa y los pasos para reproducirlo. Adjunta el fragmento correspondiente de Output → FPGAeduDesign, revisando antes sus rutas y datos de proyecto. [Soporte e incidencias](https://github.com/FPGAeduDesign/FPGAeduDesign_VSCode/issues)
 

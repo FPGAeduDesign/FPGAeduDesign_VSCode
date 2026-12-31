@@ -16,7 +16,7 @@ function ossCad() {
 /** Todos los ejemplos VHDL con proyecto: { tag, placa, nombre, carpeta, proyecto }. */
 function ejemplos() {
     const list = [];
-    for (const placa of fs.readdirSync(BOARDS).filter(n => n.startsWith('Explorer-')).sort()) {
+    for (const placa of fs.readdirSync(BOARDS).filter(n => /^(Explorer|Kallpax)-/.test(n)).sort()) {
         const base = path.join(BOARDS, placa, 'examples/vhdl');
         if (!fs.existsSync(base)) { continue; }
         for (const nombre of fs.readdirSync(base).sort()) {
@@ -40,5 +40,17 @@ async function analizar(ejemplo, work) {
     return { project, result: await analyze(project, tools, () => {}) };
 }
 
+/** Página de la vista real de la extensión, lista para abrirla con puppeteer. */
+function pagina(theme, work) {
+    const H = EXT + '/resources/hdl';
+    const colors = JSON.parse(fs.readFileSync(`${EXT}/resources/themes/fpgaedu-${theme}.json`)).colors;
+    const vars = Object.entries(colors).map(([k, v]) => `--vscode-${k.replace(/\./g, '-')}:${v};`).join('') + '--vscode-editor-font-family:monospace;--vscode-font-family:sans-serif;--vscode-font-size:13px;';
+    let html = fs.readFileSync(H + '/index.html', 'utf8').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/__NONCE__/g, 'x').replace('__VIEW__', '').replace('__HOST__', 'panel')
+        .replace('__STYLE__', 'file://' + H + '/workbench.css').replace('__ICONS__', 'file://' + EXT + '/node_modules/@vscode/codicons/dist/codicon.css').replace(/__I18N__/g, '');
+    for (const [key, file] of Object.entries({ GRAPHICS: 'graphics.js', WAVES: 'waves.js', WORKFLOW: 'workflow.js', RESULT_LAYOUT: 'result-layout.js', SCRIPT: 'workbench.js' })) { html = html.replace('__' + key + '__', 'file://' + H + '/' + file); }
+    html = html.replace('<head>', `<head><style>:root{${vars}}</style><script>window.acquireVsCodeApi=()=>({postMessage(){},getState:()=>globalThis.__estado||({}),setState(){}})</script>`).replace('<body ', `<body class="vscode-${theme}" `);
+    fs.writeFileSync(`${work}/${theme}.html`, html);
+}
+
 const temporal = nombre => fs.mkdtempSync(path.join(os.tmpdir(), 'fpgaedu-' + nombre + '-'));
-module.exports = { EXT, RAIZ, BOARDS, PERFIL, WEB, NAVEGADOR, ossCad, ejemplos, analizar, temporal };
+module.exports = { EXT, RAIZ, BOARDS, PERFIL, WEB, NAVEGADOR, ossCad, ejemplos, analizar, pagina, temporal };

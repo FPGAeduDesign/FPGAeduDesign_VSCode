@@ -10,6 +10,8 @@ Los repositorios se esperan en la misma carpeta: `FPGAeduDesign_VSCode`, `develo
 | Esquemático RTL | `diagramas.cjs`, `capturas.cjs` | extensión, `development_boards`, perfil, web |
 | Placa y pines, ondas, bienvenida, temas | `capturas.cjs` | extensión, perfil, web |
 | Un ejemplo VHDL | `diagramas.cjs Lite-1k/09_semaforo` (el que sea) | `development_boards` |
+| Ondas de un ejemplo | `ondas.cjs Kallpax-Core-20k/09_semaforo [desde hasta] [señales]` (ns) | `development_boards` |
+| Un ejemplo nuevo, sin `docs/` | `diagramas.cjs Kallpax-Core-20k/09_semaforo --nuevo` y `ondas.cjs` | `development_boards` |
 | Una función nueva o que se quita | además, texto del `README.md` (español e inglés) | extensión; perfil si se nombra |
 | Corrección interna sin cambio visible | nada más | extensión |
 

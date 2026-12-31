@@ -3,6 +3,7 @@
 - Nueva placa **Kallpax Core-20k V1.0** (GW2AR-18, 100 MHz): foto con zonas de clic, periféricos y restricciones de pines, y el barrido de 8 LEDs como ejemplo. Los LEDs, el amplificador de audio y la transmisión Ethernet quedan con pull-down cuando el diseño no los usa.
 - La Kallpax se programa por el cable de su propio programador (`openFPGALoader -c ft2232`).
 - Los avisos de nextpnr sobre señales que entran por un pin de reloj y solo van a lógica se resumen en una nota; si la señal sí es un reloj, el aviso se mantiene.
+- **Corrección:** al hacer clic en un bloque del RTL sin ningún archivo abierto, el código salía a la derecha. Ahora abre siempre a la izquierda.
 
 # v0.25.1 · Vista «Compuertas» al reabrir
 

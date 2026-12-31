@@ -1,5 +1,6 @@
 'use strict';
 // Hardware flow (programs the board in SRAM, never Flash): npm run test:e2e:flow
+// Side where the code opens from RTL: E2E_SUITE=columnas npm run test:e2e
 // Local UI test: opens VS Code with the extension, runs real commands and checks where each tab lands.
 // npm run test:e2e                   → current compiled source
 // E2E_VSIX=dist/x.vsix npm run ...   → a packaged VSIX
@@ -42,7 +43,7 @@ const timer = setInterval(() => {
 runTests({
     vscodeExecutablePath: process.env.CODE_PATH,
     extensionDevelopmentPath: extension,
-    extensionTestsPath: path.join(__dirname, flow ? 'flow.cjs' : 'suite.cjs'),
+    extensionTestsPath: path.join(__dirname, { flow: 'flow.cjs', columnas: 'columnas.cjs' }[process.env.E2E_SUITE] || 'suite.cjs'),
     extensionTestsEnv: { E2E_OUT: result, E2E_WS: ws },
     launchArgs: [ws, '--user-data-dir', path.join(work, 'user'), '--extensions-dir', path.join(work, 'exts'),
         '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-extensions']

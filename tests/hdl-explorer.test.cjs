@@ -494,9 +494,11 @@ fake.window.showTextDocument=async(document,options)=>{columns.push(options.view
 try{const file=createProject(env.dir,'source-column','vhdl','tangnano9k');const source=path.join(path.dirname(file),'demo_top.vhd'),location={file:source,line:0,column:0,endLine:0,endColumn:0};
 let revealed=0;x.wb.panel={viewColumn:1,reveal(){revealed++}};
 fake.window.tabGroups={all:[{viewColumn:1,tabs:[{input:{viewType:'mainThreadWebview-fpgaedu.hdl.schematic'}}]}]};
-await x.wb.revealSource(location);assert.equal(columns.at(-1),fake.ViewColumn.Beside,'RTL alone in group 1: the source opens beside it');
+const splits=[],execute=fake.commands.executeCommand;fake.commands.executeCommand=async(id,...rest)=>{if(id==='workbench.action.newGroupLeft'){splits.push(id);return}return execute(id,...rest)};
+try{await Promise.all([x.wb.revealSource(location),x.wb.revealSource(location)])}finally{fake.commands.executeCommand=execute}
+assert.equal(columns.at(-1),1,'RTL alone in group 1: the source opens on its left');assert.equal(splits.length,1,'two quick clicks make a single group');revealed=1;
 fake.window.tabGroups={all:[{viewColumn:1,tabs:[{input:{viewType:'mainThreadWebview-fpgaedu.hdl.schematic'}}]},{viewColumn:2,tabs:[{input:{uri:uri(source)}}]}]};
-await x.wb.revealSource(location);assert.equal(columns.at(-1),2,'code lives in group 2: the source opens there');
+await x.wb.revealSource(location);assert.equal(columns.at(-1),2,'code lives in group 2: the source opens there');assert.equal(splits.length,1);
 x.wb.panel={viewColumn:2,reveal(){revealed++}};fake.window.tabGroups={all:[{viewColumn:1,tabs:[{input:{uri:uri(source)}}]},{viewColumn:2,tabs:[{input:{viewType:'x'}}]}]};
 await x.wb.revealSource(location);assert.equal(columns.at(-1),1,'usual layout: code on the left');assert.equal(revealed,3);
 }finally{fake.window.showTextDocument=saved;delete fake.window.tabGroups;x.close()}});

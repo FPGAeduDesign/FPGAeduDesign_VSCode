@@ -80,6 +80,7 @@ export class HdlWorkbench implements vscode.Disposable {
     private sourceDecoration?: vscode.TextEditorDecorationType;
     private sourceFocus?: vscode.TextEditorDecorationType;
     private sourceEditor?: vscode.TextEditor;
+    private leftGroup?: Promise<void>;
     private sourceRequest = 0;
     private autoTimer?: NodeJS.Timeout;
     private pendingAnalysis?: string;
@@ -899,17 +900,27 @@ export class HdlWorkbench implements vscode.Disposable {
 
     /**
      * The group for HDL opened from a view: never the group of the view that asked (RTL, FSM, Waves), or revealing that
-     * view again would cover the source. The file's own group if it is visible, else the first group with code, else beside.
+     * view again would cover the source. The file's own group if it is visible, else the first group with code, else the left
+     * one. A view alone in group 1 (nothing was open, or the welcome tab was closed) first gets an empty group to its left.
      */
-    private sourceColumn(file: string): vscode.ViewColumn {
+    private async sourceColumn(file: string): Promise<vscode.ViewColumn> {
         const own = this.panel?.viewColumn, same = samePath;
         const visible = vscode.window.visibleTextEditors.find(editor => editor.viewColumn !== undefined && editor.viewColumn !== own && same(editor.document.uri.fsPath, file));
         if (visible?.viewColumn) { return visible.viewColumn; }
         const groups = vscode.window.tabGroups?.all || [];
         const code = groups.find(group => group.viewColumn !== own && group.tabs.some(tab => typeof (tab.input as { uri?: unknown } | undefined)?.uri === 'object' && !(tab.input as { viewType?: string }).viewType));
         if (code) { return code.viewColumn; }
-        if (own === undefined || own !== vscode.ViewColumn.One) { return vscode.ViewColumn.One; }
-        return vscode.ViewColumn.Beside;
+        if (own === vscode.ViewColumn.One) {
+            // Two quick clicks share one split.
+            this.leftGroup ??= this.splitLeft().finally(() => { this.leftGroup = undefined; });
+            await this.leftGroup;
+        }
+        return vscode.ViewColumn.One;
+    }
+
+    private async splitLeft(): Promise<void> {
+        this.panel?.reveal(undefined, false);
+        await vscode.commands.executeCommand('workbench.action.newGroupLeft');
     }
 
     private async revealSource(location: SourceLocation): Promise<void> {
@@ -919,7 +930,9 @@ export class HdlWorkbench implements vscode.Disposable {
         const start = document.validatePosition(new vscode.Position(location.line, location.column));
         const end = document.validatePosition(new vscode.Position(location.endLine, location.endColumn));
         const range = new vscode.Range(start, end.isBefore(start) ? start : end);
-        const editor = await vscode.window.showTextDocument(document, { viewColumn: this.sourceColumn(location.file), preserveFocus: true, preview: false, selection: range });
+        const alone = this.panel?.viewColumn === vscode.ViewColumn.One, viewColumn = await this.sourceColumn(location.file);
+        if (request !== this.sourceRequest) { return; }
+        const editor = await vscode.window.showTextDocument(document, { viewColumn, preserveFocus: true, preview: false, selection: range });
         if (request !== this.sourceRequest) { return; }
         if (typeof vscode.window.createTextEditorDecorationType === 'function') {
             this.sourceDecoration ??= vscode.window.createTextEditorDecorationType({
@@ -938,7 +951,8 @@ export class HdlWorkbench implements vscode.Disposable {
         }
         editor.selection = new vscode.Selection(range.start, range.start);
         editor.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
-        this.panel?.reveal(undefined, true);
+        // The new left group takes the focus: give it back to the view that was clicked.
+        this.panel?.reveal(undefined, !alone);
     }
 
     private clearSource(): void {

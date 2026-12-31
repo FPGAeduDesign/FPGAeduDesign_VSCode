@@ -12,5 +12,6 @@ Por ahora solo familia Gowin. El periférico `clock` y el periférico `leds` son
 
 - `vectors`: nombre base de un puerto de varios bits y sus sinónimos, para la asignación automática.
 - `aliases`: otros nombres que puede tener un puerto de un bit.
+- `programmer`: perfil de openFPGALoader (`-b`). Si la placa tiene su propio programador, usa `cable` (`-c`), por ejemplo `ft2232`.
 - `unusedPins`: pull que reciben los pines que el diseño no usa, y los que se dejan como están.
 - `dualPurpose`: pines de configuración que las herramientas deben habilitar como entrada/salida.

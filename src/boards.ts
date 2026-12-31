@@ -9,8 +9,8 @@ export interface BoardPeripheral { id: string; name: BoardText; note?: BoardText
 export interface BoardView { id: string; name: BoardText; image: string; size: number[] }
 export interface BoardDefinition {
     id: string; label: string; version: string; family: 'gowin'; device: string; chipdb: string; frequency: number;
-    /** openFPGALoader profile used to program it. */
-    programmer: string; views: BoardView[];
+    /** How openFPGALoader reaches it: one of its board profiles, or only the cable when the board has its own programmer. */
+    programmer?: string; cable?: string; views: BoardView[];
     /** Configuration pins that only work as user I/O when the tools are told so. */
     dualPurpose?: { option: string; nextpnr?: boolean; pins: number[] }[];
     /** Pull given to the board pins a design leaves unused (the tools would pull them up), and the pins left alone. */
@@ -29,6 +29,12 @@ export const boardDefinitions: BoardDefinition[] = fs.readdirSync(boardsFolder, 
     .sort((a, b) => a.label.localeCompare(b.label));
 
 export const boardDefinition = (id: string): BoardDefinition | undefined => boardDefinitions.find(board => board.id === id);
+
+/** The openFPGALoader arguments that choose the board or its cable. */
+export const loaderTarget = (id: string): string[] => {
+    const board = boardDefinition(id);
+    return board?.cable ? ['-c', board.cable] : ['-b', board?.programmer || id];
+};
 
 export const signalsOf = (board: BoardDefinition, peripheral: string): BoardSignal[] => board.peripherals.find(item => item.id === peripheral)?.signals || [];
 

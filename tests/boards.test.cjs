@@ -5,7 +5,7 @@ const path = require('node:path');
 const { JSDOM } = require('jsdom');
 
 const root = path.join(__dirname, '..');
-const { boardDefinitions, dualPurposeOptions, unusedPins, withUnusedPins } = require('../out/boards');
+const { boardDefinitions, dualPurposeOptions, loaderTarget, unusedPins, withUnusedPins } = require('../out/boards');
 const edge = boardDefinitions.find(board => board.id === 'explorer-edge-9k-v1');
 const signals = edge.peripherals.flatMap(item => item.signals);
 const pin = name => signals.find(signal => signal.name === name).pin;
@@ -172,4 +172,40 @@ test('every unused pin of the board gets an input with pull-down, and nothing el
     assert.ok(added.constraints.includes('IO_PORT "fpgaedu_idle_50" IO_TYPE=LVCMOS33 OPEN_DRAIN=ON DRIVE=4;'));
     assert.ok(added.constraints.startsWith(cst) && added.constraints.includes('IO_PORT "fpgaedu_idle_63" PULL_MODE=DOWN;'));
     assert.equal(withUnusedPins(netlist, cst, 'tangnano9k'), undefined);
+});
+
+test('Kallpax Core-20k V1.0: chip, clock, configuration pins and idle pins', () => {
+    const kallpax = boardDefinitions.find(board => board.id === 'kallpax-core-20k-v1');
+    assert.deepEqual([kallpax.device, kallpax.chipdb, kallpax.frequency], ['GW2AR-LV18EQ144C8/I7', 'GW2A-18C', 100]);
+    const options = text => dualPurposeOptions(kallpax.id, text).map(item => item.option);
+    // LED3 is on SCLK: used or idle, the SSPI pins are always released. The flash is only touched when the design asks for it.
+    assert.deepEqual(options('IO_LOC "clk" 6;'), ['sspi_as_gpio']);
+    assert.deepEqual(options('IO_LOC "flash_sclk" 93;'), ['sspi_as_gpio', 'mspi_as_gpio']);
+    const idle = unusedPins(kallpax.id, 'IO_LOC "clk" 6;');
+    // LEDs, the audio amplifier and the Ethernet transmitter must not float up.
+    for (const pin of [9, 11, 15, 24, 26, 28, 30, 33, 48, 54, 56, 57]) { assert.ok(idle.includes(pin), 'pin ' + pin); }
+    // UART, I2C, the flash and what other chips drive stay as they are.
+    for (const pin of [3, 4, 6, 41, 43, 44, 60, 93, 94, 95, 96, 131, 132]) { assert.ok(!idle.includes(pin), 'pin ' + pin); }
+    const matched = panel().match(kallpax, ['tmds_data_p[1]', 'tmds_clk_p', 'cam_data[0]', 'sw[7]', 'btn[2]', 'rx']);
+    assert.deepEqual(matched.map(item => item.signal.pin), ['138,137', '134,133', '121', '32', '38', '3']);
+});
+
+test('a board with its own programmer is reached by its cable, the others by their openFPGALoader profile', () => {
+    assert.deepEqual(loaderTarget('kallpax-core-20k-v1'), ['-c', 'ft2232']);
+    assert.deepEqual(loaderTarget(edge.id), ['-b', 'tangnano9k']);
+    assert.deepEqual(loaderTarget('tangnano20k'), ['-b', 'tangnano20k']);
+});
+
+test('failed dedicated routing is a note when the net feeds logic and a warning when it feeds a clock', () => {
+    const { ToolchainStage } = require('../out/stages/stage'), { NextPnrGowinStage } = require('../out/stages/nextpnr');
+    const summary = [];
+    ToolchainStage.initialize('', { logToBoth() {}, logToRaw() {}, writeToBoth() {}, logToSummary: line => summary.push(line) }, {});
+    const stage = new NextPnrGowinStage({});
+    stage.onCommandPrintLine("Warning: Failed to route net 'u_captura.pclk' from X26Y0/F6 to X25Y2/D2 using dedicated routing.");
+    stage.onCommandPrintLine("Warning: Failed to route net 'rapido' from X29Y0/F6 to X29Y1/CLK0 using dedicated routing.");
+    stage.onCommandEnd();
+    const text = summary.join('\n');
+    assert.match(text, /Note: u_captura\.pclk enters through a clock-capable pin but feeds logic/);
+    assert.match(text, /Warning: Failed to route net 'rapido'/);
+    assert.doesNotMatch(text, /Failed to route net 'u_captura/);
 });

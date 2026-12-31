@@ -278,7 +278,8 @@
         "orangeCrab",
         "upduino31",
         "explorer-edge-9k-v1",
-        "explorer-lite-1k-v1"
+        "explorer-lite-1k-v1",
+        "kallpax-core-20k-v1"
       ],
       "description": "The FPGA development board",
       "title": "Dev Board"

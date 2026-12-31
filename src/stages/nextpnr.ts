@@ -17,6 +17,7 @@ function createNextPnRStage(edition: NextPnREditions) {
         private deviceUtilisation: string[] = [];
         private utilisationStarted = false;
         private frequencies = new Map<string, string>();
+        private ordinaryNets = new Set<string>();
 
         private getExectuable(): string {
             switch (edition) {
@@ -161,6 +162,10 @@ function createNextPnRStage(edition: NextPnREditions) {
                 this.frequencies.set(frequency[1], frequency[2]);
                 return;
             }
+            // An input on a clock-capable pin that only feeds logic: nextpnr tries the clock network first and then routes it
+            // normally. It only matters when the destination is a clock input, so the rest become a single note.
+            const ordinary = /^warning: failed to route net '([^']*)' from \S+ to \S+\/[A-D]\d using dedicated routing/i.exec(line);
+            if (ordinary) { this.ordinaryNets.add(ordinary[1]); return; }
             if (/^(warning|error): /i.test(line) || line.includes('unrecognised option')) {
                 ToolchainStage.logger.logToSummary('    ' + line.replace(/^warning:/i, 'Warning:').replace(/^error:/i, 'Error:'));
                 return;
@@ -181,6 +186,9 @@ function createNextPnRStage(edition: NextPnREditions) {
         }
 
         protected onCommandEnd(): void {
+            if (this.ordinaryNets.size) {
+                ToolchainStage.logger.logToSummary(`    Note: ${[...this.ordinaryNets].join(', ')} enter${this.ordinaryNets.size === 1 ? 's' : ''} through a clock-capable pin but feed${this.ordinaryNets.size === 1 ? 's' : ''} logic: routed normally.`);
+            }
             if (this.deviceUtilisation.length > 0) {
                 ToolchainStage.logger.logToSummary('\n    Device utilisation:');
                 const rows = this.deviceUtilisation.map((row) => {

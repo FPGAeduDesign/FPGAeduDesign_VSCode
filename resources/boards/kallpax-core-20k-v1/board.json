@@ -1,0 +1,1179 @@
+{
+ "label": "Kallpax Core-20k V1.0",
+ "version": "1.0",
+ "vendor": "FPGAeduDesign",
+ "family": "gowin",
+ "device": "GW2AR-LV18EQ144C8/I7",
+ "chipdb": "GW2A-18C",
+ "frequency": 100,
+ "cable": "ft2232",
+ "views": [
+  {
+   "id": "front",
+   "name": {
+    "es": "Anverso",
+    "en": "Front"
+   },
+   "image": "board.png",
+   "size": [
+    1000,
+    744
+   ]
+  }
+ ],
+ "dualPurpose": [
+  {
+   "option": "sspi_as_gpio",
+   "nextpnr": true,
+   "pins": [
+    15,
+    85,
+    86,
+    87,
+    88,
+    90,
+    92
+   ]
+  },
+  {
+   "option": "mspi_as_gpio",
+   "pins": [
+    93,
+    94,
+    95,
+    96
+   ]
+  }
+ ],
+ "unusedPins": {
+  "pull": "DOWN",
+  "except": [
+   3,
+   4,
+   6,
+   39,
+   40,
+   41,
+   43,
+   44,
+   58,
+   59,
+   60,
+   61,
+   62,
+   63,
+   64,
+   65,
+   66,
+   67,
+   93,
+   94,
+   95,
+   96,
+   116,
+   117,
+   118,
+   119,
+   120,
+   121,
+   122,
+   123,
+   124,
+   125,
+   126,
+   128,
+   129,
+   130,
+   131,
+   132,
+   133,
+   134,
+   135,
+   136,
+   137,
+   138,
+   139,
+   140
+  ]
+ },
+ "peripherals": [
+  {
+   "id": "clock",
+   "name": {
+    "es": "Reloj 100 MHz",
+    "en": "100 MHz clock"
+   },
+   "signals": [
+    {
+     "name": "clk",
+     "pin": "6",
+     "silk": "CLK",
+     "io": "LVCMOS33",
+     "aliases": [
+      "clock",
+      "sys_clk",
+      "clk100",
+      "clk_100m",
+      "clk_in"
+     ]
+    }
+   ],
+   "zones": {
+    "front": [
+     242,
+     408,
+     48,
+     51
+    ]
+   }
+  },
+  {
+   "id": "leds",
+   "name": {
+    "es": "8 LEDs",
+    "en": "8 LEDs"
+   },
+   "signals": [
+    {
+     "name": "led[0]",
+     "pin": "9",
+     "silk": "LED1",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "led[1]",
+     "pin": "11",
+     "silk": "LED2",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "led[2]",
+     "pin": "15",
+     "silk": "LED3",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "led[3]",
+     "pin": "24",
+     "silk": "LED4",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "led[4]",
+     "pin": "26",
+     "silk": "LED5",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "led[5]",
+     "pin": "28",
+     "silk": "LED6",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "led[6]",
+     "pin": "30",
+     "silk": "LED7",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "led[7]",
+     "pin": "33",
+     "silk": "LED8",
+     "io": "LVCMOS33"
+    }
+   ],
+   "zones": {
+    "front": [
+     79,
+     563,
+     596,
+     40
+    ]
+   },
+   "vectors": {
+    "led": [
+     "leds",
+     "ld"
+    ]
+   },
+   "note": {
+    "es": "Encienden con 1.",
+    "en": "They light with 1."
+   }
+  },
+  {
+   "id": "switches",
+   "name": {
+    "es": "Interruptores",
+    "en": "Switches"
+   },
+   "signals": [
+    {
+     "name": "sw[0]",
+     "pin": "7",
+     "silk": "SW1",
+     "io": "LVCMOS33",
+     "pull": "DOWN"
+    },
+    {
+     "name": "sw[1]",
+     "pin": "10",
+     "silk": "SW2",
+     "io": "LVCMOS33",
+     "pull": "DOWN"
+    },
+    {
+     "name": "sw[2]",
+     "pin": "12",
+     "silk": "SW3",
+     "io": "LVCMOS33",
+     "pull": "DOWN"
+    },
+    {
+     "name": "sw[3]",
+     "pin": "23",
+     "silk": "SW4",
+     "io": "LVCMOS33",
+     "pull": "DOWN"
+    },
+    {
+     "name": "sw[4]",
+     "pin": "25",
+     "silk": "SW5",
+     "io": "LVCMOS33",
+     "pull": "DOWN"
+    },
+    {
+     "name": "sw[5]",
+     "pin": "27",
+     "silk": "SW6",
+     "io": "LVCMOS33",
+     "pull": "DOWN"
+    },
+    {
+     "name": "sw[6]",
+     "pin": "29",
+     "silk": "SW7",
+     "io": "LVCMOS33",
+     "pull": "DOWN"
+    },
+    {
+     "name": "sw[7]",
+     "pin": "32",
+     "silk": "SW8",
+     "io": "LVCMOS33",
+     "pull": "DOWN"
+    }
+   ],
+   "zones": {
+    "front": [
+     75,
+     605,
+     616,
+     136
+    ]
+   },
+   "vectors": {
+    "sw": [
+     "switch",
+     "switches",
+     "interruptor"
+    ]
+   },
+   "note": {
+    "es": "Entregan 1 o 0 según su posición.",
+    "en": "They read 1 or 0 depending on their position."
+   }
+  },
+  {
+   "id": "buttons",
+   "name": {
+    "es": "Pulsadores",
+    "en": "Push buttons"
+   },
+   "signals": [
+    {
+     "name": "btn[0]",
+     "pin": "34",
+     "silk": "S1",
+     "io": "LVCMOS33",
+     "pull": "DOWN"
+    },
+    {
+     "name": "btn[1]",
+     "pin": "35",
+     "silk": "S2",
+     "io": "LVCMOS33",
+     "pull": "DOWN"
+    },
+    {
+     "name": "btn[2]",
+     "pin": "38",
+     "silk": "S3",
+     "io": "LVCMOS33",
+     "pull": "DOWN"
+    }
+   ],
+   "zones": {
+    "front": [
+     698,
+     648,
+     196,
+     92
+    ]
+   },
+   "vectors": {
+    "btn": [
+     "button",
+     "buttons",
+     "key"
+    ]
+   },
+   "note": {
+    "es": "Entregan 1 al presionar. S3 comparte pin con la salida de datos de la microSD: úsalo sin tarjeta.",
+    "en": "They read 1 when pressed. S3 shares its pin with the microSD data output: use it without a card."
+   }
+  },
+  {
+   "id": "uart",
+   "name": {
+    "es": "UART (USB)",
+    "en": "UART (USB)"
+   },
+   "signals": [
+    {
+     "name": "uart_tx",
+     "pin": "4",
+     "silk": "TX",
+     "io": "LVCMOS33",
+     "aliases": [
+      "tx",
+      "txd",
+      "uarttx",
+      "uart_txd"
+     ]
+    },
+    {
+     "name": "uart_rx",
+     "pin": "3",
+     "silk": "RX",
+     "io": "LVCMOS33",
+     "aliases": [
+      "rx",
+      "rxd",
+      "uartrx",
+      "uart_rxd"
+     ],
+     "pull": "UP"
+    }
+   ],
+   "zones": {
+    "front": [
+     10,
+     446,
+     87,
+     101
+    ]
+   },
+   "note": {
+    "es": "Vistos desde la FPGA. Salen por el mismo USB-C que programa la placa.",
+    "en": "As seen from the FPGA. They use the same USB-C that programs the board."
+   }
+  },
+  {
+   "id": "i2c",
+   "name": {
+    "es": "OLED (I2C)",
+    "en": "OLED (I2C)"
+   },
+   "signals": [
+    {
+     "name": "oled_scl",
+     "pin": "43",
+     "silk": "SCL",
+     "io": "LVCMOS33",
+     "aliases": [
+      "scl",
+      "i2c_scl"
+     ],
+     "pull": "UP"
+    },
+    {
+     "name": "oled_sda",
+     "pin": "44",
+     "silk": "SDA",
+     "io": "LVCMOS33",
+     "aliases": [
+      "sda",
+      "i2c_sda"
+     ],
+     "pull": "UP"
+    }
+   ],
+   "zones": {
+    "front": [
+     693,
+     461,
+     259,
+     186
+    ]
+   },
+   "note": {
+    "es": "SSD1306 de 128x64, dirección 0x3C (en la placa, 0x78).",
+    "en": "128x64 SSD1306, address 0x3C (0x78 on the board)."
+   }
+  },
+  {
+   "id": "adc",
+   "name": {
+    "es": "ADC MCP3208",
+    "en": "MCP3208 ADC"
+   },
+   "signals": [
+    {
+     "name": "adc_cs",
+     "pin": "64",
+     "silk": "CS",
+     "io": "LVCMOS33",
+     "aliases": [
+      "adc_cs_n"
+     ]
+    },
+    {
+     "name": "adc_mosi",
+     "pin": "65",
+     "silk": "DIN",
+     "io": "LVCMOS33",
+     "aliases": [
+      "adc_din"
+     ]
+    },
+    {
+     "name": "adc_miso",
+     "pin": "66",
+     "silk": "DOUT",
+     "io": "LVCMOS33",
+     "aliases": [
+      "adc_dout"
+     ]
+    },
+    {
+     "name": "adc_sclk",
+     "pin": "67",
+     "silk": "CLK",
+     "io": "LVCMOS33",
+     "aliases": [
+      "adc_clk",
+      "adc_sck"
+     ]
+    }
+   ],
+   "zones": {
+    "front": [
+     [
+      780,
+      1,
+      134,
+      103
+     ],
+     [
+      677,
+      104,
+      108,
+      80
+     ]
+    ]
+   },
+   "note": {
+    "es": "8 canales de 12 bits por SPI. Las entradas analógicas están en el conector ADC.",
+    "en": "8 channels, 12 bits, over SPI. The analog inputs are on the ADC header."
+   }
+  },
+  {
+   "id": "hdmi",
+   "name": {
+    "es": "HDMI",
+    "en": "HDMI"
+   },
+   "signals": [
+    {
+     "name": "tmds_clk",
+     "pin": "134,133",
+     "silk": "CK",
+     "aliases": [
+      "hdmi_clk",
+      "tmds_clk_p",
+      "tmds_ck_p"
+     ]
+    },
+    {
+     "name": "tmds_d[0]",
+     "pin": "136,135",
+     "silk": "D0"
+    },
+    {
+     "name": "tmds_d[1]",
+     "pin": "138,137",
+     "silk": "D1"
+    },
+    {
+     "name": "tmds_d[2]",
+     "pin": "140,139",
+     "silk": "D2"
+    }
+   ],
+   "zones": {
+    "front": [
+     6,
+     252,
+     133,
+     153
+    ]
+   },
+   "vectors": {
+    "tmds_d": [
+     "tmds_d_p",
+     "hdmi_d",
+     "tmds_data",
+     "tmds_data_p"
+    ]
+   },
+   "note": {
+    "es": "D1, D2 y el reloj salen por TLVDS_OBUF; D0, por ELVDS_OBUF.",
+    "en": "D1, D2 and the clock use TLVDS_OBUF; D0 uses ELVDS_OBUF."
+   }
+  },
+  {
+   "id": "camera",
+   "name": {
+    "es": "Cámara DVP",
+    "en": "DVP camera"
+   },
+   "signals": [
+    {
+     "name": "cam_data[0]",
+     "pin": "121",
+     "silk": "D2",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_data[1]",
+     "pin": "119",
+     "silk": "D3",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_data[2]",
+     "pin": "118",
+     "silk": "D4",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_data[3]",
+     "pin": "120",
+     "silk": "D5",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_data[4]",
+     "pin": "122",
+     "silk": "D6",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_data[5]",
+     "pin": "124",
+     "silk": "D7",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_data[6]",
+     "pin": "125",
+     "silk": "D8",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_data[7]",
+     "pin": "128",
+     "silk": "D9",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_lsb[0]",
+     "pin": "116",
+     "silk": "D0",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_lsb[1]",
+     "pin": "117",
+     "silk": "D1",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "cam_pclk",
+     "pin": "123",
+     "silk": "PCLK",
+     "io": "LVCMOS33",
+     "aliases": [
+      "pclk"
+     ]
+    },
+    {
+     "name": "cam_xclk",
+     "pin": "126",
+     "silk": "XCLK",
+     "io": "LVCMOS33",
+     "aliases": [
+      "xclk"
+     ]
+    },
+    {
+     "name": "cam_href",
+     "pin": "129",
+     "silk": "HREF",
+     "io": "LVCMOS33",
+     "aliases": [
+      "href"
+     ]
+    },
+    {
+     "name": "cam_vsync",
+     "pin": "130",
+     "silk": "VSYNC",
+     "io": "LVCMOS33",
+     "aliases": [
+      "vsync"
+     ]
+    },
+    {
+     "name": "cam_scl",
+     "pin": "131",
+     "silk": "SIO_C",
+     "io": "LVCMOS33",
+     "aliases": [
+      "sio_clk"
+     ],
+     "pull": "UP"
+    },
+    {
+     "name": "cam_sda",
+     "pin": "132",
+     "silk": "SIO_D",
+     "io": "LVCMOS33",
+     "aliases": [
+      "sio_dat"
+     ],
+     "pull": "UP"
+    }
+   ],
+   "zones": {
+    "front": [
+     162,
+     1,
+     163,
+     65
+    ]
+   },
+   "vectors": {
+    "cam_data": [
+     "pdata"
+    ]
+   },
+   "note": {
+    "es": "cam_data son los 8 bits altos (D2 a D9), los que usan OV2640 y OV7670.",
+    "en": "cam_data is the upper 8 bits (D2 to D9), the ones OV2640 and OV7670 use."
+   }
+  },
+  {
+   "id": "sdcard",
+   "name": {
+    "es": "microSD",
+    "en": "microSD"
+   },
+   "signals": [
+    {
+     "name": "sd_cs",
+     "pin": "41",
+     "silk": "CS",
+     "io": "LVCMOS33",
+     "aliases": [
+      "sd_cs_n"
+     ]
+    },
+    {
+     "name": "sd_mosi",
+     "pin": "40",
+     "silk": "MOSI",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "sd_clk",
+     "pin": "39",
+     "silk": "CLK",
+     "io": "LVCMOS33",
+     "aliases": [
+      "sd_sclk",
+      "sd_sck"
+     ]
+    },
+    {
+     "name": "sd_miso",
+     "pin": "38",
+     "silk": "MISO",
+     "io": "LVCMOS33"
+    }
+   ],
+   "zones": {
+    "front": [
+     423,
+     450,
+     79,
+     119
+    ]
+   },
+   "note": {
+    "es": "MISO comparte pin con el pulsador S3.",
+    "en": "MISO shares its pin with button S3."
+   }
+  },
+  {
+   "id": "ethernet",
+   "name": {
+    "es": "Ethernet (RMII)",
+    "en": "Ethernet (RMII)"
+   },
+   "signals": [
+    {
+     "name": "rmii_refclk",
+     "pin": "58",
+     "silk": "REFCLK",
+     "io": "LVCMOS33",
+     "aliases": [
+      "rmii_ref_clk"
+     ]
+    },
+    {
+     "name": "rmii_tx_en",
+     "pin": "57",
+     "silk": "TXEN",
+     "io": "LVCMOS33",
+     "aliases": [
+      "rmii_txen"
+     ]
+    },
+    {
+     "name": "rmii_txd[0]",
+     "pin": "56",
+     "silk": "TXD0",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "rmii_txd[1]",
+     "pin": "54",
+     "silk": "TXD1",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "rmii_rxd[0]",
+     "pin": "62",
+     "silk": "RXD0",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "rmii_rxd[1]",
+     "pin": "63",
+     "silk": "RXD1",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "rmii_crs_dv",
+     "pin": "61",
+     "silk": "CRS_DV",
+     "io": "LVCMOS33",
+     "aliases": [
+      "rmii_crsdv"
+     ]
+    },
+    {
+     "name": "rmii_mdc",
+     "pin": "59",
+     "silk": "MDC",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "rmii_mdio",
+     "pin": "60",
+     "silk": "MDIO",
+     "io": "LVCMOS33",
+     "pull": "UP"
+    }
+   ],
+   "zones": {
+    "front": [
+     [
+      777,
+      173,
+      203,
+      157
+     ],
+     [
+      654,
+      248,
+      58,
+      58
+     ]
+    ]
+   }
+  },
+  {
+   "id": "audio_out",
+   "name": {
+    "es": "Salida de audio (I2S)",
+    "en": "Audio output (I2S)"
+   },
+   "signals": [
+    {
+     "name": "i2s_bclk",
+     "pin": "46",
+     "silk": "BCLK",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "i2s_lrclk",
+     "pin": "45",
+     "silk": "LRCLK",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "i2s_din",
+     "pin": "47",
+     "silk": "DIN",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "i2s_sdmode",
+     "pin": "48",
+     "silk": "SD_MODE",
+     "io": "LVCMOS33",
+     "aliases": [
+      "i2s_sd_mode",
+      "i2s_sd"
+     ]
+    }
+   ],
+   "zones": {
+    "front": [
+     577,
+     438,
+     71,
+     95
+    ]
+   },
+   "note": {
+    "es": "Amplificador MAX98357A para parlante. Con SD_MODE en 0 queda apagado.",
+    "en": "MAX98357A speaker amplifier. SD_MODE at 0 turns it off."
+   }
+  },
+  {
+   "id": "audio_in",
+   "name": {
+    "es": "Entrada de audio (PCM1808)",
+    "en": "Audio input (PCM1808)"
+   },
+   "signals": [
+    {
+     "name": "pcm_scki",
+     "pin": "51",
+     "silk": "SCKI",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "pcm_bck",
+     "pin": "50",
+     "silk": "BCK",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "pcm_lrck",
+     "pin": "52",
+     "silk": "LRCK",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "pcm_dout",
+     "pin": "49",
+     "silk": "DOUT",
+     "io": "LVCMOS33"
+    }
+   ],
+   "zones": {
+    "front": [
+     682,
+     314,
+     318,
+     152
+    ]
+   }
+  },
+  {
+   "id": "flash",
+   "name": {
+    "es": "Flash SPI",
+    "en": "SPI flash"
+   },
+   "signals": [
+    {
+     "name": "flash_sclk",
+     "pin": "93",
+     "silk": "MCLK",
+     "io": "LVCMOS33",
+     "aliases": [
+      "flash_clk",
+      "flash_sck"
+     ]
+    },
+    {
+     "name": "flash_cs_n",
+     "pin": "94",
+     "silk": "MCS",
+     "io": "LVCMOS33",
+     "aliases": [
+      "flash_cs"
+     ]
+    },
+    {
+     "name": "flash_mosi",
+     "pin": "95",
+     "silk": "MOSI",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "flash_miso",
+     "pin": "96",
+     "silk": "MISO",
+     "io": "LVCMOS33",
+     "pull": "UP"
+    }
+   ],
+   "note": {
+    "es": "Guarda el diseño al grabar en Flash: escribir en ella puede borrarlo.",
+    "en": "It holds the design when you write to Flash: writing to it can erase it."
+   }
+  },
+  {
+   "id": "gpio",
+   "name": {
+    "es": "Conector GPIO",
+    "en": "GPIO header"
+   },
+   "signals": [
+    {
+     "name": "gpio[0]",
+     "pin": "114",
+     "silk": "114",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[1]",
+     "pin": "115",
+     "silk": "115",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[2]",
+     "pin": "112",
+     "silk": "112",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[3]",
+     "pin": "113",
+     "silk": "113",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[4]",
+     "pin": "110",
+     "silk": "110",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[5]",
+     "pin": "111",
+     "silk": "111",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[6]",
+     "pin": "105",
+     "silk": "105",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[7]",
+     "pin": "106",
+     "silk": "106",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[8]",
+     "pin": "101",
+     "silk": "101",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[9]",
+     "pin": "102",
+     "silk": "102",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[10]",
+     "pin": "99",
+     "silk": "99",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[11]",
+     "pin": "100",
+     "silk": "100",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[12]",
+     "pin": "97",
+     "silk": "97",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[13]",
+     "pin": "98",
+     "silk": "98",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[14]",
+     "pin": "90",
+     "silk": "90",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[15]",
+     "pin": "92",
+     "silk": "92",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[16]",
+     "pin": "87",
+     "silk": "87",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[17]",
+     "pin": "88",
+     "silk": "88",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[18]",
+     "pin": "85",
+     "silk": "85",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[19]",
+     "pin": "86",
+     "silk": "86",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[20]",
+     "pin": "83",
+     "silk": "83",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[21]",
+     "pin": "84",
+     "silk": "84",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[22]",
+     "pin": "80",
+     "silk": "80",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[23]",
+     "pin": "82",
+     "silk": "82",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[24]",
+     "pin": "78",
+     "silk": "78",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[25]",
+     "pin": "79",
+     "silk": "79",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[26]",
+     "pin": "72",
+     "silk": "72",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[27]",
+     "pin": "76",
+     "silk": "76",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[28]",
+     "pin": "70",
+     "silk": "70",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[29]",
+     "pin": "71",
+     "silk": "71",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[30]",
+     "pin": "68",
+     "silk": "68",
+     "io": "LVCMOS33"
+    },
+    {
+     "name": "gpio[31]",
+     "pin": "69",
+     "silk": "69",
+     "io": "LVCMOS33"
+    }
+   ],
+   "zones": {
+    "front": [
+     318,
+     1,
+     460,
+     104
+    ]
+   },
+   "note": {
+    "es": "El número impreso junto a cada contacto es su pin de la FPGA.",
+    "en": "The number printed next to each contact is its FPGA pin."
+   }
+  }
+ ]
+}

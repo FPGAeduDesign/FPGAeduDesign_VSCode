@@ -135,3 +135,17 @@ test('long mux conditions stay in tooltips and an eight-way operator has bounded
  assert.ok(labels.every(label=>label.length<=26));
  assert.ok(titles.some(title=>title.includes('very_long_control_name_for_channel_0=0')));
 });
+
+test('unconnected pins are drawn loose: neither unused outputs nor open inputs are wired together',async()=>{
+ const child=(a,y)=>({type:'child',attributes:{},parameters:{},connections:{a,open:[],y,spare:[],bus:[]},port_directions:{a:'input',open:'input',y:'output',spare:'output',bus:'output'}});
+ const top={ports:{a:port('input',[2]),b:port('input',[3]),y:port('output',[4]),z:port('output',[5])},netnames:{},cells:{u1:child([2],[4]),u2:child([3],[5])}};
+ const directory=fs.mkdtempSync(path.join(os.tmpdir(),'fpgaedu-loose-'));
+ try{
+  const netlist={modules:{top}},before=JSON.stringify(netlist);
+  const svg=await schematic({directory,top:'top',modules:[{name:'top',ports:[],cells:['u1','u2']}],fsms:[],netlist,diagramNetlist:netlist},'top');
+  const nets=new Set([...svg.matchAll(/class="(net_[^"]*)"/g)].map(match=>match[1]));
+  assert.deepEqual([...nets].sort(),['net_2','net_3','net_4','net_5']);
+  for(const pin of ['spare','bus','open'])assert.equal(svg.split('>'+pin+'<').length-1,2,pin+' keeps its label on both instances');
+  assert.equal(JSON.stringify(netlist),before);
+ }finally{fs.rmSync(directory,{recursive:true,force:true});}
+});

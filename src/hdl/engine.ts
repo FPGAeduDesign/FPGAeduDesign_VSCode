@@ -204,6 +204,18 @@ export async function analyze(project: HdlProject, tools: Tools, log: (s: string
     return result;
 }
 
+/**
+ * Yosys leaves an unconnected pin with no bits, and netlistsvg takes every pin without bits for the same net:
+ * it would wire unused outputs together. Each one gets a net of its own, so it is drawn loose.
+ */
+function separateLoosePins(module: any): void {
+    // Above the real nets and the ones withoutDontCares hands out.
+    let free = 2_000_000;
+    for (const cell of Object.values(module.cells || {}) as any[]) {
+        for (const [pin, bits] of Object.entries(cell.connections || {}) as [string, unknown[]][]) { if (!bits.length) { cell.connections[pin] = [free++]; } }
+    }
+}
+
 export async function schematic(analysis: Analysis, module: string, view: RtlView = 'logic'): Promise<string> {
     if (!analysis.modules.some(item => item.name === module)) { throw new Error('Modulo desconocido.'); }
     const projection = schematicModule(analysis, module, view);
@@ -216,6 +228,7 @@ export async function schematic(analysis: Analysis, module: string, view: RtlVie
     for (const cell of Object.values(selected.cells || {}) as any[]) {
         for (const [pin, direction] of Object.entries(cell.port_directions || {})) { if (direction === 'inout') { cell.port_directions[pin] = 'output'; } }
     }
+    separateLoosePins(selected);
     if (Object.keys(selected.cells || {}).length > 1500) { throw new Error('Esquematico con mas de 1500 celdas: selecciona un modulo menor.'); }
     for (const [name, value] of Object.entries(selected.cells || {}) as [string, any][]) {
         const index = analysis.fsms?.findIndex(item => item.module === module && item.cell === name);

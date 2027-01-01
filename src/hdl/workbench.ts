@@ -1519,8 +1519,7 @@ export class HdlWorkbench implements vscode.Disposable {
                 else {
                     if (!['ram', 'flash'].includes(options?.mode)) { throw new Error('Selecciona RAM o Flash.'); }
                     if (!this.built || this.built.signature !== this.buildFingerprint(project) || !this.built.files.length || this.built.files.some(item => !fs.existsSync(item.file) || createHash('sha256').update(fs.readFileSync(item.file)).digest('hex') !== item.digest)) {
-                        this.log('The bitstream does not match the current sources, pins and tools: building it before programming.');
-                        await this.buildBitstream(project);
+                        await this.buildBitstream(project, 'The bitstream does not match the current sources, pins and tools: building it before programming.');
                     }
                     this.requireTools([{ key: 'openFPGALoader', executable: 'openFPGALoader', purpose: 'programar la placa' }]);
                     if (!this.built) { throw new Error('No hay bitstream para programar.'); }
@@ -1623,7 +1622,10 @@ export class HdlWorkbench implements vscode.Disposable {
         return tools.map(tool => tool.executable === 'nextpnr-himbaechel' && !this.resolveTool(tool.key, tool.executable).found && this.resolveTool(tool.key, 'nextpnr-gowin').found ? { ...tool, executable: 'nextpnr-gowin' } : tool);
     }
 
-    private async buildBitstream(project: HdlProject): Promise<void> {
+    private async buildBitstream(project: HdlProject, reason?: string): Promise<void> {
+        // Each build starts with a clean Output; the complete log of every step stays in .fpgaedu_hdl/flow.
+        this.output.clear();
+        if (reason) { this.log(reason); }
         this.output.show(true);
         this.operationStatus?.hide();
         this.built = undefined;

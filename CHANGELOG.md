@@ -1,3 +1,7 @@
+# v0.26.3 · Output limpio en cada generación
+
+- El panel **Output** se limpia al empezar a generar el bitstream, para ver solo la ejecución actual. El detalle de cada paso sigue en la barra de estado.
+
 # v0.26.2 · Preparada para la tienda de VS Code
 
 - **Corrección:** en el esquemático, las salidas sin usar de un módulo aparecían unidas entre sí. Ahora cada una se dibuja suelta.

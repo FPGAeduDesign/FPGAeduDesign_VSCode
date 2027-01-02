@@ -142,7 +142,7 @@ La [guía de la v0.14.2](GUIA_v0.14.2.md) explica la proporción de las compuert
 **Creación y dirección del proyecto, desarrollo e integración**
 
 Roly Sandro Gutierrez Benito · **@rsgb24**  
-CEO y director general de FPGAeduDesign · Cusco, Perú  
+Creador de FPGAeduDesign · Cusco, Perú  
 Cinco años de experiencia en hardware reconfigurable.
 
 FPGAeduDesign HDL Workbench se basa en Lushay Code, de Lushay Labs. La distribución incluye la licencia MIT y los avisos de sus dependencias. Consulta los [créditos y licencias de terceros](THIRD_PARTY_NOTICES.md) y el [README del proyecto de base](docs/lushay-original/README.md).
